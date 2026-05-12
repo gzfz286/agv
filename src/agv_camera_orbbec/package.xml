@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_camera_orbbec</name>
+  <version>0.1.0</version>
+  <description>Launch glue for Orbbec depth camera. Real driver lives in
+    orbbec_camera (separate repo / unzip).</description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- orbbec_camera and orbbec_description are weak deps: workspace will
+       build fine without them, runtime launch will only work if they're
+       present. -->
+  <exec_depend>tf2_ros</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

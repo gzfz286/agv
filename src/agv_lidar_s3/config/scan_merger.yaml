@@ -1,0 +1,27 @@
+scan_merger:
+  ros__parameters:
+    input_topics: ["/scan_front", "/scan_rear"]
+    target_frame: base_link
+    output_topic: /scan
+    output_bins: 720
+    # S3 advertises down to 0.05 m; keep a small dead-zone around the
+    # robot body to drop self-returns.
+    output_range_min: 0.20
+    # Limit mapping scans to stable indoor structure. Longer S3 returns add
+    # ambiguous corridor/glass matches and can pull slam_toolbox back to the
+    # starting pose during hand-push mapping.
+    output_range_max: 12.0
+    output_rate_hz: 10.0
+    scan_stale_sec: 0.5
+    # AGV navigation footprint in base_link (axis-aligned rectangle). Returns
+    # whose projected (x, y) fall inside this box are dropped before binning.
+    # Chassis center occlusion box: 420 mm x 200 mm (measured per chassis PDF).
+    #   x: ±0.21 m  (front-back)
+    #   y: ±0.10 m  (left-right)
+    # Expanded from the chassis-only box because lidar brackets produced
+    # self-returns just outside it and blocked Nav2 at the start pose.
+    # Set any min >= max to disable.
+    self_filter_min_x: -0.35
+    self_filter_max_x:  0.35
+    self_filter_min_y: -0.24
+    self_filter_max_y:  0.24

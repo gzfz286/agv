@@ -1,0 +1,117 @@
+#pragma once
+
+#include <QObject>
+#include <QThread>
+#include <atomic>
+#include <memory>
+#include <string>
+
+#include "rclcpp/rclcpp.hpp"
+#include "nav_msgs/msg/occupancy_grid.hpp"
+#include "sensor_msgs/msg/laser_scan.hpp"
+#include "geometry_msgs/msg/pose2_d.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/twist.hpp"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
+#include "agv_msgs/msg/battery_state.hpp"
+#include "agv_msgs/msg/safety_state.hpp"
+#include "agv_msgs/msg/robot_mode.hpp"
+#include "agv_msgs/msg/task_status.hpp"
+#include "agv_msgs/msg/task.hpp"
+#include "agv_msgs/msg/mcu_command.hpp"
+#include "agv_msgs/srv/start_task.hpp"
+#include "agv_msgs/srv/cancel_task.hpp"
+#include "agv_msgs/srv/save_map.hpp"
+#include "agv_msgs/srv/load_map.hpp"
+#include "agv_msgs/srv/list_tasks.hpp"
+#include "std_srvs/srv/trigger.hpp"
+#include "std_srvs/srv/set_bool.hpp"
+
+namespace agv::ui {
+
+// Owns a rclcpp::Node that runs in a background thread. Subscriptions push
+// data into AppState (which signals widgets via Qt::QueuedConnection).
+// UI -> ROS commands are exposed as Qt slots.
+class RosBridge : public QObject {
+    Q_OBJECT
+public:
+    explicit RosBridge(QObject* parent = nullptr);
+    ~RosBridge() override;
+
+    void start(int argc, char** argv);
+    void stop();
+
+public slots:
+    // High-level commands invoked by the UI
+    void startTaskById(const QString& task_id);
+    void startTask(const agv_msgs::msg::Task& task);
+    void cancelTask(const QString& task_id);
+    void requestEStop();
+    void requestClearEStop();
+    void requestReturnHome();
+    void publishCmdVel(double v_mps, double omega_rps);
+    void publishMcuCommand(uint8_t command, int param_int);
+    void requestStartMapping();
+    void requestStopMapping();
+    void requestSaveMap(const QString& name);
+    void requestLoadMap(const QString& path);
+    void requestStartNavigation();
+    void requestStopNavigation();
+    bool publishNavGoal(double world_x, double world_y, double yaw_rad = 0.0);
+    void refreshTaskList();
+    // Best-effort call to the wheel driver's /wheel_set_enable SetBool
+    // service. ManualPage fires (true) on show, (false) on hide so the
+    // servo only stays engaged while the operator is actively driving.
+    void setWheelEnable(bool enable);
+
+signals:
+    void notification(const QString& level, const QString& message);
+    void navigationStartResult(bool success, const QString& message);
+
+private:
+    void rosThreadLoop(int argc, char** argv);
+
+    QThread*                      worker_{nullptr};
+    std::shared_ptr<rclcpp::Node> node_;
+    std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
+    std::atomic_bool              running_{false};
+
+    // Subscriptions (held to keep alive)
+    rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr     sub_scan_;
+    rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr    sub_map_;
+    rclcpp::Subscription<agv_msgs::msg::BatteryState>::SharedPtr     sub_bat_;
+    rclcpp::Subscription<agv_msgs::msg::SafetyState>::SharedPtr      sub_safe_;
+    rclcpp::Subscription<agv_msgs::msg::RobotMode>::SharedPtr        sub_mode_;
+    rclcpp::Subscription<agv_msgs::msg::TaskStatus>::SharedPtr       sub_task_;
+    rclcpp::Subscription<geometry_msgs::msg::Pose2D>::SharedPtr      sub_pose_;
+
+    // Publishers
+    rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr          pub_cmdvel_;
+    rclcpp::Publisher<agv_msgs::msg::RobotMode>::SharedPtr           pub_mode_req_;
+    rclcpp::Publisher<agv_msgs::msg::McuCommand>::SharedPtr          pub_mcu_cmd_;
+    rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr    pub_goal_;
+
+    // Service clients
+    rclcpp::Client<agv_msgs::srv::StartTask>::SharedPtr              cli_start_task_;
+    rclcpp::Client<agv_msgs::srv::CancelTask>::SharedPtr             cli_cancel_task_;
+    rclcpp::Client<agv_msgs::srv::ListTasks>::SharedPtr              cli_list_tasks_;
+    rclcpp::Client<agv_msgs::srv::SaveMap>::SharedPtr                cli_save_map_;
+    rclcpp::Client<agv_msgs::srv::LoadMap>::SharedPtr                cli_load_map_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_estop_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_estop_clear_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_start_mapping_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_stop_mapping_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_start_nav_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_stop_nav_;
+    rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_wheel_enable_;
+
+    // TF lookup for map -> base_link (map-frame pose for UI). Comes online
+    // once slam_toolbox + EKF chain is up; before then we fall back to
+    // /robot_pose (odom-frame, wheel-only).
+    std::unique_ptr<tf2_ros::Buffer>            tf_buffer_;
+    std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
+    rclcpp::TimerBase::SharedPtr                tf_pose_timer_;
+};
+
+} // namespace agv::ui

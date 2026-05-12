@@ -1,0 +1,4 @@
+agv_msgs/Task task
+---
+bool accepted
+string detail

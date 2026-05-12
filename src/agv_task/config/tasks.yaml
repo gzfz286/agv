@@ -1,0 +1,86 @@
+# Example task library for agv_task.
+# Edit/extend this file to define delivery and cruise routes.
+# Each task has: id, name, mode (delivery|cruise), waypoints (with arrival actions).
+
+tasks:
+  - id: delivery_unit_101
+    name: 配送 - 101 室
+    mode: delivery
+    map: default
+    on_fail: retry
+    max_retries: 2
+    waypoints:
+      - name: 出发
+        x: 0.0
+        y: 0.0
+        theta: 0.0
+        actions: []
+      - name: 走廊中点
+        x: 3.5
+        y: 0.0
+        theta: 0.0
+        pos_tol: 0.20
+        actions: []
+      - name: 101 门口
+        x: 5.0
+        y: 1.5
+        theta: 1.5708
+        actions:
+          - { type: open_door,  name: 开仓门, params: { door_id: 1 }, timeout_ms: 5000, critical: true }
+          - { type: push_out,   name: 推送货物, params: {},          timeout_ms: 5000 }
+          - { type: delay,      name: 等待 3 秒, params: { ms: 3000 } }
+          - { type: retract,    name: 回收, params: {} }
+          - { type: close_door, name: 关仓门, params: { door_id: 1 } }
+      - name: 返回
+        x: 0.0
+        y: 0.0
+        theta: 0.0
+        actions: []
+
+  - id: delivery_unit_202
+    name: 配送 - 202 室
+    mode: delivery
+    map: default
+    waypoints:
+      - name: 出发
+        x: 0.0
+        y: 0.0
+        theta: 0.0
+      - name: 202 门口
+        x: 5.0
+        y: -1.5
+        theta: -1.5708
+        actions:
+          - { type: open_door,  name: 开仓门, params: { door_id: 1 } }
+          - { type: push_out,   name: 推送, params: {} }
+          - { type: delay,      name: 等待取件, params: { ms: 5000 } }
+          - { type: retract,    name: 回收, params: {} }
+          - { type: close_door, name: 关仓门, params: { door_id: 1 } }
+      - name: 返回
+        x: 0.0
+        y: 0.0
+        theta: 0.0
+
+  - id: cruise_default
+    name: 巡航 - 大堂巡视
+    mode: cruise
+    map: default
+    cruise_loops: 0       # 0 = 无限循环
+    waypoints:
+      - { name: 巡航点 A, x: 2.0, y:  2.0, theta:  0.0 }
+      - { name: 巡航点 B, x: 5.0, y:  2.0, theta:  0.0 }
+      - { name: 巡航点 C, x: 5.0, y: -2.0, theta:  3.1416 }
+      - { name: 巡航点 D, x: 2.0, y: -2.0, theta:  3.1416 }
+
+  - id: rotation_test
+    name: 测试 - 旋转动作
+    mode: delivery
+    waypoints:
+      - name: 原地
+        x: 0.0
+        y: 0.0
+        theta: 0.0
+        actions:
+          - { type: rotate, name: 转 90°, params: { angle_deg: 90,  speed_dps: 30 } }
+          - { type: delay,  name: 停顿,    params: { ms: 1000 } }
+          - { type: rotate, name: 转 -90°, params: { angle_deg: -90, speed_dps: 30 } }

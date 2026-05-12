@@ -1,0 +1,100 @@
+# Default parameters for the ZLAC8015D wheel driver. Tune for your robot.
+zlac_wheel:
+  ros__parameters:
+    # Serial / Modbus
+    # ZLAC8015D enumerates as a CH343 USB-Serial (1a86:55d3) on this rig,
+    # which appears as /dev/ttyACM0. Other rigs may use FT232 -> /dev/ttyUSB*
+    # or the udev symlink /dev/agv_wheel from scripts/99-agv-serial.rules.
+    device: /dev/ttyACM0
+    baud: 115200
+    slave_address: 1
+    read_timeout_ms: 80
+
+    # Mechanical — calibrated 2026-05-10:
+    #
+    # wheel_radius_m  via straight-line drives:
+    #   Pass A: 1.0 m display vs 0.92 m measured -> 0.0744 -> 0.0684
+    #   Pass B: 1.0 m display vs 1.02 m measured -> 0.0684 -> 0.0698
+    #   final 0.0698 (~1.5% remaining error, at tape-measure precision)
+    #
+    # wheel_base_m via in-place rotation drives:
+    #   Pass A: 360° actual vs 399.4° integrated -> 0.41 -> 0.455 (over-fit)
+    #   Pass B: 180° actual vs 145.3° integrated -> 0.455 -> 0.367 prediction
+    #   The two passes disagree because in-place rotation slip varies
+    #   (push speed, floor friction, weight distribution). Geometric mean
+    #   of the two predictions is sqrt(0.455 × 0.367) = 0.409 ≈ legacy 0.41,
+    #   so we settle there as the best-of-two compromise. Residual 5-10%
+    #   yaw error per revolution is normal and gets corrected by
+    #   slam_toolbox scan matching during mapping / by AMCL during nav.
+    wheel_radius_m: 0.0698
+    wheel_base_m: 0.41
+
+    # Soft odometry trim factors (legacy /opt/agv-new agv_driver convention).
+    # Default 1.0; tune empirically without touching the kinematic constants.
+    # 2026-05-12 manual-push mapping calibration:
+    #   Pass A: 1.00 m actual -> map X 0.94 m:
+    #     position_feedback_scale 0.20 -> 0.21277.
+    #     90 deg actual -> map yaw 73 deg:
+    #     odom_yaw_scale 1.125 -> 1.30377 after straight trim.
+    #   Pass B: 1.00 m actual -> map X 0.96 m:
+    #     position_feedback_scale 0.21277 -> 0.22164.
+    #     90 deg actual -> map yaw 88 deg:
+    #     odom_yaw_scale 1.30377 -> 1.28007 after straight trim.
+    #   Pass C: 1.00 m actual -> map X 0.98 m:
+    #     position_feedback_scale 0.22164 -> 0.22616.
+    #     90 deg actual -> map yaw 89 deg:
+    #     odom_yaw_scale 1.28007 -> 1.26856 after straight trim.
+    odom_distance_scale: 1.0
+    odom_yaw_scale: 1.26856
+    # Only used when wheel_set_enable(false) releases the wheels for
+    # manual-push mapping. This keeps calibrated RPM odom unchanged while
+    # shrinking the firmware-specific position feedback units.
+    position_feedback_scale: 0.22616
+    encoder_counts_per_rev: 4096    # ZLAC default 1024 line × 4 quadrature
+    gear_ratio: 1.0                 # direct-drive hub motor
+
+    # Direction conventions: forward == positive linear x.
+    # On most platforms the right wheel must be inverted because of the
+    # mounting orientation. If your robot drives the wrong way, flip these.
+    left_invert:  false
+    right_invert: true
+
+    # Motion shaping — values inherited from /opt/agv-new agv_base_rs485
+    # working baseline. max_rpm 38.5 at wheel_radius 0.0744 gives a hard
+    # ceiling of ~0.3 m/s per wheel which is the AGV's tested-safe speed.
+    # max_v_mps and max_omega_rps stay generous because max_rpm is the
+    # binding constraint anyway; loosen them only after re-tuning at high
+    # speed.
+    accel_time_ms: 500
+    decel_time_ms: 500
+    max_rpm: 38                    # legacy 38.5 rounded; cap = ~0.3 m/s
+    max_v_mps: 0.3
+    max_omega_rps: 1.5
+    cmd_timeout_ms: 500            # legacy command_timeout_sec: 0.5
+
+    # Default-released servo. Wheels start free-wheel so the cart can be
+    # hand-pushed without anyone clicking buttons. UI's ManualPage and
+    # nav_orchestrator engage the servo via /wheel_set_enable; mapping
+    # leaves it released throughout.
+    start_disabled: true
+
+    # Frame names + TF
+    # When robot_localization EKF is in the chain (the agv_slam launch
+    # pulls it in by default on real hardware), the EKF publishes the
+    # canonical /odom topic and odom -> base_link TF; this node then
+    # publishes /odom/wheel (vx + vyaw only, used by EKF as input) and
+    # MUST keep publish_tf=false to avoid duplicating TF publishers.
+    base_frame: base_link
+    odom_frame: odom
+    odom_topic: /odom/wheel
+    publish_tf: false
+    # When wheel_set_enable(false) releases the ZLAC for hand-pushing, some
+    # firmware reports 0 RPM even while the encoders count. In that released
+    # state, use position deltas for /odom/wheel so mapping/localization and
+    # the UI icon still follow the cart.
+    manual_push_position_odom: true
+
+    # Battery monitoring (linear interp from bus voltage to SoC%)
+    # Default range fits a 24V Li-ion pack (7s lithium): full ~29.4V, empty ~22V.
+    battery_min_v: 22.0
+    battery_max_v: 29.4

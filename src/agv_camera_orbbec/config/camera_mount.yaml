@@ -1,0 +1,11 @@
+# Camera mount tunables. Put real values here as soon as you have the
+# physical mount geometry on the robot.
+camera_mount:
+  # Translation of camera_link relative to base_link, in meters
+  x: 0.10
+  y: 0.00
+  z: 0.25
+  # Roll/pitch/yaw, in radians
+  roll: 0.0
+  pitch: 0.0
+  yaw: 0.0

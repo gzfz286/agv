@@ -1,0 +1,130 @@
+#include "agv_task/action_dispatcher.h"
+#include <cmath>
+#include <regex>
+
+namespace agv::task {
+
+ActionDispatcher::ActionDispatcher(rclcpp::Node* node) : node_(node) {
+    pub_mcu_ = node_->create_publisher<agv_msgs::msg::McuCommand>("mcu_command", 10);
+    pub_cmdvel_ = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
+    sub_resp_ = node_->create_subscription<agv_msgs::msg::McuResponse>(
+        "mcu_response", 10,
+        [this](agv_msgs::msg::McuResponse::SharedPtr m) { onMcuResponse(*m); });
+}
+
+void ActionDispatcher::cancel() {
+    pending_seq_ = 0;
+    pending_cb_  = nullptr;
+    if (timeout_timer_) timeout_timer_->cancel();
+    if (action_timer_)  action_timer_->cancel();
+}
+
+void ActionDispatcher::sendMcu(uint8_t cmd, int param_int, DoneCb cb, int timeout_ms) {
+    pending_seq_ = next_seq_++;
+    pending_cb_  = std::move(cb);
+
+    agv_msgs::msg::McuCommand m;
+    m.sequence  = pending_seq_;
+    m.command   = cmd;
+    m.param_int = param_int;
+    pub_mcu_->publish(m);
+
+    if (timeout_timer_) timeout_timer_->cancel();
+    timeout_timer_ = node_->create_wall_timer(
+        std::chrono::milliseconds(timeout_ms),
+        [this]() {
+            if (pending_cb_) {
+                auto cb = std::move(pending_cb_);
+                pending_seq_ = 0;
+                cb(false, "MCU response timeout");
+            }
+            timeout_timer_->cancel();
+        });
+}
+
+void ActionDispatcher::onMcuResponse(const agv_msgs::msg::McuResponse& r) {
+    if (r.sequence == 0 || r.sequence != pending_seq_) return;
+    if (timeout_timer_) timeout_timer_->cancel();
+    auto cb = std::move(pending_cb_);
+    pending_seq_ = 0;
+    if (cb) cb(r.success, r.detail);
+}
+
+namespace {
+// Parse very simple JSON like {"ms":1500} or {"angle_deg":90,"speed_dps":30}
+double extractNumber(const std::string& json, const std::string& key, double def) {
+    std::regex re("\"" + key + "\"\\s*:\\s*(-?[0-9]+(\\.[0-9]+)?)");
+    std::smatch m;
+    if (std::regex_search(json, m, re)) {
+        try { return std::stod(m[1].str()); } catch (...) {}
+    }
+    return def;
+}
+} // namespace
+
+void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
+    using A = agv_msgs::msg::Action;
+    using C = agv_msgs::msg::McuCommand;
+
+    switch (a.type) {
+        case A::TYPE_DELAY: {
+            int ms = (int)extractNumber(a.params_json, "ms", 1000);
+            if (action_timer_) action_timer_->cancel();
+            action_timer_ = node_->create_wall_timer(
+                std::chrono::milliseconds(ms),
+                [cb]() { if (cb) cb(true, "delay done"); });
+            break;
+        }
+        case A::TYPE_OPEN_DOOR:
+            sendMcu(C::CMD_OPEN_DOOR,
+                    (int)extractNumber(a.params_json, "door_id", 1),
+                    std::move(cb), a.timeout_ms);
+            break;
+        case A::TYPE_CLOSE_DOOR:
+            sendMcu(C::CMD_CLOSE_DOOR,
+                    (int)extractNumber(a.params_json, "door_id", 1),
+                    std::move(cb), a.timeout_ms);
+            break;
+        case A::TYPE_PUSH_OUT:
+            sendMcu(C::CMD_PUSH, 0, std::move(cb), a.timeout_ms);
+            break;
+        case A::TYPE_RETRACT:
+            sendMcu(C::CMD_RETRACT, 0, std::move(cb), a.timeout_ms);
+            break;
+        case A::TYPE_ROTATE: {
+            // rotate in place: send omega for the right duration (open-loop)
+            double angle_deg = extractNumber(a.params_json, "angle_deg", 90.0);
+            double speed_dps = extractNumber(a.params_json, "speed_dps", 30.0);
+            if (speed_dps <= 0) speed_dps = 30.0;
+            int ms = (int)(std::abs(angle_deg) / speed_dps * 1000.0);
+            geometry_msgs::msg::Twist t;
+            t.angular.z = (angle_deg >= 0 ? 1 : -1) * speed_dps * M_PI / 180.0;
+            pub_cmdvel_->publish(t);
+
+            if (action_timer_) action_timer_->cancel();
+            action_timer_ = node_->create_wall_timer(
+                std::chrono::milliseconds(std::max(ms, 50)),
+                [this, cb]() {
+                    geometry_msgs::msg::Twist stop;
+                    pub_cmdvel_->publish(stop);
+                    if (cb) cb(true, "rotate done");
+                });
+            break;
+        }
+        case A::TYPE_WAIT_SIGNAL:
+            // Stub: succeed after timeout/2 - real impl would subscribe a topic
+            if (action_timer_) action_timer_->cancel();
+            action_timer_ = node_->create_wall_timer(
+                std::chrono::milliseconds(std::max(500, a.timeout_ms / 2)),
+                [cb]() { if (cb) cb(true, "signal received (stub)"); });
+            break;
+        case A::TYPE_SOUND_CUE:
+        case A::TYPE_CUSTOM:
+        default:
+            // Just succeed instantly - extend in P3+
+            if (cb) cb(true, "no-op");
+            break;
+    }
+}
+
+} // namespace agv::task

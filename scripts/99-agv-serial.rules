@@ -1,0 +1,72 @@
+# Stable device-name udev rules for AGV peripherals.
+#
+# Install:   sudo cp 99-agv-serial.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# Verify:    ls -l /dev/agv_*
+#
+# Edit the ATTRS{idVendor}/{idProduct}/{serial}/KERNELS fields to match your
+# actual adapters. To find them, plug a device in and run:
+#   udevadm info -a -n /dev/ttyUSB0 | grep -E "idVendor|idProduct|serial|KERNELS"
+#
+# Common USB-RS485 / TTL adapters in the wild:
+#   FT232RL : idVendor=0403 idProduct=6001
+#   CH340   : idVendor=1a86 idProduct=7523
+#   CH343   : idVendor=1a86 idProduct=55d4
+#   CP2102  : idVendor=10c4 idProduct=ea60
+#
+# Strategy: serial is most stable when present; otherwise pin to a fixed
+# USB-bus position via KERNELS=="x-y" so unplug/replug doesn't matter as
+# long as the cable stays in the same port.
+
+# ---------------------------------------------------------------------------
+# ZLAC8015D wheel driver (RS485, typically FT232RL)
+# ---------------------------------------------------------------------------
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", \
+    SYMLINK+="agv_wheel"
+
+# ---------------------------------------------------------------------------
+# Slamtec RPLIDAR S3 x 2 (front-left + rear-right diagonal mount).
+# Both adapters share the same VID:PID (CP210x on S3 USB->Serial board)
+# so disambiguate by KERNELS (USB bus-port). Edit the *1-X* suffix after
+# running:    udevadm info -a -n /dev/ttyUSB0 | grep KERNELS
+# If your two S3s have distinct serial numbers, prefer ATTRS{serial}=="..."
+# over KERNELS — it survives unplug/replug into different USB ports.
+# ---------------------------------------------------------------------------
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+    KERNELS=="*1-1*", SYMLINK+="agv_lidar_front"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+    KERNELS=="*1-2*", SYMLINK+="agv_lidar_rear"
+# Alt: pin by serial number (uncomment and fill in if your S3s expose one):
+# SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+#     ATTRS{serial}=="0001", SYMLINK+="agv_lidar_front"
+# SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+#     ATTRS{serial}=="0002", SYMLINK+="agv_lidar_rear"
+
+# ---------------------------------------------------------------------------
+# Legacy LSLIDAR M10 (kept for fallback to the old single-lidar setup).
+# Vendor used a CH343 USB-serial adapter (idVendor=1a86 idProduct=55d4).
+# Inactive when the dual-S3 stack is running.
+# ---------------------------------------------------------------------------
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d4", \
+    SYMLINK+="agv_lidar"
+
+# ---------------------------------------------------------------------------
+# WIT-Motion IMU and AMKN8638 MCU often share a CH340 chip and look the same
+# to udev — disambiguate by USB bus position (KERNELS). Adjust the suffix
+# after running:    udevadm info -a -n /dev/ttyUSB1 | grep KERNELS
+# Stanzas are intentionally separate so you can edit one without breaking
+# the other; if your IMU uses CP2102 instead, swap idVendor/idProduct lines.
+# ---------------------------------------------------------------------------
+
+# WIT IMU on CH340 — pin to bus-port 1-2 (edit to your wiring)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", \
+    KERNELS=="*1-2*", SYMLINK+="agv_imu"
+# WIT IMU on CP2102 — pin to bus-port 1-2 (edit to your wiring)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+    KERNELS=="*1-2*", SYMLINK+="agv_imu"
+
+# AMKN8638 MCU on CH340 — pin to bus-port 1-3 (edit to your wiring)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", \
+    KERNELS=="*1-3*", SYMLINK+="agv_mcu"
+# AMKN8638 MCU on CP2102 — pin to bus-port 1-3 (edit to your wiring)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", \
+    KERNELS=="*1-3*", SYMLINK+="agv_mcu"

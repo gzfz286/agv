@@ -1,0 +1,11 @@
+rplidar_rear:
+  ros__parameters:
+    channel_type: serial
+    serial_port: /dev/agv_lidar_rear
+    serial_baudrate: 1000000
+    frame_id: laser_rear_link
+    inverted: false
+    angle_compensate: true
+    scan_mode: DenseBoost
+    topic_name: scan_rear
+    scan_frequency: 10.0

@@ -1,0 +1,128 @@
+from pathlib import Path
+import re
+
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _function_body(source: str, name: str) -> str:
+    match = re.search(
+        rf"(?:void|bool) RosBridge::{name}\([^)]*\) \{{(.*?)\n\}}",
+        source,
+        re.S,
+    )
+    assert match, f"missing RosBridge::{name}"
+    return match.group(1)
+
+
+def test_load_map_request_reports_service_result_to_operator():
+    source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(encoding="utf-8")
+    body = _function_body(source, "requestLoadMap")
+
+    assert "async_send_request(req," in body
+    assert "r->success" in body
+    assert "notification" in body
+
+
+def test_map_click_persists_and_draws_navigation_goal_marker():
+    header = (ROOT / "src/agv_ui/include/agv_ui/widgets/MapCanvas.h").read_text(
+        encoding="utf-8"
+    )
+    source = (ROOT / "src/agv_ui/src/widgets/MapCanvas.cpp").read_text(
+        encoding="utf-8"
+    )
+
+    assert "void setNavigationGoal(double world_x, double world_y);" in header
+    assert "bool hasNavigationGoal() const" in header
+    assert "setNavigationGoal(wx, wy);" in source
+    assert "navigation_goal_active_" in source
+    assert "navigation_goal_x_" in source
+    assert "navigation_goal_y_" in source
+    assert "drawEllipse(QPointF(goal_px, goal_py)" in source
+
+
+def test_navigation_goals_are_enabled_only_after_start_service_succeeds():
+    bridge_header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    bridge_source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(
+        encoding="utf-8"
+    )
+    maps_header = (ROOT / "src/agv_ui/include/agv_ui/pages/MapsPage.h").read_text(
+        encoding="utf-8"
+    )
+    maps_source = (ROOT / "src/agv_ui/src/pages/MapsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+    start_body = re.search(
+        r"void MapsPage::onStartNav\(\) \{(.*?)\n\}",
+        maps_source,
+        re.S,
+    ).group(1)
+
+    assert "void navigationStartResult(bool success, const QString& message);" in bridge_header
+    assert "emit navigationStartResult(r->success" in bridge_source
+    assert "void onNavigationStartResult(bool success, const QString& message);" in maps_header
+    assert "connect(bridge_, &RosBridge::navigationStartResult" in maps_source
+    assert "nav_start_pending_ = true;" in start_body
+    assert "setGoalSelectionEnabled(true)" not in start_body
+    assert "nav_active_ = true;" not in start_body
+    assert "void MapsPage::onNavigationStartResult(bool success, const QString& message)" in maps_source
+    assert "setGoalSelectionEnabled(success)" in maps_source
+
+
+def test_navigation_start_stop_clears_stale_goal_marker():
+    maps_source = (ROOT / "src/agv_ui/src/pages/MapsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+    start_body = re.search(
+        r"void MapsPage::onStartNav\(\) \{(.*?)\n\}",
+        maps_source,
+        re.S,
+    ).group(1)
+    stop_body = re.search(
+        r"void MapsPage::onStopNav\(\) \{(.*?)\n\}",
+        maps_source,
+        re.S,
+    ).group(1)
+
+    assert "clearNavigationGoal()" in start_body
+    assert "clearNavigationGoal()" in stop_body
+
+
+def test_map_goal_click_is_ignored_when_navigation_is_not_active():
+    maps_source = (ROOT / "src/agv_ui/src/pages/MapsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+    goal_body = re.search(
+        r"void MapsPage::onMapGoalSelected\(double world_x, double world_y\) \{(.*?)\n\}",
+        maps_source,
+        re.S,
+    ).group(1)
+
+    assert "if (!nav_active_)" in goal_body
+    assert "clearNavigationGoal()" in goal_body
+    assert "return;" in goal_body
+
+
+def test_nav_goal_publish_requires_live_nav2_subscriber():
+    bridge_header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    bridge_source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(
+        encoding="utf-8"
+    )
+    maps_source = (ROOT / "src/agv_ui/src/pages/MapsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+    publish_body = _function_body(bridge_source, "publishNavGoal")
+    goal_body = re.search(
+        r"void MapsPage::onMapGoalSelected\(double world_x, double world_y\) \{(.*?)\n\}",
+        maps_source,
+        re.S,
+    ).group(1)
+
+    assert "bool publishNavGoal(double world_x, double world_y" in bridge_header
+    assert "get_subscription_count()" in publish_body
+    assert "return false;" in publish_body
+    assert "if (!bridge_->publishNavGoal(world_x, world_y))" in goal_body

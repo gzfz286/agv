@@ -1,0 +1,30 @@
+build: P5.1
+revision: P5.1-s3-dual-lidar-and-nav-action
+date: 2026-05-11
+notes: |
+  P5.1 - Dual Slamtec S3 lidars + task_manager NavigateToPose action
+    lidar: replaced LSLIDAR M10 with dual Slamtec RPLIDAR S3 (front-left +
+           rear-right diagonal mount).
+                  - src/rplidar_ros/        : upstream Slamtec ROS 2 driver
+                                              (rplidar_node + SDK, supports
+                                              A1/A2/A3/S1/S2/S3/T1/C1)
+                  - src/agv_lidar_s3/       : dual-S3 bringup (two rplidar_node
+                                              instances + scan_merger_node)
+                  - scan_merger projects /scan_front + /scan_rear into
+                    base_link via static TFs, publishes /scan in base_link
+                    (720 bins, 30 m, 10 Hz). slam_toolbox / Nav2 see one
+                    merged scan.
+                  - agv_lidar_m10 kept on disk but no longer included by
+                    agv_bringup.
+    udev:  99-agv-serial.rules now creates /dev/agv_lidar_front +
+           /dev/agv_lidar_rear (disambiguated by USB bus position).
+    slam:  slam_toolbox_async.yaml min/max range -> 0.15/30.0 to match
+           S3 (was 0.05/12.0 for M10).
+    nav:   task_manager now drives Nav2 via NavigateToPose action client
+           instead of the 800 ms stub-arrive; respects Task.on_fail policy
+           and surfaces distance_remaining in TaskStatus.detail.
+           nav2_params.yaml local costmap 4 m -> 6 m window, obstacle/
+           raytrace range 12 m -> 30 m to use the S3's reach.
+    deps:  install_deps.sh now installs ros-humble-{slam-toolbox,
+           robot-localization,navigation2,nav2-bringup,nav2-msgs,
+           rclcpp-action} so a fresh box bootstraps cleanly.

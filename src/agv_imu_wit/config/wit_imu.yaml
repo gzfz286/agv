@@ -1,0 +1,29 @@
+wit_imu:
+  ros__parameters:
+    # Serial
+    port: /dev/agv_imu
+    fallback_ports:
+      - /dev/ttyWIT_IMU
+      - /dev/wheeltec_FDI_IMU_GNSS
+      - /dev/ttyUSB0
+    baudrate: 115200
+    frame_id: imu_link
+    topic: /imu/data
+    # Polling rate for Modbus mode. The driver does adaptive read with
+    # 60 ms per-poll deadline, so 30 Hz target is achievable when the
+    # bus isn't saturated by other masters.
+    publish_rate_hz: 30.0
+
+    # On this rig the IMU is locked into Modbus RTU mode at slave 0x50.
+    # Switch to "wit_05x" if you put a streaming-mode WIT IMU on the bus.
+    protocol: modbus
+    modbus_slave_id: 0x50
+    modbus_base_register: 0x34   # 0x34=AccX, then GyroXYZ, MagXYZ, EulerRPY, Temp
+    modbus_register_count: 13
+
+    # Full-scale ranges (LSB -> physical unit).
+    # This rig reports gyro counts in a 500 dps range; using 2000 dps made
+    # /imu/data angular_velocity about 4x larger than /odom/wheel during turns.
+    accel_g_full_scale:    4.0
+    gyro_dps_full_scale:   500.0
+    euler_deg_full_scale:  180.0

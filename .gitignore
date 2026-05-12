@@ -1,0 +1,16 @@
+build/
+install/
+log/
+*.user
+*.user.*
+.vscode/
+.idea/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.zip
+data/maps/*.pgm
+data/maps/*.yaml
+data/tasks/*.db
+logs/*.log
+.DS_Store

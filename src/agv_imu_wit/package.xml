@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_imu_wit</name>
+  <version>0.1.0</version>
+  <description>WIT-Motion 9-axis IMU serial driver. Parses 0x55-prefixed 11-byte frames (0x51 accel, 0x52 gyro, 0x53 euler) and publishes sensor_msgs/Imu.</description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
+
+  <test_depend>ament_pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

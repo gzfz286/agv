@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_nav</name>
+  <version>0.2.0</version>
+  <description>Nav2 stack orchestration. Wraps nav2_bringup's navigation_launch.py and exposes start_navigation / stop_navigation services bound to the UI.</description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+
+  <test_depend>ament_pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_task</name>
+  <version>0.1.0</version>
+  <description>Task scheduler: delivery + cruise modes with composite actions
+  (open/close door, push, retract, delay, rotate, wait_signal).</description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>agv_msgs</depend>
+  <depend>yaml-cpp</depend>
+  <depend>ament_index_cpp</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

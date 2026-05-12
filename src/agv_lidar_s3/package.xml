@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_lidar_s3</name>
+  <version>0.1.0</version>
+  <description>
+    Dual Slamtec RPLIDAR S3 driver bringup for the AGV. Wraps the upstream
+    rplidar_ros driver (two instances, front + rear) and ships a Python
+    scan_merger node that projects both LaserScans into a single base_link
+    LaserScan on /scan for slam_toolbox / Nav2.
+  </description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>rplidar_ros</exec_depend>
+
+  <test_depend>ament_pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

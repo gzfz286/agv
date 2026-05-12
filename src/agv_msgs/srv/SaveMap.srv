@@ -1,0 +1,5 @@
+string name
+string path
+---
+bool success
+string saved_path

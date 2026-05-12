@@ -1,0 +1,22 @@
+m10_lidar:
+  ros__parameters:
+    # Preferred udev symlink (see scripts/99-agv-serial.rules).
+    port: /dev/agv_lidar
+    # Fallback paths (legacy udev names + auto-detect candidates).
+    fallback_ports:
+      - /dev/wheeltec_lidar
+      - /dev/ttyCH343USB1
+      - /dev/ttyUSB1
+    baudrate: 460800
+    frame_id: laser_link
+    scan_topic: /scan
+    range_min: 0.05
+    range_max: 12.0
+    scan_bins: 720
+    # LSLIDAR/M10 raw angles increase clockwise on this unit. Mirror to ROS
+    # LaserScan's counter-clockwise convention, matching the legacy driver.
+    angle_mirror: true
+    # Extra physical yaw correction after mirroring. Positive is CCW.
+    angle_offset_deg: 0.0
+    # Last-resort auto-detect by VID:PID (1a86:55d4 = WCH CH343).
+    auto_detect: true

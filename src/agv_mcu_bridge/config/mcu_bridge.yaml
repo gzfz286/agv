@@ -1,0 +1,13 @@
+mcu_bridge:
+  ros__parameters:
+    # AMKN8638 STM32 lower computer.
+    # /dev/ttyUSB0 deliberately removed from fallbacks — that's the WIT IMU
+    # (Modbus, slave 0x50), and writing AMKN8638 frames into it would corrupt
+    # the IMU bus. /dev/ttyACM0 also excluded: that's the ZLAC wheel.
+    # Set the udev symlink /dev/agv_mcu (or override via param) to wherever
+    # the AMKN8638 board's USB-serial actually enumerates on your rig.
+    port: /dev/agv_mcu
+    fallback_ports:
+      - /dev/ttySTM32
+    baudrate: 115200
+    status_publish_rate_hz: 1.0

@@ -1,0 +1,56 @@
+"""Orbbec camera launch wrapper.
+
+If `orbbec_camera` package isn't installed in the workspace yet, this
+launch file just publishes a static TF and exits cleanly with a warning,
+so the rest of the AGV stack continues to come up.
+
+Once you've dropped the OrbbecSDK_ROS2 packages into the workspace and
+rebuilt, set `present:=true` to actually launch the driver.
+"""
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, GroupAction
+from launch.conditions import IfCondition, UnlessCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+
+
+def generate_launch_description():
+    present = LaunchConfiguration('present')
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'present', default_value='false',
+            description='Set true after orbbec_camera package is installed and built.'),
+
+        # Static TF: camera mounted ~10cm forward and 25cm up of base_link, level
+        Node(
+            package='tf2_ros', executable='static_transform_publisher',
+            name='base_to_camera',
+            arguments=['0.10', '0.0', '0.25', '0', '0', '0', 'base_link', 'camera_link'],
+            output='log',
+        ),
+
+        # When present:=false, just emit a friendly log
+        LogInfo(
+            condition=UnlessCondition(present),
+            msg='[agv_camera_orbbec] Skipping driver -- pass present:=true once orbbec_camera is built'),
+
+        # When present:=true, include the upstream launch file
+        GroupAction(
+            condition=IfCondition(present),
+            actions=[
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(PathJoinSubstitution([
+                        FindPackageShare('orbbec_camera'), 'launch', 'gemini2.launch.py'])),
+                    launch_arguments={
+                        'enable_color': 'true',
+                        'enable_depth': 'true',
+                        'enable_point_cloud': 'true',
+                        'depth_registration': 'true',
+                    }.items(),
+                ),
+            ],
+        ),
+    ])

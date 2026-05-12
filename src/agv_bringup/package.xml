@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>agv_bringup</name>
+  <version>0.2.0</version>
+  <description>Top-level launch files. Brings up the whole AGV stack with one command.</description>
+  <maintainer email="dev@example.com">AGV Team</maintainer>
+  <license>Proprietary</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>agv_ui</exec_depend>
+  <exec_depend>agv_task</exec_depend>
+  <exec_depend>stub_drivers</exec_depend>
+  <exec_depend>agv_wheel_zlac8015</exec_depend>
+  <exec_depend>agv_lidar_m10</exec_depend>
+  <exec_depend>agv_imu_wit</exec_depend>
+  <exec_depend>agv_mcu_bridge</exec_depend>
+  <exec_depend>agv_camera_orbbec</exec_depend>
+  <exec_depend>agv_slam</exec_depend>
+  <exec_depend>agv_nav</exec_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

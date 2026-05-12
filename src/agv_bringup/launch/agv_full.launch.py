@@ -1,0 +1,134 @@
+"""AGV full stack launch.
+
+Defaults: stub drivers (no hardware required).
+
+Real hardware:
+    ros2 launch agv_bringup agv_full.launch.py use_real_hw:=true
+or per-component:
+    ros2 launch agv_bringup agv_full.launch.py \\
+        use_real_wheel:=true use_real_lidar:=true \\
+        use_real_imu:=true   use_real_mcu:=true \\
+        use_real_camera:=true
+
+Each per-component flag accepts true|false|auto. 'auto' means follow
+use_real_hw. Mix-and-match is supported (e.g. real wheels but stub lidar).
+"""
+from launch import LaunchDescription
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription)
+from launch.conditions import IfCondition, UnlessCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import (LaunchConfiguration, PathJoinSubstitution,
+                                  PythonExpression)
+from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+
+
+def generate_launch_description():
+    use_real_hw     = LaunchConfiguration('use_real_hw')
+    use_real_wheel  = LaunchConfiguration('use_real_wheel')
+    use_real_lidar  = LaunchConfiguration('use_real_lidar')
+    use_real_imu    = LaunchConfiguration('use_real_imu')
+    use_real_mcu    = LaunchConfiguration('use_real_mcu')
+    use_real_camera = LaunchConfiguration('use_real_camera')
+    headless        = LaunchConfiguration('headless')
+
+    def _eff(name):
+        cfg = LaunchConfiguration(name)
+        return PythonExpression(["'", cfg, "' if '", cfg, "' != 'auto' else '", use_real_hw, "'"])
+
+    real_wheel_eff  = _eff('use_real_wheel')
+    real_lidar_eff  = _eff('use_real_lidar')
+    real_imu_eff    = _eff('use_real_imu')
+    real_mcu_eff    = _eff('use_real_mcu')
+    real_camera_eff = _eff('use_real_camera')
+
+    return LaunchDescription([
+        # Top-level switches
+        DeclareLaunchArgument('use_real_hw',     default_value='false',
+            description='Master switch: real hardware everywhere'),
+        DeclareLaunchArgument('use_real_wheel',  default_value='auto',
+            description='true|false|auto (auto = follow use_real_hw)'),
+        DeclareLaunchArgument('use_real_lidar',  default_value='auto'),
+        DeclareLaunchArgument('use_real_imu',    default_value='auto'),
+        DeclareLaunchArgument('use_real_mcu',    default_value='auto'),
+        DeclareLaunchArgument('use_real_camera', default_value='auto'),
+        DeclareLaunchArgument('headless',        default_value='false',
+            description='Skip the UI node'),
+
+        # Pre-clean removed: pkill -f matched and SIGKILL'd the freshly-spawned
+        # children. If you have stale processes from a previous run, kill them
+        # manually before launch:
+        #   pkill -9 -x stub_lidar stub_imu stub_wheel stub_mcu task_manager agv_ui_node rplidar_node scan_merger_node wit_imu_node mcu_bridge_node zlac_wheel_node
+
+        # ---------- Stubs (when corresponding real_* is false) ----------
+        Node(condition=UnlessCondition(real_lidar_eff),
+             package='stub_drivers', executable='stub_lidar', name='stub_lidar', output='screen'),
+        Node(condition=UnlessCondition(real_wheel_eff),
+             package='stub_drivers', executable='stub_wheel', name='stub_wheel', output='screen'),
+        Node(condition=UnlessCondition(real_imu_eff),
+             package='stub_drivers', executable='stub_imu',   name='stub_imu',   output='screen'),
+        Node(condition=UnlessCondition(real_mcu_eff),
+             package='stub_drivers', executable='stub_mcu',   name='stub_mcu',   output='screen'),
+
+        # ---------- Real wheel: ZLAC8015D ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_wheel_zlac8015'), 'launch', 'zlac_wheel.launch.py'])),
+            condition=IfCondition(real_wheel_eff),
+        ),
+
+        # ---------- Real lidar: dual Slamtec S3 (front-left + rear-right) ----
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_lidar_s3'), 'launch', 's3_dual.launch.py'])),
+            condition=IfCondition(real_lidar_eff),
+        ),
+
+        # ---------- Real IMU: WIT ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_imu_wit'), 'launch', 'wit_imu.launch.py'])),
+            condition=IfCondition(real_imu_eff),
+        ),
+
+        # ---------- Real MCU: AMKN8638 bridge ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_mcu_bridge'), 'launch', 'mcu_bridge.launch.py'])),
+            condition=IfCondition(real_mcu_eff),
+        ),
+
+        # ---------- Real camera: Orbbec ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_camera_orbbec'), 'launch', 'orbbec.launch.py'])),
+            launch_arguments={'present': real_camera_eff}.items(),
+            condition=IfCondition(real_camera_eff),
+        ),
+
+        # ---------- Always-on: SLAM orchestrator + static TFs + EKF ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_slam'), 'launch', 'slam.launch.py']))
+        ),
+
+        # ---------- Always-on: Nav orchestrator (Nav2 stack on demand) ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_nav'), 'launch', 'nav.launch.py']))
+        ),
+
+        # ---------- Always-on: task manager + UI ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_task'), 'launch', 'task.launch.py']))
+        ),
+
+        Node(
+            package='agv_ui', executable='agv_ui_node', name='agv_ui',
+            output='screen',
+            arguments=['--kiosk'],
+            condition=UnlessCondition(headless),
+            additional_env={'QT_QPA_PLATFORM': 'xcb'},
+        ),
+    ])
