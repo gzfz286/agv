@@ -41,8 +41,8 @@ def test_navigation_wheel_speed_limit_is_slightly_above_legacy_cap():
         encoding="utf-8"
     )
 
-    assert _param(text, "max_rpm") == 44
-    assert _param(text, "max_v_mps") == pytest_approx(0.33)
+    assert _param(text, "max_rpm") == 50
+    assert _param(text, "max_v_mps") == pytest_approx(0.37)
 
 
 def pytest_approx(value: float):
