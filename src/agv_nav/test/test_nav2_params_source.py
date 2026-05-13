@@ -61,3 +61,18 @@ def test_click_navigation_is_position_first_with_gentle_rotation():
     assert min_velocity[2] >= -0.90
     assert max_accel[2] <= 1.0
     assert max_decel[2] >= -1.0
+
+
+def test_straight_navigation_speed_is_moderately_faster():
+    text = PARAMS.read_text(encoding="utf-8")
+
+    max_velocity = _numeric_array_param(text, "max_velocity")
+    min_velocity = _numeric_array_param(text, "min_velocity")
+    max_accel = _numeric_array_param(text, "max_accel")
+    max_decel = _numeric_array_param(text, "max_decel")
+
+    assert 0.33 <= _numeric_param(text, "desired_linear_vel") <= 0.36
+    assert 0.38 <= max_velocity[0] <= 0.42
+    assert -0.42 <= min_velocity[0] <= -0.38
+    assert 0.55 <= max_accel[0] <= 0.65
+    assert -0.65 <= max_decel[0] <= -0.55

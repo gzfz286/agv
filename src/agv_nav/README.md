@@ -38,7 +38,7 @@ UI 直接发 `/goal_pose` 用于"单次去某点"的手动调试场景。两条�
 |---|---|---|
 | 机器人 footprint | `robot_radius: 0.30 m` | 圆形；车体若是矩形可改 `footprint` 多边形 |
 | 控制器 | `RegulatedPurePursuitController` | 适合差速 AGV，弯道自动减速 |
-| 期望线速度 | 0.25 m/s | 走廊场景；`velocity_smoother` 限到 ±0.30 |
+| 期望线速度 | 0.35 m/s | 走廊场景；`velocity_smoother` 限到 ±0.40 |
 | 期望角速度 | 上限 0.8 rad/s | velocity_smoother 限定，原地旋转更平稳 |
 | goal_checker | `xy_tol=0.20`, `yaw_tol=3.14` | 点击地图目标按位置点处理，不强制最终朝向 |
 | local costmap | 6×6 m rolling | S3 30 m 范围下，留点空间给规划器看远处 |
