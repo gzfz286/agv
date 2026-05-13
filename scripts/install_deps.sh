@@ -6,7 +6,8 @@ SUDO="sudo"
 
 echo "[1/3] Build tools"
 $SUDO apt-get update
-$SUDO apt-get install -y build-essential cmake ninja-build git python3-colcon-common-extensions \
+$SUDO apt-get install -y build-essential cmake ninja-build git python3-numpy \
+    python3-colcon-common-extensions \
     python3-rosdep python3-vcstool
 
 echo "[2/3] Qt 6 + utils"

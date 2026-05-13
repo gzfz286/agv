@@ -259,3 +259,16 @@ velocity_smoother:
     odom_duration: 0.1
     deadband_velocity: [0.0, 0.0, 0.0]
     velocity_timeout: 1.0
+
+depth_nav_avoidance_node:
+  ros__parameters:
+    enabled: true
+    slow_distance: 0.9
+    avoid_distance: 0.6
+    stop_distance: 0.35
+    side_clearance: 0.20
+    max_avoid_angular_z: 0.25
+    min_depth: 0.2
+    max_depth: 1.5
+    trigger_frames: 2
+    depth_timeout_s: 1.0

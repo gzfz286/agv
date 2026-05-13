@@ -25,6 +25,7 @@ setup(
         'console_scripts': [
             'nav_orchestrator_node = agv_nav.nav_orchestrator_node:main',
             'nav_diagnostics_node = agv_nav.nav_diagnostics_node:main',
+            'depth_nav_avoidance_node = agv_nav.depth_nav_avoidance_node:main',
         ],
     },
 )

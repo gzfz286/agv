@@ -4,8 +4,8 @@ Wrapper / launch glue for the Orbbec depth camera (奥比中光). The actual
 heavyweight driver code lives in the upstream `OrbbecSDK_ROS2` repo —
 this package only adds:
 
-- A simplified launch file (`orbbec.launch.py`) that picks sane defaults
-  for our use case (delivery robot navigation: depth + color, low CPU).
+- A simplified launch file (`orbbec.launch.py`) that follows the old
+  project safety profile: depth + point cloud + IMU, RGB preview off.
 - A camera-link static TF publisher so the depth stream lands in our
   TF tree at a known mount offset.
 - A condition flag (`use_real_camera:=true|false`) used by `agv_bringup`
@@ -47,6 +47,21 @@ After that, plug in the camera and run:
 ros2 launch agv_camera_orbbec orbbec.launch.py
 ros2 topic list | grep camera   # verify /camera/depth/image_raw etc.
 ```
+
+## Depth avoidance mode in the second-version stack
+
+This package only starts the camera stream. Near-field avoidance is handled by
+`agv_nav/depth_nav_avoidance_node`, which sits in the velocity chain:
+
+```text
+Nav2 controller -> /cmd_vel_nav -> depth_nav_avoidance_node
+  -> /cmd_vel_depth_avoid -> velocity_smoother -> /cmd_vel
+```
+
+Depth data is not connected to Nav2 `local_costmap` or `global_costmap` in this
+phase. If the camera is absent or depth frames go stale, the avoidance node
+passes navigation velocity through so the existing laser navigation behavior is
+preserved.
 
 ## Topics published (typical Orbbec setup)
 

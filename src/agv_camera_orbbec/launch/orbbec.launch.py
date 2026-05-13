@@ -37,18 +37,36 @@ def generate_launch_description():
             condition=UnlessCondition(present),
             msg='[agv_camera_orbbec] Skipping driver -- pass present:=true once orbbec_camera is built'),
 
-        # When present:=true, include the upstream launch file
+        # When present:=true, include the upstream launch file using the
+        # old project's depth-first safety profile.
         GroupAction(
             condition=IfCondition(present),
             actions=[
                 IncludeLaunchDescription(
                     PythonLaunchDescriptionSource(PathJoinSubstitution([
-                        FindPackageShare('orbbec_camera'), 'launch', 'gemini2.launch.py'])),
+                        FindPackageShare('orbbec_camera'), 'launch', 'gemini_330_series.launch.py'])),
                     launch_arguments={
-                        'enable_color': 'true',
+                        'camera_name': 'camera',
+                        'enable_color': 'false',
                         'enable_depth': 'true',
                         'enable_point_cloud': 'true',
+                        'enable_accel': 'true',
+                        'enable_gyro': 'true',
+                        'uvc_backend': 'v4l2',
+                        'depth_width': '0',
+                        'depth_height': '0',
+                        'depth_fps': '0',
                         'depth_registration': 'true',
+                        'align_mode': 'SW',
+                        'time_domain': 'global',
+                        'retry_on_usb3_detection_failure': 'false',
+                        'enable_sync_host_time': 'true',
+                        'enable_frame_sync': 'true',
+                        'enable_laser': 'true',
+                        'enable_ldp': 'true',
+                        'enable_colored_point_cloud': 'false',
+                        'point_cloud_qos': 'default',
+                        'depth_qos': 'default',
                     }.items(),
                 ),
             ],

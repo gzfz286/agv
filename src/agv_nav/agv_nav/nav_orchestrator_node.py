@@ -3,8 +3,8 @@
 Two services bound to the UI:
   start_navigation  std_srvs/Trigger
       Spawns the Nav2 stack (planner + controller + bt_navigator + costmaps
-      + behaviors + waypoint_follower + velocity_smoother) via nav2_bringup's
-      navigation_launch.py with our params file.
+      + behaviors + waypoint_follower + velocity_smoother) via agv_nav's
+      navigation_with_depth_avoidance.launch.py with our params file.
   stop_navigation   std_srvs/Trigger
       SIGTERMs the whole subprocess tree.
 
@@ -32,10 +32,12 @@ from rclpy.node import Node
 from std_srvs.srv import SetBool, Trigger
 
 
-_BRINGUP_PKG = "nav2_bringup"
-_BRINGUP_LAUNCH = "navigation_launch.py"
+_BRINGUP_PKG = "agv_nav"
+_BRINGUP_LAUNCH = "navigation_with_depth_avoidance.launch.py"
 _NAV2_ORPHAN_PATTERNS = (
+    "agv_nav navigation_with_depth_avoidance.launch.py",
     "nav2_bringup navigation_launch.py",
+    "depth_nav_avoidance_node",
     "nav2_controller/controller_server",
     "nav2_planner/planner_server",
     "nav2_behaviors/behavior_server",
