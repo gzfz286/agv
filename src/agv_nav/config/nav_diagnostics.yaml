@@ -30,6 +30,7 @@ nav_diagnostics:
     tf_dropout_s: 0.5
     replan_storm_count: 5
     replan_storm_window_s: 10.0
+    replan_storm_min_hz: 3.0
 
     expected_tf_static_publishers: 4
     costmap_blocked_cost_min: 253

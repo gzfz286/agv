@@ -69,11 +69,16 @@ Each JSONL line is one event with a stable schema:
   "t": 1778593000.123,
   "event": "sample",
   "mode": "idle|navigating",
+  "goal_id": 3,
+  "goal_elapsed_s": 12.4,
   "pose_map": {"x": 1.0, "y": 0.0, "yaw": 0.02, "ok": true},
   "pose_odom": {"x": 1.0, "y": 0.0, "yaw": 0.02, "ok": true},
   "map_to_odom": {"x": 0.0, "y": 0.0, "yaw": 0.0, "ok": true},
   "goal": {"x": 2.0, "y": 0.5, "yaw": 0.0, "age_s": 1.2},
   "goal_error": {"distance_m": 1.1, "heading_error_rad": 0.3},
+  "goal_start_distance_m": 3.2,
+  "goal_min_distance_m": 1.1,
+  "goal_progress_m": 2.1,
   "cmd_vel_nav": {"vx": 0.1, "wz": 0.4, "age_s": 0.02},
   "cmd_vel": {"vx": 0.1, "wz": 0.4, "age_s": 0.02},
   "odom": {"vx": 0.09, "wz": 0.38, "age_s": 0.02},
@@ -96,7 +101,7 @@ The recorder emits `flag` events and includes active flags in samples.
 - `ODOM_IMU_YAW_MISMATCH`: `/odom.wz` and IMU yaw rate differ by more than 0.25 rad/s for at least 2 seconds.
 - `LOCALIZATION_JUMP`: `map->odom` or `map->base_link` changes by more than 0.20 m or 8 degrees between adjacent samples while odom motion is small.
 - `TF_DROPOUT`: required TF lookup fails or becomes older than 0.5 seconds.
-- `REPLAN_STORM`: `/plan` updates more than 5 times in 10 seconds while goal is unchanged.
+- `REPLAN_STORM`: `/plan` updates at an abnormal rate while the current goal is unchanged. Normal Nav2 1 Hz replanning must not trip this flag; the default requires at least 5 updates and at least 3 Hz within the configured window.
 - `DUPLICATE_NODE`: ROS graph reports duplicate node names except expected anonymous transform listeners.
 - `DUPLICATE_TF_STATIC`: `/tf_static` publishers exceed the expected static TF count.
 - `COSTMAP_BLOCKED`: local/global robot cell cost is lethal or inscribed while robot is not actually near a mapped wall.
@@ -108,8 +113,10 @@ Thresholds are parameters in `config/nav_diagnostics.yaml`.
 The summary file is rewritten every few seconds and at shutdown. It contains:
 
 - Current navigation state.
+- Current `goal_id`, goal elapsed time, start distance, minimum distance, and progress.
 - Latest goal, pose, distance, and heading error.
 - Counts and first/last timestamps for every flag.
+- Per-goal flag counts, reset whenever a new goal pose is received.
 - Maximum localization jump.
 - Longest continuous rotate loop.
 - Average and maximum `cmd_vel_nav` vs odom velocity mismatch.

@@ -60,6 +60,12 @@ class NavDiagnosticsNode(Node):
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
         self.goal: Timed | None = None
+        self.goal_id = 0
+        self.goal_key: tuple[float, float, float] | None = None
+        self.goal_started_t: float | None = None
+        self.goal_start_distance_m: float | None = None
+        self.goal_min_distance_m: float | None = None
+        self.goal_flag_counts: Counter[str] = Counter()
         self.plan: Timed | None = None
         self.cmd_vel_nav: Timed | None = None
         self.cmd_vel: Timed | None = None
@@ -120,6 +126,7 @@ class NavDiagnosticsNode(Node):
             "tf_dropout_s": 0.5,
             "replan_storm_count": 5,
             "replan_storm_window_s": 10.0,
+            "replan_storm_min_hz": 3.0,
             "expected_tf_static_publishers": 4,
             "costmap_blocked_cost_min": 253,
         }
@@ -163,7 +170,7 @@ class NavDiagnosticsNode(Node):
         sensor = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=5)
         sensor.reliability = ReliabilityPolicy.BEST_EFFORT
 
-        self.create_subscription(PoseStamped, "/goal_pose", self._cb("goal"), latched)
+        self.create_subscription(PoseStamped, "/goal_pose", self._on_goal, latched)
         self.create_subscription(NavPath, "/plan", self._on_plan, 10)
         self.create_subscription(Twist, "/cmd_vel_nav", self._cb("cmd_vel_nav"), 10)
         self.create_subscription(Twist, "/cmd_vel", self._cb("cmd_vel"), 10)
@@ -179,6 +186,24 @@ class NavDiagnosticsNode(Node):
         def inner(msg: Any) -> None:
             setattr(self, name, Timed(msg, self._now()))
         return inner
+
+    def _on_goal(self, msg: PoseStamped) -> None:
+        now = self._now()
+        goal_key = self._goal_key(msg)
+        if goal_key != self.goal_key:
+            self.goal_id += 1
+            self.goal_key = goal_key
+            self.goal_started_t = now
+            self.goal_start_distance_m = None
+            self.goal_min_distance_m = None
+            self.goal_flag_counts = Counter()
+            self.plan_updates.clear()
+            self.rotate_start = None
+            self.cmd_mismatch_start = None
+            self.yaw_mismatch_start = None
+            for flag in ("ROTATE_LOOP", "REPLAN_STORM", "CMD_ODOM_MISMATCH", "ODOM_IMU_YAW_MISMATCH", "COSTMAP_BLOCKED"):
+                self._clear_flag(flag)
+        self.goal = Timed(msg, now)
 
     def _on_plan(self, msg: NavPath) -> None:
         now = self._now()
@@ -245,6 +270,9 @@ class NavDiagnosticsNode(Node):
             "map_to_odom": map_to_odom,
             "graph": self.graph_snapshot,
         }
+        sample["goal_id"] = self.goal_id
+        if self.goal_started_t is not None:
+            sample["goal_elapsed_s"] = max(0.0, now - self.goal_started_t)
         self._add_cached(sample, "goal", self.goal, self._goal_dict, now)
         self._add_cached(sample, "cmd_vel_nav", self.cmd_vel_nav, self._twist_dict, now)
         self._add_cached(sample, "cmd_vel", self.cmd_vel, self._twist_dict, now)
@@ -259,6 +287,7 @@ class NavDiagnosticsNode(Node):
         }
         if self.goal and pose_map.get("ok"):
             sample["goal_error"] = self._goal_error(self.goal.msg, pose_map)
+            self._update_goal_progress(sample)
         return sample
 
     def _add_cached(self, sample: dict[str, Any], key: str, value: Timed | None, conv: Callable[[Any], Any], now: float) -> None:
@@ -271,6 +300,25 @@ class NavDiagnosticsNode(Node):
 
     def _goal_dict(self, msg: PoseStamped) -> dict[str, float]:
         return {"x": msg.pose.position.x, "y": msg.pose.position.y, "yaw": yaw_from_quat(msg.pose.orientation)}
+
+    def _goal_key(self, msg: PoseStamped) -> tuple[float, float, float]:
+        goal = self._goal_dict(msg)
+        return (round(goal["x"], 3), round(goal["y"], 3), round(goal["yaw"], 3))
+
+    def _update_goal_progress(self, sample: dict[str, Any]) -> None:
+        err = sample.get("goal_error", {})
+        distance = err.get("distance_m")
+        if not isinstance(distance, (int, float)) or not math.isfinite(distance):
+            return
+        if self.goal_start_distance_m is None:
+            self.goal_start_distance_m = float(distance)
+        if self.goal_min_distance_m is None:
+            self.goal_min_distance_m = float(distance)
+        else:
+            self.goal_min_distance_m = min(self.goal_min_distance_m, float(distance))
+        sample["goal_start_distance_m"] = self.goal_start_distance_m
+        sample["goal_min_distance_m"] = self.goal_min_distance_m
+        sample["goal_progress_m"] = self.goal_start_distance_m - float(distance)
 
     def _twist_dict(self, msg: Twist) -> dict[str, float]:
         return {"vx": msg.linear.x, "wz": msg.angular.z}
@@ -342,7 +390,8 @@ class NavDiagnosticsNode(Node):
         if name not in self.flags:
             self.flags[name] = {"first_t": now, "last_t": now, "detail": detail}
             self.flag_counts[name] += 1
-            self._write_event({"t": now, "event": "flag", "flag": name, "detail": detail})
+            self.goal_flag_counts[name] += 1
+            self._write_event({"t": now, "event": "flag", "goal_id": self.goal_id, "flag": name, "detail": detail})
         else:
             self.flags[name]["last_t"] = now
             self.flags[name]["detail"] = detail
@@ -434,8 +483,13 @@ class NavDiagnosticsNode(Node):
     def _flag_replan_storm(self, now: float) -> None:
         while self.plan_updates and now - self.plan_updates[0] > self.replan_storm_window_s:
             self.plan_updates.popleft()
-        if len(self.plan_updates) >= self.replan_storm_count:
-            self._set_flag("REPLAN_STORM", now, {"count": len(self.plan_updates), "window_s": self.replan_storm_window_s})
+        if self.plan_updates:
+            observed_s = max(now - self.plan_updates[0], 1.0)
+            replan_rate_hz = len(self.plan_updates) / observed_s
+        else:
+            replan_rate_hz = 0.0
+        if len(self.plan_updates) >= self.replan_storm_count and replan_rate_hz >= float(self.replan_storm_min_hz):
+            self._set_flag("REPLAN_STORM", now, {"count": len(self.plan_updates), "window_s": self.replan_storm_window_s, "rate_hz": replan_rate_hz})
         else:
             self._clear_flag("REPLAN_STORM")
 
@@ -472,14 +526,21 @@ class NavDiagnosticsNode(Node):
             "AGV navigation diagnostics summary",
             f"time: {latest.get('t', 0.0):.3f}",
             f"mode: {latest.get('mode')}",
+            f"goal_id: {latest.get('goal_id', 0)}",
+            f"goal_elapsed_s: {latest.get('goal_elapsed_s', 0.0):.3f}",
             f"active_flags: {', '.join(sorted(self.flags)) or 'none'}",
             f"flag_counts: {dict(self.flag_counts)}",
+            f"goal_flag_counts: {dict(self.goal_flag_counts)}",
             f"max_localization_jump_m: {self.max_localization_jump:.3f}",
             f"longest_rotate_loop_s: {self.longest_rotate_loop:.3f}",
             f"avg_cmd_odom_mismatch: {avg_mismatch:.3f}",
             f"max_cmd_odom_mismatch: {max_mismatch:.3f}",
             f"graph: {latest.get('graph', {})}",
+            f"goal: {latest.get('goal', {})}",
             f"goal_error: {latest.get('goal_error', {})}",
+            f"goal_start_distance_m: {latest.get('goal_start_distance_m', 0.0):.3f}",
+            f"goal_min_distance_m: {latest.get('goal_min_distance_m', 0.0):.3f}",
+            f"goal_progress_m: {latest.get('goal_progress_m', 0.0):.3f}",
             "recent_events:",
         ]
         for event in list(self.recent_events)[-20:]:

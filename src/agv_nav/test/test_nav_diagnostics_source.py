@@ -94,6 +94,31 @@ def test_diagnostics_costmap_uses_matching_pose_frames():
     assert '"global_robot_cost": self._robot_cost(self.global_costmap, pose_map)' in source
 
 
+def test_diagnostics_tracks_each_goal_as_a_separate_session():
+    source = _text(SOURCE)
+
+    assert "self.goal_id" in source
+    assert "self.goal_started_t" in source
+    assert "self.goal_flag_counts" in source
+    assert "self.goal_start_distance_m" in source
+    assert "self.goal_min_distance_m" in source
+    assert 'sample["goal_id"]' in source
+    assert "goal_elapsed_s" in source
+    assert "goal_progress_m" in source
+    assert "goal_flag_counts" in source
+    assert 'self.create_subscription(PoseStamped, "/goal_pose", self._on_goal, latched)' in source
+
+
+def test_replan_storm_requires_abnormally_high_plan_rate():
+    source = _text(SOURCE)
+    config = _text(CONFIG)
+
+    assert "replan_storm_min_hz: 3.0" in config
+    assert '"replan_storm_min_hz": 3.0' in source
+    assert "replan_rate_hz" in source
+    assert "replan_rate_hz >= float(self.replan_storm_min_hz)" in source
+
+
 def test_localization_jump_flag_is_not_sticky():
     source = _text(SOURCE)
 
