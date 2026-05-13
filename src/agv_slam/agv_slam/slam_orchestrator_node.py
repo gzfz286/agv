@@ -134,6 +134,10 @@ class SlamOrchestratorNode(Node):
                     "call stop_mapping first."
                 )
                 return response
+            # Mapping is a manual-push workflow. Stop Nav2 first so its wheel
+            # keepalive cannot re-enable the servo after we release it below.
+            nav_stop_ok = self._call_trigger("/stop_navigation")
+
             # Zero both wheel odom and the EKF state before spawning
             # slam_toolbox. The UI now reads map -> base_link from TF, so
             # clearing only the wheel driver would leave the EKF's
@@ -154,11 +158,12 @@ class SlamOrchestratorNode(Node):
         # we just log and move on.
         wheel_ok = self._set_wheel_enable(False)
         response.success = True
-        reset_suffix = (
-            ""
-            if wheel_reset_ok and ekf_reset_ok
-            else f"; reset warning wheel={wheel_reset_ok} ekf={ekf_reset_ok}"
-        )
+        warnings = []
+        if not nav_stop_ok:
+            warnings.append("nav_stop=False")
+        if not wheel_reset_ok or not ekf_reset_ok:
+            warnings.append(f"reset wheel={wheel_reset_ok} ekf={ekf_reset_ok}")
+        reset_suffix = "" if not warnings else "; warning " + " ".join(warnings)
         response.message = (
             "mapping started; wheels released for manual push"
             if wheel_ok
