@@ -63,9 +63,10 @@ zlac_wheel:
     # working baseline, with 2026-05-13 navigation speed bumps. max_rpm 50
     # at wheel_radius 0.0698 gives a hard straight-line ceiling of ~0.37 m/s.
     # max_v_mps stays just above that so max_rpm remains the binding
-    # constraint; loosen both only after re-tuning at high speed.
-    accel_time_ms: 500
-    decel_time_ms: 500
+    # constraint. Longer accel/decel ramps keep fast straight starts from
+    # kicking the chassis into a yaw.
+    accel_time_ms: 1200
+    decel_time_ms: 900
     max_rpm: 50
     max_v_mps: 0.37
     max_omega_rps: 1.5

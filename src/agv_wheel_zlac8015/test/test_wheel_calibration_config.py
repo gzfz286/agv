@@ -45,6 +45,15 @@ def test_navigation_wheel_speed_limit_is_slightly_above_legacy_cap():
     assert _param(text, "max_v_mps") == pytest_approx(0.37)
 
 
+def test_navigation_wheel_motion_ramp_is_soft_for_fast_straights():
+    text = (_repo_root() / "src/agv_wheel_zlac8015/config/zlac_wheel.yaml").read_text(
+        encoding="utf-8"
+    )
+
+    assert _param(text, "accel_time_ms") == 1200
+    assert _param(text, "decel_time_ms") == 900
+
+
 def pytest_approx(value: float):
     import pytest
 
