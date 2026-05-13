@@ -60,15 +60,14 @@ zlac_wheel:
     right_invert: true
 
     # Motion shaping — values inherited from /opt/agv-new agv_base_rs485
-    # working baseline. max_rpm 38.5 at wheel_radius 0.0744 gives a hard
-    # ceiling of ~0.3 m/s per wheel which is the AGV's tested-safe speed.
-    # max_v_mps and max_omega_rps stay generous because max_rpm is the
-    # binding constraint anyway; loosen them only after re-tuning at high
-    # speed.
+    # working baseline, with a small 2026-05-13 navigation bump. max_rpm 44
+    # at wheel_radius 0.0698 gives a hard straight-line ceiling of ~0.32 m/s.
+    # max_v_mps stays just above that so max_rpm remains the binding
+    # constraint; loosen both only after re-tuning at high speed.
     accel_time_ms: 500
     decel_time_ms: 500
-    max_rpm: 38                    # legacy 38.5 rounded; cap = ~0.3 m/s
-    max_v_mps: 0.3
+    max_rpm: 44
+    max_v_mps: 0.33
     max_omega_rps: 1.5
     cmd_timeout_ms: 500            # legacy command_timeout_sec: 0.5
 

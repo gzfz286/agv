@@ -71,8 +71,8 @@ def test_straight_navigation_speed_is_moderately_faster():
     max_accel = _numeric_array_param(text, "max_accel")
     max_decel = _numeric_array_param(text, "max_decel")
 
-    assert 0.33 <= _numeric_param(text, "desired_linear_vel") <= 0.36
-    assert 0.38 <= max_velocity[0] <= 0.42
-    assert -0.42 <= min_velocity[0] <= -0.38
+    assert 0.37 <= _numeric_param(text, "desired_linear_vel") <= 0.39
+    assert 0.44 <= max_velocity[0] <= 0.46
+    assert -0.46 <= min_velocity[0] <= -0.44
     assert 0.55 <= max_accel[0] <= 0.65
     assert -0.65 <= max_decel[0] <= -0.55
