@@ -126,3 +126,22 @@ def test_nav_goal_publish_requires_live_nav2_subscriber():
     assert "get_subscription_count()" in publish_body
     assert "return false;" in publish_body
     assert "if (!bridge_->publishNavGoal(world_x, world_y))" in goal_body
+
+
+def test_settings_page_exposes_navigation_speed_profiles():
+    bridge_header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    bridge_source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(
+        encoding="utf-8"
+    )
+    settings_source = (ROOT / "src/agv_ui/src/pages/SettingsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+
+    assert "agv_msgs/srv/set_nav_speed.hpp" in bridge_header
+    assert "requestNavigationSpeedProfile" in bridge_header
+    assert 'create_client<agv_msgs::srv::SetNavSpeed>("set_navigation_speed")' in bridge_source
+    assert 'requestNavigationSpeedProfile("slow")' in settings_source
+    assert 'requestNavigationSpeedProfile("standard")' in settings_source
+    assert 'requestNavigationSpeedProfile("fast")' in settings_source

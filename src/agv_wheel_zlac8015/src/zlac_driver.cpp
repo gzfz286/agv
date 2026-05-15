@@ -41,6 +41,26 @@ bool ZlacDriver::initVelocityMode() {
     return true;
 }
 
+bool ZlacDriver::configureMotionLimits(int accel_time_ms, int decel_time_ms,
+                                       int max_rpm, double max_v_mps,
+                                       double max_omega_rps) {
+    cfg_.accel_time_ms = std::clamp(accel_time_ms, 0, 32767);
+    cfg_.decel_time_ms = std::clamp(decel_time_ms, 0, 32767);
+    cfg_.max_rpm = std::clamp(max_rpm, 0, 3000);
+    cfg_.max_v_mps = std::max(0.0, max_v_mps);
+    cfg_.max_omega_rps = std::max(0.0, max_omega_rps);
+
+    if (!port_.isOpen()) return true;
+
+    uint16_t a = static_cast<uint16_t>(cfg_.accel_time_ms);
+    uint16_t d = static_cast<uint16_t>(cfg_.decel_time_ms);
+    if (!bus_.writeSingle(reg::ACC_TIME_L, a)) return false;
+    if (!bus_.writeSingle(reg::ACC_TIME_R, a)) return false;
+    if (!bus_.writeSingle(reg::DEC_TIME_L, d)) return false;
+    if (!bus_.writeSingle(reg::DEC_TIME_R, d)) return false;
+    return true;
+}
+
 int ZlacDriver::rpmFromMps(double v_mps, double wheel_radius_m, double gear_ratio) {
     if (wheel_radius_m <= 0) return 0;
     double wheel_rps = v_mps / (2.0 * M_PI * wheel_radius_m);  // wheel rev / sec

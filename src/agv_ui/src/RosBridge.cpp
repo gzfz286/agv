@@ -119,6 +119,7 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     cli_start_nav_      = node_->create_client<std_srvs::srv::Trigger>("start_navigation");
     cli_stop_nav_       = node_->create_client<std_srvs::srv::Trigger>("stop_navigation");
     cli_wheel_enable_   = node_->create_client<std_srvs::srv::SetBool>("wheel_set_enable");
+    cli_set_nav_speed_  = node_->create_client<agv_msgs::srv::SetNavSpeed>("set_navigation_speed");
 
     // TF listener — map -> base_link for the map-frame icon overlay.
     // Prefer map-frame pose; fall back to odom-frame pose if SLAM TF drops.
@@ -345,6 +346,22 @@ void RosBridge::requestStopNavigation() {
             emit notification(r->success ? "info" : "warn",
                               QString("停止导航: %1")
                                   .arg(QString::fromStdString(r->message)));
+        });
+}
+
+void RosBridge::requestNavigationSpeedProfile(const QString& profile) {
+    if (!cli_set_nav_speed_ || !cli_set_nav_speed_->service_is_ready()) {
+        emit notification("warn", "speed tuning service unavailable");
+        return;
+    }
+    auto req = std::make_shared<agv_msgs::srv::SetNavSpeed::Request>();
+    req->profile = profile.toStdString();
+    cli_set_nav_speed_->async_send_request(req,
+        [this](rclcpp::Client<agv_msgs::srv::SetNavSpeed>::SharedFuture f) {
+            auto r = f.get();
+            emit notification(r->success ? "info" : "warn",
+                QString("navigation speed: %1")
+                    .arg(QString::fromStdString(r->detail)));
         });
 }
 

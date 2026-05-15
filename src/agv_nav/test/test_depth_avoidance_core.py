@@ -56,20 +56,48 @@ def test_compute_nav_avoidance_stops_when_center_too_close():
     assert result.angular_z == 0.0
 
 
-def test_compute_nav_avoidance_allows_clear_in_place_turn_inside_stop_distance():
-    cfg = DepthAvoidanceConfig(stop_distance=0.35, side_clearance=0.20)
+def test_compute_nav_avoidance_passes_through_in_place_turns():
+    cfg = DepthAvoidanceConfig(max_avoid_angular_z=0.25)
 
     result = compute_nav_avoidance(
-        DepthCommand(linear_x=0.0, angular_z=0.18),
-        left_distance=0.80,
-        center_distance=0.25,
-        right_distance=0.25,
+        DepthCommand(linear_x=0.0, angular_z=0.70),
+        left_distance=0.45,
+        center_distance=0.48,
+        right_distance=1.10,
         config=cfg,
     )
 
-    assert result.state == "turn_in_place"
+    assert result.state == "non_forward_passthrough"
     assert result.linear_x == 0.0
-    assert result.angular_z == pytest.approx(0.18)
+    assert result.angular_z == pytest.approx(0.70)
+
+
+def test_compute_nav_avoidance_does_not_create_turn_from_zero_command():
+    result = compute_nav_avoidance(
+        DepthCommand(linear_x=0.0, angular_z=0.0),
+        left_distance=1.10,
+        center_distance=0.48,
+        right_distance=0.31,
+        config=DepthAvoidanceConfig(),
+    )
+
+    assert result.state == "non_forward_passthrough"
+    assert result.linear_x == 0.0
+    assert result.angular_z == 0.0
+
+
+def test_compute_nav_avoidance_passes_through_reverse_motion():
+    result = compute_nav_avoidance(
+        DepthCommand(linear_x=-0.05, angular_z=0.0),
+        left_distance=0.50,
+        center_distance=0.40,
+        right_distance=0.50,
+        config=DepthAvoidanceConfig(),
+    )
+
+    assert result.state == "non_forward_passthrough"
+    assert result.linear_x == pytest.approx(-0.05)
+    assert result.angular_z == 0.0
 
 
 def test_depth_freshness_requires_recent_positive_age():

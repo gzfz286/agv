@@ -1,0 +1,8 @@
+string profile
+---
+bool success
+string detail
+float64 desired_linear_vel
+float64 max_velocity
+float64 max_accel
+int32 wheel_max_rpm

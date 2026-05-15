@@ -41,8 +41,8 @@ def test_navigation_wheel_speed_limit_is_slightly_above_legacy_cap():
         encoding="utf-8"
     )
 
-    assert _param(text, "max_rpm") == 50
-    assert _param(text, "max_v_mps") == pytest_approx(0.37)
+    assert _param(text, "max_rpm") == 44
+    assert _param(text, "max_v_mps") == pytest_approx(0.33)
 
 
 def test_navigation_wheel_motion_ramp_is_soft_for_fast_straights():
@@ -52,6 +52,22 @@ def test_navigation_wheel_motion_ramp_is_soft_for_fast_straights():
 
     assert _param(text, "accel_time_ms") == 1200
     assert _param(text, "decel_time_ms") == 900
+
+
+def test_wheel_motion_limits_can_be_updated_at_runtime():
+    header = (
+        _repo_root() / "src/agv_wheel_zlac8015/include/agv_wheel_zlac8015/zlac_driver.h"
+    ).read_text(encoding="utf-8")
+    source = (
+        _repo_root() / "src/agv_wheel_zlac8015/src/zlac_wheel_node.cpp"
+    ).read_text(encoding="utf-8")
+
+    assert "configureMotionLimits" in header
+    assert "add_on_set_parameters_callback" in source
+    assert 'name == "max_rpm"' in source
+    assert 'name == "max_v_mps"' in source
+    assert 'name == "accel_time_ms"' in source
+    assert 'name == "decel_time_ms"' in source
 
 
 def pytest_approx(value: float):

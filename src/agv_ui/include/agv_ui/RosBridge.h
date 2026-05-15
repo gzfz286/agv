@@ -25,6 +25,7 @@
 #include "agv_msgs/srv/save_map.hpp"
 #include "agv_msgs/srv/load_map.hpp"
 #include "agv_msgs/srv/list_tasks.hpp"
+#include "agv_msgs/srv/set_nav_speed.hpp"
 #include "std_srvs/srv/trigger.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 
@@ -58,6 +59,7 @@ public slots:
     void requestLoadMap(const QString& path);
     void requestStartNavigation();
     void requestStopNavigation();
+    void requestNavigationSpeedProfile(const QString& profile);
     bool publishNavGoal(double world_x, double world_y, double yaw_rad = 0.0);
     void refreshTaskList();
     // Best-effort call to the wheel driver's /wheel_set_enable SetBool
@@ -105,6 +107,7 @@ private:
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_start_nav_;
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_stop_nav_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_wheel_enable_;
+    rclcpp::Client<agv_msgs::srv::SetNavSpeed>::SharedPtr            cli_set_nav_speed_;
 
     // TF lookup for map -> base_link (map-frame pose for UI). Comes online
     // once slam_toolbox + EKF chain is up; before then we fall back to

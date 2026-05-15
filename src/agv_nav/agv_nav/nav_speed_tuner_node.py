@@ -1,0 +1,185 @@
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+
+import rclpy
+from agv_msgs.srv import SetNavSpeed
+from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
+from rcl_interfaces.srv import SetParameters
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+
+
+@dataclass(frozen=True)
+class SpeedProfile:
+    name: str
+    desired_linear_vel: float
+    max_velocity: float
+    max_accel: float
+    max_decel: float
+    wheel_max_rpm: int
+    wheel_max_v_mps: float
+    wheel_accel_time_ms: int
+    wheel_decel_time_ms: int
+
+
+PROFILES = {
+    "slow": SpeedProfile("slow", 0.32, 0.40, 0.25, -0.35, 38, 0.30, 1400, 1000),
+    "standard": SpeedProfile("standard", 0.38, 0.45, 0.30, -0.40, 44, 0.33, 1200, 900),
+    "fast": SpeedProfile("fast", 0.42, 0.50, 0.30, -0.40, 50, 0.37, 1200, 900),
+}
+
+
+def _double_param(name: str, value: float) -> Parameter:
+    return Parameter(
+        name=name,
+        value=ParameterValue(
+            type=ParameterType.PARAMETER_DOUBLE,
+            double_value=float(value),
+        ),
+    )
+
+
+def _integer_param(name: str, value: int) -> Parameter:
+    return Parameter(
+        name=name,
+        value=ParameterValue(
+            type=ParameterType.PARAMETER_INTEGER,
+            integer_value=int(value),
+        ),
+    )
+
+
+def _double_array_param(name: str, values: list[float]) -> Parameter:
+    return Parameter(
+        name=name,
+        value=ParameterValue(
+            type=ParameterType.PARAMETER_DOUBLE_ARRAY,
+            double_array_value=[float(v) for v in values],
+        ),
+    )
+
+
+class NavSpeedTunerNode(Node):
+    def __init__(self) -> None:
+        super().__init__("nav_speed_tuner")
+        callback_group = ReentrantCallbackGroup()
+        self._controller_params = self.create_client(
+            SetParameters, "/controller_server/set_parameters", callback_group=callback_group
+        )
+        self._smoother_params = self.create_client(
+            SetParameters, "/velocity_smoother/set_parameters", callback_group=callback_group
+        )
+        self._wheel_params = self.create_client(
+            SetParameters, "/zlac_wheel/set_parameters", callback_group=callback_group
+        )
+        self.create_service(
+            SetNavSpeed,
+            "set_navigation_speed",
+            self._on_set_navigation_speed,
+            callback_group=callback_group,
+        )
+        self.get_logger().info(
+            "Nav speed tuner ready. profiles=" + ",".join(PROFILES.keys())
+        )
+
+    def _on_set_navigation_speed(self, request, response):
+        profile_name = (request.profile or "").strip().lower()
+        profile = PROFILES.get(profile_name)
+        if profile is None:
+            response.success = False
+            response.detail = (
+                f"unknown profile '{request.profile}', expected one of: "
+                + ", ".join(PROFILES.keys())
+            )
+            return response
+
+        steps = [
+            self._apply_remote_parameters(
+                "controller_server",
+                self._controller_params,
+                [_double_param("FollowPath.desired_linear_vel", profile.desired_linear_vel)],
+            ),
+            self._apply_remote_parameters(
+                "velocity_smoother",
+                self._smoother_params,
+                [
+                    _double_array_param("max_velocity", [profile.max_velocity, 0.0, 0.8]),
+                    _double_array_param("min_velocity", [-profile.max_velocity, 0.0, -0.8]),
+                    _double_array_param("max_accel", [profile.max_accel, 0.0, 0.8]),
+                    _double_array_param("max_decel", [profile.max_decel, 0.0, -0.8]),
+                ],
+            ),
+            self._apply_remote_parameters(
+                "zlac_wheel",
+                self._wheel_params,
+                [
+                    _integer_param("max_rpm", profile.wheel_max_rpm),
+                    _double_param("max_v_mps", profile.wheel_max_v_mps),
+                    _integer_param("accel_time_ms", profile.wheel_accel_time_ms),
+                    _integer_param("decel_time_ms", profile.wheel_decel_time_ms),
+                ],
+            ),
+        ]
+
+        ok = all(step_ok for step_ok, _ in steps)
+        detail = "; ".join(message for _, message in steps)
+        response.success = ok
+        response.detail = (
+            f"profile={profile.name} applied: {detail}"
+            if ok
+            else f"profile={profile.name} partially failed: {detail}"
+        )
+        response.desired_linear_vel = profile.desired_linear_vel
+        response.max_velocity = profile.max_velocity
+        response.max_accel = profile.max_accel
+        response.wheel_max_rpm = profile.wheel_max_rpm
+        self.get_logger().info(response.detail)
+        return response
+
+    def _apply_remote_parameters(
+        self,
+        label: str,
+        client,
+        parameters: list[Parameter],
+        *,
+        timeout_s: float = 3.0,
+    ) -> tuple[bool, str]:
+        if not client.wait_for_service(timeout_sec=0.2):
+            return False, f"{label}: set_parameters service unavailable"
+
+        req = SetParameters.Request()
+        req.parameters = parameters
+        future = client.call_async(req)
+        deadline = time.monotonic() + timeout_s
+        while rclpy.ok() and not future.done() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if not future.done():
+            return False, f"{label}: set_parameters timeout"
+
+        result = future.result()
+        if result is None:
+            return False, f"{label}: no set_parameters result"
+        failures = [r.reason for r in result.results if not r.successful]
+        if failures:
+            return False, f"{label}: " + "; ".join(failures)
+        return True, f"{label}: ok"
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = NavSpeedTunerNode()
+    executor = MultiThreadedExecutor(num_threads=2)
+    executor.add_node(node)
+    try:
+        executor.spin()
+    finally:
+        executor.remove_node(node)
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

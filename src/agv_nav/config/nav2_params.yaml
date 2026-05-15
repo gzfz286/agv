@@ -1,5 +1,5 @@
 # Nav2 stack parameters for the AGV. Tuned for a small differential
-# AGV (footprint ~0.30 m radius), 0.50 m/s command envelope, dual Slamtec S3
+# AGV (footprint ~0.30 m radius), 0.45 m/s command envelope, dual Slamtec S3
 # lidars merged to /scan in base_link frame at 30 m, slam_toolbox in
 # localization mode as the /map source.
 #
@@ -94,7 +94,7 @@ controller_server:
     # for big heading errors.
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.42
+      desired_linear_vel: 0.38
       lookahead_dist: 0.6
       min_lookahead_dist: 0.3
       max_lookahead_dist: 0.9
@@ -251,8 +251,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: "OPEN_LOOP"
-    max_velocity: [0.50, 0.0, 0.8]
-    min_velocity: [-0.50, 0.0, -0.8]
+    max_velocity: [0.45, 0.0, 0.8]
+    min_velocity: [-0.45, 0.0, -0.8]
     max_accel: [0.30, 0.0, 0.8]
     max_decel: [-0.40, 0.0, -0.8]
     odom_topic: "odom"

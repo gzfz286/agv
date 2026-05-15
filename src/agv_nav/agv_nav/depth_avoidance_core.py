@@ -6,8 +6,7 @@ from typing import Optional
 import numpy as np
 
 
-_IN_PLACE_LINEAR_EPSILON = 0.02
-_IN_PLACE_ANGULAR_EPSILON = 0.02
+_FORWARD_LINEAR_EPSILON = 0.02
 
 
 @dataclass(frozen=True)
@@ -74,19 +73,6 @@ def is_depth_observation_fresh(
     return 0.0 <= age_s <= timeout_s
 
 
-def _side_clear_for_turn(distance: float, config: DepthAvoidanceConfig) -> bool:
-    return np.isinf(distance) or (
-        np.isfinite(distance)
-        and distance >= config.stop_distance + config.side_clearance
-    )
-
-
-def _clamp_turn_speed(angular_z: float, config: DepthAvoidanceConfig) -> float:
-    if angular_z > 0.0:
-        return min(config.max_avoid_angular_z, angular_z)
-    return max(-config.max_avoid_angular_z, angular_z)
-
-
 def compute_nav_avoidance(
     command: DepthCommand,
     left_distance: float,
@@ -97,23 +83,14 @@ def compute_nav_avoidance(
     if not config.enabled:
         return GuardDecision("disabled", command.linear_x, command.angular_z)
 
+    if command.linear_x <= _FORWARD_LINEAR_EPSILON:
+        return GuardDecision(
+            "non_forward_passthrough",
+            command.linear_x,
+            command.angular_z,
+        )
+
     if center_distance <= config.stop_distance:
-        if (
-            abs(command.linear_x) <= _IN_PLACE_LINEAR_EPSILON
-            and abs(command.angular_z) > _IN_PLACE_ANGULAR_EPSILON
-        ):
-            if command.angular_z > 0.0 and _side_clear_for_turn(left_distance, config):
-                return GuardDecision(
-                    "turn_in_place",
-                    0.0,
-                    _clamp_turn_speed(command.angular_z, config),
-                )
-            if command.angular_z < 0.0 and _side_clear_for_turn(right_distance, config):
-                return GuardDecision(
-                    "turn_in_place",
-                    0.0,
-                    _clamp_turn_speed(command.angular_z, config),
-                )
         return GuardDecision("stop", 0.0, 0.0)
 
     if center_distance <= config.avoid_distance:

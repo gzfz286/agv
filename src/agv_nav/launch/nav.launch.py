@@ -30,4 +30,10 @@ def generate_launch_description():
             output='screen',
             parameters=[diagnostics_params],
         ),
+        Node(
+            package='agv_nav',
+            executable='nav_speed_tuner_node',
+            name='nav_speed_tuner',
+            output='screen',
+        ),
     ])

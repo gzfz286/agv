@@ -73,6 +73,32 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
 
     root->addWidget(infoCard);
 
+    auto* speedCard = new QFrame;
+    speedCard->setStyleSheet(qssCard());
+    auto* speedLay = new QVBoxLayout(speedCard);
+    speedLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
+    speedLay->setSpacing(10);
+
+    auto* speedHd = new QLabel("导航速度");
+    speedHd->setFont(fontHeadline());
+    speedLay->addWidget(speedHd);
+
+    auto* speedRow = new QHBoxLayout;
+    speedRow->setSpacing(10);
+    auto* btnSlow = new TouchButton("低速", TouchButton::Ghost);
+    auto* btnStandard = new TouchButton("标准", TouchButton::Primary);
+    auto* btnFast = new TouchButton("快速", TouchButton::Ghost);
+    btnSlow->setMinimumHeight(kButtonHBig);
+    btnStandard->setMinimumHeight(kButtonHBig);
+    btnFast->setMinimumHeight(kButtonHBig);
+    speedRow->addWidget(btnSlow, 1);
+    speedRow->addWidget(btnStandard, 1);
+    speedRow->addWidget(btnFast, 1);
+    speedLay->addLayout(speedRow);
+    speedLay->addWidget(makeRowCard("当前默认", "标准: 0.38 m/s, 柔和启动"));
+
+    root->addWidget(speedCard);
+
     auto* sysCard = new QFrame;
     sysCard->setStyleSheet(qssCard());
     auto* sysLay = new QVBoxLayout(sysCard);
@@ -105,6 +131,15 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
         if (ConfirmDialog::ask(this, "退出", "确认退出程序?")) {
             qApp->quit();
         }
+    });
+    connect(btnSlow, &TouchButton::clicked, this, [this](){
+        if (bridge_) bridge_->requestNavigationSpeedProfile("slow");
+    });
+    connect(btnStandard, &TouchButton::clicked, this, [this](){
+        if (bridge_) bridge_->requestNavigationSpeedProfile("standard");
+    });
+    connect(btnFast, &TouchButton::clicked, this, [this](){
+        if (bridge_) bridge_->requestNavigationSpeedProfile("fast");
     });
 }
 

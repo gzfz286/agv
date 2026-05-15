@@ -8,6 +8,7 @@
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
+#include "rcl_interfaces/msg/set_parameters_result.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 #include "std_srvs/srv/trigger.hpp"
 #include "tf2_ros/transform_broadcaster.h"
@@ -58,6 +59,10 @@ public:
         start_disabled_             = declare_parameter<bool>("start_disabled", true);
 
         driver_ = std::make_unique<ZlacDriver>(cfg);
+        motion_param_cb_ = add_on_set_parameters_callback(
+            [this](const std::vector<rclcpp::Parameter>& params) {
+                return onMotionParameters(params);
+            });
 
         // Pub/sub -------------------------------------------------------------
         sub_cmd_ = create_subscription<geometry_msgs::msg::Twist>(
@@ -178,6 +183,58 @@ public:
     }
 
 private:
+    rcl_interfaces::msg::SetParametersResult onMotionParameters(
+        const std::vector<rclcpp::Parameter>& params) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = true;
+        if (!driver_) return result;
+
+        auto cfg = driver_->config();
+        for (const auto& p : params) {
+            const auto& name = p.get_name();
+            try {
+                if (name == "accel_time_ms") {
+                    cfg.accel_time_ms = p.as_int();
+                } else if (name == "decel_time_ms") {
+                    cfg.decel_time_ms = p.as_int();
+                } else if (name == "max_rpm") {
+                    cfg.max_rpm = p.as_int();
+                } else if (name == "max_v_mps") {
+                    cfg.max_v_mps = p.as_double();
+                } else if (name == "max_omega_rps") {
+                    cfg.max_omega_rps = p.as_double();
+                } else {
+                    continue;
+                }
+            } catch (const rclcpp::ParameterTypeException& exc) {
+                result.successful = false;
+                result.reason = name + ": " + exc.what();
+                return result;
+            }
+        }
+
+        if (cfg.accel_time_ms < 0 || cfg.decel_time_ms < 0 ||
+            cfg.max_rpm <= 0 || cfg.max_v_mps <= 0.0 ||
+            cfg.max_omega_rps <= 0.0) {
+            result.successful = false;
+            result.reason = "motion limits must be positive";
+            return result;
+        }
+
+        bool ok = driver_->configureMotionLimits(
+            cfg.accel_time_ms, cfg.decel_time_ms, cfg.max_rpm,
+            cfg.max_v_mps, cfg.max_omega_rps);
+        result.successful = ok;
+        result.reason = ok ? "" : "failed to write acceleration/deceleration to ZLAC";
+        if (ok) {
+            RCLCPP_INFO(get_logger(),
+                "motion limits updated: accel=%dms decel=%dms max_rpm=%d max_v=%.3f max_w=%.3f",
+                cfg.accel_time_ms, cfg.decel_time_ms, cfg.max_rpm,
+                cfg.max_v_mps, cfg.max_omega_rps);
+        }
+        return result;
+    }
+
     void tickCommand() {
         // While the drive is intentionally disabled (push-for-mapping mode)
         // we don't write velocity commands; the encoders still report back
@@ -319,6 +376,7 @@ private:
     rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr pub_diag_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_estop_, srv_clear_, srv_reset_odom_;
     rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr srv_set_enable_;
+    rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr motion_param_cb_;
     rclcpp::TimerBase::SharedPtr cmd_timer_, poll_timer_;
     tf2_ros::TransformBroadcaster tf_;
 

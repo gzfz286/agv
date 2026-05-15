@@ -60,15 +60,15 @@ zlac_wheel:
     right_invert: true
 
     # Motion shaping — values inherited from /opt/agv-new agv_base_rs485
-    # working baseline, with 2026-05-13 navigation speed bumps. max_rpm 50
-    # at wheel_radius 0.0698 gives a hard straight-line ceiling of ~0.37 m/s.
+    # working baseline, with 2026-05-13 navigation speed bumps. max_rpm 44
+    # at wheel_radius 0.0698 gives a hard straight-line ceiling of ~0.32 m/s.
     # max_v_mps stays just above that so max_rpm remains the binding
     # constraint. Longer accel/decel ramps keep fast straight starts from
     # kicking the chassis into a yaw.
     accel_time_ms: 1200
     decel_time_ms: 900
-    max_rpm: 50
-    max_v_mps: 0.37
+    max_rpm: 44
+    max_v_mps: 0.33
     max_omega_rps: 1.5
     cmd_timeout_ms: 500            # legacy command_timeout_sec: 0.5
 

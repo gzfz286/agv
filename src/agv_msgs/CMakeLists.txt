@@ -25,6 +25,7 @@ set(srv_files
     srv/SaveMap.srv
     srv/LoadMap.srv
     srv/ListTasks.srv
+    srv/SetNavSpeed.srv
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

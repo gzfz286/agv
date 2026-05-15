@@ -122,6 +122,13 @@ public:
     // Bring drive into ready velocity-control state.
     bool initVelocityMode();
 
+    // Update motion shaping limits at runtime. Accel/decel are written to
+    // the drive when the serial port is open; speed clamps take effect on
+    // the next cmd_vel write.
+    bool configureMotionLimits(int accel_time_ms, int decel_time_ms,
+                               int max_rpm, double max_v_mps,
+                               double max_omega_rps);
+
     // Set wheel velocities expressed at the wheel hubs (m/s, signed forward).
     bool setWheelVelocities(double v_left_mps, double v_right_mps);
 
