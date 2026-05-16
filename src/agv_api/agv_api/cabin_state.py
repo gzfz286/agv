@@ -84,8 +84,16 @@ class CabinStateStore:
                 raise ApiError(400, "INVALID_PARAM", "sourceCabin must be 1-7")
             if self._cabins[source_cabin].status != "FULL":
                 raise ApiError(400, "CABIN_EMPTY", "库位为空")
+            if rfid and self._cabins[source_cabin].rfid != rfid:
+                raise ApiError(400, "RFID_MISMATCH", "RFID 与库位绑定不一致")
             return source_cabin
-        matches = [loc for loc, cabin in self._cabins.items() if cabin.rfid == (rfid or "")]
+        if not rfid:
+            raise ApiError(400, "INVALID_PARAM", "rfid is required when sourceCabin is not provided")
+        matches = [
+            loc
+            for loc, cabin in self._cabins.items()
+            if cabin.status == "FULL" and cabin.rfid == rfid
+        ]
         if not matches:
             raise ApiError(400, "NO_SAMPLE", "未找到对应 RFID 的样品")
         if len(matches) > 1:

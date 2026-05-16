@@ -63,3 +63,36 @@ def test_cabin_state_methods_accept_positional_business_arguments():
     assert payload["cargoState"]["lastResetAt"] == "2026-04-11T10:46:00Z"
     assert payload["cargoState"]["lastResetBy"] == "lisi"
     assert payload["cabins"][2]["status"] == "EMPTY"
+
+
+def test_find_unload_source_rejects_missing_or_empty_rfid_when_no_source_cabin():
+    store = CabinStateStore()
+    for rfid in (None, ""):
+        with pytest.raises(ApiError) as err:
+            store.find_unload_source(None, rfid)
+        assert err.value.status == 400
+        assert err.value.code == "INVALID_PARAM"
+        assert err.value.message == "rfid is required when sourceCabin is not provided"
+
+
+def test_find_unload_source_matches_only_full_cabins_by_rfid():
+    store = CabinStateStore()
+    store.mark_picked(5, "RFID-5", "SAMPLE-5")
+    assert store.find_unload_source(None, "RFID-5") == 5
+
+    store.mark_unloaded(5)
+
+    with pytest.raises(ApiError) as err:
+        store.find_unload_source(None, "RFID-5")
+    assert err.value.status == 400
+    assert err.value.code == "NO_SAMPLE"
+
+
+def test_find_unload_source_rejects_rfid_mismatch_for_explicit_source_cabin():
+    store = CabinStateStore()
+    store.mark_picked(4, "RFID-4", "SAMPLE-4")
+
+    with pytest.raises(ApiError) as err:
+        store.find_unload_source(4, "OTHER")
+    assert err.value.status == 400
+    assert err.value.code == "RFID_MISMATCH"
