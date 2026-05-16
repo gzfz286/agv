@@ -58,3 +58,49 @@ def test_pause_resume_stop_state_transitions():
     assert store.pause(task_id)["status"] == "PAUSED"
     assert store.resume(task_id)["status"] == "RUNNING"
     assert store.stop(task_id, reason="用户手动取消")["status"] == "CANCELLED"
+
+
+def test_malformed_payloads_raise_api_error_not_python_errors():
+    store = _store()
+
+    with pytest.raises(ApiError) as err:
+        store.create_task(None)
+    assert err.value.code == "INVALID_PARAM"
+
+    with pytest.raises(ApiError) as err:
+        store.create_task({"vehicleId": "AGV-01", "missionType": "MOVE_ONLY", "steps": [None]})
+    assert err.value.code == "INVALID_PARAM"
+
+    with pytest.raises(ApiError) as err:
+        store.create_task({
+            "vehicleId": "AGV-01",
+            "missionType": "SAMPLE_IN",
+            "steps": [{"id": "S1", "type": "PICK", "params": {"targetCabin": "abc"}}],
+        })
+    assert err.value.code == "INVALID_PARAM"
+
+    with pytest.raises(ApiError) as err:
+        store.create_task({
+            "vehicleId": "AGV-01",
+            "missionType": "SAMPLE_OUT",
+            "steps": [{"id": "S1", "type": "UNLOAD", "params": {"sourceCabin": "bad"}}],
+        })
+    assert err.value.code == "INVALID_PARAM"
+
+
+def test_stop_marks_running_step_cancelled_and_idle_steps_skipped():
+    store = _store()
+    created = store.create_task({"vehicleId": "AGV-01", "missionType": "MOVE_ONLY", "steps": [
+        {"id": "S1", "type": "MOVE", "params": {"pointId": "DP005"}},
+        {"id": "S2", "type": "MOVE", "params": {"pointId": "DP006"}},
+    ]})
+    task_id = created["taskId"]
+
+    store.start_task(task_id)
+    store.stop(task_id, reason="manual")
+
+    detail = store.get_task(task_id)
+    assert detail["status"] == "CANCELLED"
+    assert detail["currentStepId"] is None
+    assert detail["steps"][0] == {"id": "S1", "type": "MOVE", "status": "CANCELLED"}
+    assert detail["steps"][1] == {"id": "S2", "type": "MOVE", "status": "SKIPPED"}

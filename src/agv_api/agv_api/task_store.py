@@ -18,6 +18,8 @@ class TaskStore:
         self._tasks: dict[str, dict] = {}
 
     def create_task(self, payload: dict, now: str | None = None) -> dict:
+        if not isinstance(payload, dict):
+            raise ApiError(400, "INVALID_PARAM", "payload must be an object")
         if payload.get("vehicleId") != self.vehicle_id:
             raise ApiError(404, "VEHICLE_NOT_FOUND", "vehicle not found")
         if self.current_task() is not None:
@@ -64,6 +66,10 @@ class TaskStore:
         }
 
     def _validate_steps(self, mission_type: str, steps: list[dict]) -> None:
+        for step in steps:
+            if not isinstance(step, dict):
+                raise ApiError(400, "INVALID_PARAM", "step must be an object")
+
         step_types = [str(step.get("type", "")) for step in steps]
         if any(step_type not in _ALLOWED_STEP_TYPES for step_type in step_types):
             raise ApiError(400, "INVALID_STEP", "step type is invalid")
@@ -93,15 +99,23 @@ class TaskStore:
                 if not params.get("pointId"):
                     raise ApiError(400, "BAD_POINT", "MOVE pointId is required")
             elif step_type == "PICK":
-                target = params.get("targetCabin")
-                self.cabins.require_pick_target(int(target) if target is not None else None)
+                target = self._optional_int(params.get("targetCabin"), "targetCabin")
+                self.cabins.require_pick_target(target)
             elif step_type == "UNLOAD":
-                source = params.get("sourceCabin")
+                source = self._optional_int(params.get("sourceCabin"), "sourceCabin")
                 rfid = params.get("rfid")
                 if source is None and not rfid:
                     raise ApiError(400, "INVALID_PARAM", "UNLOAD requires rfid or sourceCabin")
                 if source is not None:
-                    self._validate_source_cabin(int(source))
+                    self._validate_source_cabin(source)
+
+    def _optional_int(self, value, field_name: str) -> int | None:
+        if value is None:
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError) as exc:
+            raise ApiError(400, "INVALID_PARAM", f"{field_name} must be an integer") from exc
 
     def _validate_source_cabin(self, source_cabin: int) -> None:
         if source_cabin == 8:
@@ -153,7 +167,9 @@ class TaskStore:
         task["completedAt"] = utc_now()
         task["result"] = {"reason": reason}
         for step in task["steps"]:
-            if step["status"] == "IDLE":
+            if step["status"] == "RUNNING":
+                step["status"] = "CANCELLED"
+            elif step["status"] == "IDLE":
                 step["status"] = "SKIPPED"
         task["currentStepId"] = None
         return {"taskId": task_id, "status": "CANCELLED"}
