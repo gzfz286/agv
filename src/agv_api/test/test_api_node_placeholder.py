@@ -1,14 +1,10 @@
-import pytest
-
-import agv_api.api_node as api_node
+from pathlib import Path
 
 
-def test_api_node_placeholder_exposes_main_and_points_to_task_6():
-    assert hasattr(api_node, "main")
+ROOT = Path(__file__).resolve().parents[3]
 
-    with pytest.raises(SystemExit) as err:
-        api_node.main()
 
-    message = str(err.value)
-    assert "not implemented yet" in message
-    assert "Task 6" in message
+def test_api_node_placeholder_was_replaced_by_ros2_node():
+    text = (ROOT / "src/agv_api/agv_api/api_node.py").read_text(encoding="utf-8")
+    assert "class AgvApiNode" in text
+    assert "raise SystemExit" not in text

@@ -124,6 +124,11 @@ def generate_launch_description():
                 FindPackageShare('agv_task'), 'launch', 'task.launch.py']))
         ),
 
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_api'), 'launch', 'api.launch.py']))
+        ),
+
         Node(
             package='agv_ui', executable='agv_ui_node', name='agv_ui',
             output='screen',
