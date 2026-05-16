@@ -1,5 +1,9 @@
+import http.client
+import json
+import threading
+
 from agv_api.cabin_state import CabinStateStore
-from agv_api.http_server import ApiContext, dispatch
+from agv_api.http_server import ApiContext, ApiHttpServer, dispatch
 from agv_api.task_store import TaskStore
 
 
@@ -11,6 +15,18 @@ def _ctx():
         cabins=cabins,
         tasks=TaskStore(vehicle_id="AGV-01", cabins=cabins),
     )
+
+
+def _request(server, method, path, *, body=None, headers=None):
+    host, port = server.server_address
+    conn = http.client.HTTPConnection(host, port, timeout=2)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        response = conn.getresponse()
+        payload = json.loads(response.read().decode("utf-8"))
+        return response.status, payload
+    finally:
+        conn.close()
 
 
 def test_fleet_status_contains_disabled_virtual_cabin_8():
@@ -54,3 +70,48 @@ def test_stop_endpoint_cancels_running_task():
     }, ctx)
     assert status == 200
     assert payload["data"]["status"] == "CANCELLED"
+
+
+def test_http_handler_rejects_missing_bearer_token():
+    server = ApiHttpServer("127.0.0.1", 0, _ctx())
+    server.start()
+    try:
+        status, payload = _request(server, "GET", "/api/v1/agv/fleet/status")
+    finally:
+        server.stop()
+    assert status == 401
+    assert payload["ok"] is False
+    assert payload["errorCode"] == "AUTH_FAILED"
+
+
+def test_http_handler_returns_json_error_for_malformed_json():
+    server = ApiHttpServer("127.0.0.1", 0, _ctx())
+    server.start()
+    try:
+        status, payload = _request(
+            server,
+            "POST",
+            "/api/v1/agv/tasks",
+            body="{bad",
+            headers={"Authorization": "Bearer dev-token"},
+        )
+    finally:
+        server.stop()
+    assert status == 400
+    assert payload["ok"] is False
+    assert payload["errorCode"] == "INVALID_JSON"
+
+
+def test_dispatch_rejects_non_object_control_body():
+    status, payload = dispatch("POST", "/api/v1/agv/task/stop", {}, [1], _ctx())
+    assert status == 400
+    assert payload["ok"] is False
+    assert payload["errorCode"] == "INVALID_PARAM"
+
+
+def test_http_server_stop_before_start_is_safe():
+    server = ApiHttpServer("127.0.0.1", 0, _ctx())
+    thread = threading.Thread(target=server.stop, daemon=True)
+    thread.start()
+    thread.join(timeout=1.0)
+    assert not thread.is_alive()

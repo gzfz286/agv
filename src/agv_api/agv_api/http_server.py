@@ -73,7 +73,14 @@ def dispatch(
     ctx: ApiContext,
 ) -> tuple[int, dict]:
     try:
-        return _dispatch(method.upper(), urllib.parse.urlparse(path).path, body or {}, ctx)
+        normalized_method = method.upper()
+        normalized_path = urllib.parse.urlparse(path).path
+        if normalized_method == "POST":
+            if body is None:
+                body = {}
+            elif not isinstance(body, dict):
+                raise ApiError(400, "INVALID_PARAM", "request body must be an object")
+        return _dispatch(normalized_method, normalized_path, body or {}, ctx)
     except ApiError as exc:
         return exc.status, error_response(exc.code, exc.message)
 
@@ -159,9 +166,13 @@ class ApiHttpServer:
 
                 body = None
                 if method == "POST":
-                    length = int(self.headers.get("Content-Length", "0"))
-                    raw = self.rfile.read(length) if length > 0 else b"{}"
-                    body = json.loads(raw.decode("utf-8") or "{}")
+                    try:
+                        length = int(self.headers.get("Content-Length", "0"))
+                        raw = self.rfile.read(length) if length > 0 else b"{}"
+                        body = json.loads(raw.decode("utf-8") or "{}")
+                    except (ValueError, json.JSONDecodeError, UnicodeDecodeError):
+                        self._send_json(400, error_response("INVALID_JSON", "invalid JSON body"))
+                        return
 
                 status, payload = dispatch(method, self.path, dict(self.headers), body, context)
                 self._send_json(status, payload)
@@ -179,11 +190,23 @@ class ApiHttpServer:
 
         self._server = http.server.ThreadingHTTPServer((host, port), Handler)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._started = False
+
+    @property
+    def server_address(self):
+        return self._server.server_address
 
     def start(self) -> None:
+        if self._started:
+            return
         self._thread.start()
+        self._started = True
 
     def stop(self) -> None:
+        if not self._started:
+            self._server.server_close()
+            return
         self._server.shutdown()
         self._server.server_close()
         self._thread.join(timeout=2.0)
+        self._started = False
