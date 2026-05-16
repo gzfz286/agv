@@ -69,14 +69,14 @@ class CabinStateStore:
             raise ApiError(400, "CABIN_FULL", "库位已满")
         return target_cabin
 
-    def mark_picked(self, loc: int, *, rfid: str = "", code: str = "") -> None:
+    def mark_picked(self, loc: int, rfid: str = "", code: str = "") -> None:
         cabin = self._cabins[loc]
         cabin.status = "FULL"
         cabin.rfid = rfid
         cabin.code = code
         cabin.full_sensor = True
 
-    def find_unload_source(self, *, source_cabin: int | None, rfid: str | None) -> int:
+    def find_unload_source(self, source_cabin: int | None, rfid: str | None) -> int:
         if source_cabin is not None:
             if source_cabin == 8:
                 raise ApiError(400, "CABIN_DISABLED", "库位已禁用")
@@ -103,7 +103,7 @@ class CabinStateStore:
         cabin.full_sensor = False
         return record
 
-    def reset_cargo_state(self, *, operator: str = "", reason: str = "", now: str | None = None) -> dict:
+    def reset_cargo_state(self, operator: str = "", reason: str = "", now: str | None = None) -> dict:
         for cabin in self._cabins.values():
             cabin.status = "EMPTY"
             cabin.rfid = ""

@@ -48,3 +48,18 @@ def test_reset_cargo_state_clears_real_cabins_but_keeps_disabled_8():
     assert payload["cargoState"]["lastResetBy"] == "zhangsan"
     assert payload["cabins"][1]["status"] == "EMPTY"
     assert payload["cabins"][7]["disabled"] is True
+
+
+def test_cabin_state_methods_accept_positional_business_arguments():
+    store = CabinStateStore()
+    store.mark_picked(3, "RFID-3", "SAMPLE-3")
+    assert store.to_api_list()[2]["status"] == "FULL"
+    assert store.find_unload_source(None, "RFID-3") == 3
+
+    payload = store.reset_cargo_state("lisi", "clear", "2026-04-11T10:46:00Z")
+
+    assert payload["cargoState"]["loaded"] is False
+    assert payload["cargoState"]["loadedCount"] == 0
+    assert payload["cargoState"]["lastResetAt"] == "2026-04-11T10:46:00Z"
+    assert payload["cargoState"]["lastResetBy"] == "lisi"
+    assert payload["cabins"][2]["status"] == "EMPTY"
