@@ -44,15 +44,21 @@ class AgvApiNode(Node):
         }
 
     def destroy_node(self):
-        self._server.stop()
-        super().destroy_node()
+        try:
+            server = getattr(self, "_server", None)
+            if server is not None:
+                server.stop()
+        finally:
+            super().destroy_node()
 
 
 def main(args=None):
     rclpy.init(args=args)
-    node = AgvApiNode()
+    node = None
     try:
+        node = AgvApiNode()
         rclpy.spin(node)
     finally:
-        node.destroy_node()
+        if node is not None:
+            node.destroy_node()
         rclpy.shutdown()
