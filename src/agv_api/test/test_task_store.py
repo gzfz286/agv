@@ -104,3 +104,32 @@ def test_stop_marks_running_step_cancelled_and_idle_steps_skipped():
     assert detail["currentStepId"] is None
     assert detail["steps"][0] == {"id": "S1", "type": "MOVE", "status": "CANCELLED"}
     assert detail["steps"][1] == {"id": "S2", "type": "MOVE", "status": "SKIPPED"}
+
+
+def test_cabin_params_must_be_strict_integers():
+    invalid_payloads = [
+        {"vehicleId": "AGV-01", "missionType": "SAMPLE_IN", "steps": [
+            {"id": "S1", "type": "PICK", "params": {"targetCabin": True}},
+        ]},
+        {"vehicleId": "AGV-01", "missionType": "SAMPLE_IN", "steps": [
+            {"id": "S1", "type": "PICK", "params": {"targetCabin": 1.9}},
+        ]},
+        {"vehicleId": "AGV-01", "missionType": "SAMPLE_OUT", "steps": [
+            {"id": "S1", "type": "UNLOAD", "params": {"sourceCabin": True}},
+        ]},
+        {"vehicleId": "AGV-01", "missionType": "SAMPLE_OUT", "steps": [
+            {"id": "S1", "type": "UNLOAD", "params": {"sourceCabin": 1.9}},
+        ]},
+    ]
+
+    for payload in invalid_payloads:
+        store = _store()
+        with pytest.raises(ApiError) as err:
+            store.create_task(payload)
+        assert err.value.code == "INVALID_PARAM"
+
+    store = _store()
+    task = store.create_task({"vehicleId": "AGV-01", "missionType": "SAMPLE_IN", "steps": [
+        {"id": "S1", "type": "PICK", "params": {"targetCabin": "1"}},
+    ]})
+    assert task["stepCount"] == 1

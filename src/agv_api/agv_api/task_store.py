@@ -112,10 +112,16 @@ class TaskStore:
     def _optional_int(self, value, field_name: str) -> int | None:
         if value is None:
             return None
-        try:
-            return int(value)
-        except (TypeError, ValueError) as exc:
-            raise ApiError(400, "INVALID_PARAM", f"{field_name} must be an integer") from exc
+        if isinstance(value, bool):
+            raise ApiError(400, "INVALID_PARAM", f"{field_name} must be an integer")
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str):
+            text = value.strip()
+            digits = text[1:] if text.startswith("-") else text
+            if digits.isdigit():
+                return int(text)
+        raise ApiError(400, "INVALID_PARAM", f"{field_name} must be an integer")
 
     def _validate_source_cabin(self, source_cabin: int) -> None:
         if source_cabin == 8:
