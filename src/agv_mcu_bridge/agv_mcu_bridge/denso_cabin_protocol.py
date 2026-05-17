@@ -77,6 +77,13 @@ def _coerce_bool(value) -> bool:
     return False
 
 
+def _coerce_int(value, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 @dataclass(frozen=True)
 class XyzHomeEvent:
     ok: bool
@@ -133,7 +140,7 @@ def try_parse_denso_status_event(payload: dict) -> DensoStatusEvent | None:
         y_home=_coerce_bool(payload.get("y_home", payload.get("y", False))),
         z1_home=_coerce_bool(payload.get("z1_home", payload.get("z1", False))),
         z2_home=_coerce_bool(payload.get("z2_home", payload.get("z2", False))),
-        tof_mm=int(payload.get("tof_mm", 0)),
-        slot=int(payload.get("slot", 0)),
+        tof_mm=_coerce_int(payload.get("tof_mm", 0)),
+        slot=_coerce_int(payload.get("slot", 0)),
         roller_running=_coerce_bool(payload.get("roller_running", False)),
     )

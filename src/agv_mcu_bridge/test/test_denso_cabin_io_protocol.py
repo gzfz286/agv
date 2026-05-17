@@ -115,3 +115,30 @@ def test_parses_denso_status_event_with_all_origin_switches_ready():
     assert event.z1_home is True
     assert event.z2_home is True
     assert event.origin_switch_ok is True
+
+
+def test_ignores_non_denso_status_event_payloads():
+    assert try_parse_denso_status_event("not a dict") is None
+    assert try_parse_denso_status_event({
+        "type": "event",
+        "device": "xyz",
+        "event": "home",
+    }) is None
+    assert try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "heartbeat",
+    }) is None
+
+
+def test_parses_denso_status_event_with_invalid_int_fields_as_zero():
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+        "tof_mm": "bad",
+        "slot": {},
+    })
+    assert event is not None
+    assert event.tof_mm == 0
+    assert event.slot == 0
