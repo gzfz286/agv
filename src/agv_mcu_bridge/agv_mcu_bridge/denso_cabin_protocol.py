@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 import json
 
@@ -39,6 +40,23 @@ def build_sensor_rpc(op: str, **params) -> bytes:
     return _rpc("sensor", op, **params)
 
 
+def _coerce_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int | float):
+        return value != 0
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"1", "true", "yes", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "off", ""}:
+            return False
+        return False
+    if value is None:
+        return False
+    return False
+
+
 @dataclass(frozen=True)
 class XyzHomeEvent:
     ok: bool
@@ -53,14 +71,16 @@ class XyzHomeEvent:
 
 
 def try_parse_xyz_home_event(payload: dict) -> XyzHomeEvent | None:
+    if not isinstance(payload, Mapping):
+        return None
     if payload.get("type") != "event":
         return None
     if payload.get("device") != "xyz" or payload.get("event") != "home":
         return None
     return XyzHomeEvent(
-        ok=bool(payload.get("ok", False)),
-        x_home=bool(payload.get("x", payload.get("x_home", False))),
-        y_home=bool(payload.get("y", payload.get("y_home", False))),
-        z1_home=bool(payload.get("z1", payload.get("z1_home", False))),
-        z2_home=bool(payload.get("z2", payload.get("z2_home", False))),
+        ok=_coerce_bool(payload.get("ok", False)),
+        x_home=_coerce_bool(payload.get("x", payload.get("x_home", False))),
+        y_home=_coerce_bool(payload.get("y", payload.get("y_home", False))),
+        z1_home=_coerce_bool(payload.get("z1", payload.get("z1_home", False))),
+        z2_home=_coerce_bool(payload.get("z2", payload.get("z2_home", False))),
     )
