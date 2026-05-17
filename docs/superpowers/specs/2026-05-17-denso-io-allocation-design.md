@@ -256,3 +256,48 @@ FG 处理：
 4. 白线 `F/R` 输入能接受所选 DO 接口的悬空/接 GND 切换方式。
 5. 所有 MD-2865 和 UML244R 驱动器能共享选定的 `RS485_1` 串口格式。
 6. HL-LAS1-4M 修改地址和波特率后确实需要重新上电生效，并在现场给每个传感器贴上最终地址标签。
+
+## 第一版实现与现场联调清单
+
+本章节记录第一版上位机回归验证结果和电装箱体现场联调要点。本文档只面向 `E:\项目\电装项目\上位机(第二版)`；不要修改或引用原地产项目目录作为交付内容，也不要在本任务中修改下位机目录。
+
+### 已实现范围
+
+- 上位机：已实现 Denso RPC、IO/配置模型、mcu_bridge 状态事件上报、导航点动作、设置页、手动页和 API readiness 检查。
+- 下位机接口设计：已覆盖 Denso RPC 协议、IO 分配、RS485 TOF、RS485 步进/门/XYZ 基础动作，以及 StopAll/故障停机语义。
+- 运动联动：导航点动作可触发门、XYZ `move_slot`、滚轮动作和 TOF 到位停止；现场仍需结合实机 Modbus 地址、波特率、寄存器和机构标定位确认。
+
+### 本机已验证
+
+- 上位机 Python 编译：`python -m compileall -q src/agv_api/agv_api src/agv_mcu_bridge/agv_mcu_bridge` 通过。
+- 上位机 pytest 回归：`python -m pytest src/agv_api/test src/agv_mcu_bridge/test src/agv_task/test src/agv_ui/test -q` 已运行；本机结果为 129 passed、11 failed。失败均来自既存下位机源码路径缺失，测试尝试读取 `E:\项目\电装项目\下位机(FreeRTOS)\AMKNxxxx_FreeRTOS_V1.31.01_20251119\AMKNxxxx_FreeRTOS_V1.31.01_20251119\source\protocol.h`、`protocol.c`、`hard_estop.c`、`tof_safety.c`、`targets\AMKN8638\config\AMKN8638_Config.h` 和 `targets\AMKN8638\AMKN8638.uvprojx`。
+- ROS build 工具：`Get-Command colcon -ErrorAction SilentlyContinue` 未找到 colcon，本 Windows shell 未验证 colcon build。
+
+### 现场上电前检查
+
+1. 确认 `DO1-DO8` 对应 8 路滚轮蓝线通断外部器件；DO 只控制通断器件，不直接破坏 `0-5V` 速度参考。
+2. 确认每路蓝线关闭时被可靠拉到 `0V`，避免悬空导致误转。
+3. 确认 `DO9-DO16` 白线方向控制逻辑，包含悬空/接 GND 对应的 CW/CCW 实际方向，并贴现场方向标签。
+4. 确认 `DAC1/AO1` 输出 `BLDC_SPEED_REF` 速度电压范围、稳定性、共地关系和可选 ADC/AI 回读。
+5. 确认 `DIN1-DIN4` 分别对应 X、Y、Z1、Z2 原点，极性、去抖和断线状态符合配置。
+6. 确认 `RS485_1` 上 MD-2865/UML244R 地址、波特率、校验位、终端电阻和屏蔽接地。
+7. 确认 `RS485_2` 上 HL-LAS1-4M TOF 地址、波特率、量程模式和重新上电后配置是否生效。
+
+### 空载台架测试顺序
+
+1. 上电后先保持全 DO 关闭，确认 `DO1-DO16`、`DAC1/AO1`、门和 XYZ 均无误动作。
+2. 设置低速 `DAC1/AO1`，单独测试 `DO1` 和 `DO8` 蓝线通断，确认只对应 slot1 滚轮和 XYZ 滚轮动作。
+3. 在滚轮停机状态切换 `DO9` 和 `DO16` 方向，再分别短时点动，确认方向切换正确；禁止带使能切方向。
+4. 手动读取 `DIN1-DIN4`，逐轴触发原点，确认 UI/API 显示、极性和去抖一致。
+5. 手动读取 `RS485_2` TOF 距离，遮挡/移开目标，确认距离值、无效值和通信超时事件。
+6. 空载运行门动作和 XYZ `move_slot`，逐仓确认目标位、原点复归、超时停止和 StopAll 响应。
+7. 空载运行滚轮自动动作，使用 TOF 模拟到位，确认达到阈值和稳定样本后关闭对应蓝线。
+8. 触发急停/故障/通信中断，确认 StopAll 关闭所有蓝线通断、停止门/XYZ/滚轮动作，并上报 mcu_bridge 状态事件。
+
+### 仍需现场或专用环境验证
+
+- colcon build：本 Windows shell 未安装 colcon，需在 ROS 环境运行 `colcon build` 或项目约定的 ROS 构建命令。
+- Keil 下位机编译：需在 Keil 打开 `E:\项目\电装项目\下位机\AMKN8638.uvprojx` 或 `targets\AMKN8638\AMKN8638.uvprojx` 执行 Rebuild。
+- 实机 Modbus：需现场验证 MD-2865、UML244R、HL-LAS1-4M 的实际寄存器地址、读写功能码、异常码、超时和重试策略。
+- XYZ 标定位：需现场按机构实测标定每个仓位、门位、输送带交接位和安全退让位，并固化到配置。
+- IO 电气：需现场用万用表/示波器确认 DO、DI、DAC/AO、ADC/AI 与外部驱动器的电平兼容性和共地关系。
