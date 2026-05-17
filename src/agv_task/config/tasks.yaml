@@ -27,9 +27,9 @@ tasks:
         theta: 1.5708
         actions:
           - { type: open_door,  name: 开仓门, params: { door_id: 1 }, timeout_ms: 5000, critical: true }
-          - { type: push_out,   name: 推送货物, params: {},          timeout_ms: 5000 }
+          - { type: push_out,   name: 推送货物, params: { pusher_id: 1 }, timeout_ms: 5000 }
           - { type: delay,      name: 等待 3 秒, params: { ms: 3000 } }
-          - { type: retract,    name: 回收, params: {} }
+          - { type: retract,    name: 回收, params: { pusher_id: 1 } }
           - { type: close_door, name: 关仓门, params: { door_id: 1 } }
       - name: 返回
         x: 0.0
@@ -52,9 +52,9 @@ tasks:
         theta: -1.5708
         actions:
           - { type: open_door,  name: 开仓门, params: { door_id: 1 } }
-          - { type: push_out,   name: 推送, params: {} }
+          - { type: push_out,   name: 推送, params: { pusher_id: 1 } }
           - { type: delay,      name: 等待取件, params: { ms: 5000 } }
-          - { type: retract,    name: 回收, params: {} }
+          - { type: retract,    name: 回收, params: { pusher_id: 1 } }
           - { type: close_door, name: 关仓门, params: { door_id: 1 } }
       - name: 返回
         x: 0.0
@@ -84,3 +84,21 @@ tasks:
           - { type: rotate, name: 转 90°, params: { angle_deg: 90,  speed_dps: 30 } }
           - { type: delay,  name: 停顿,    params: { ms: 1000 } }
           - { type: rotate, name: 转 -90°, params: { angle_deg: -90, speed_dps: 30 } }
+
+  - id: denso_sample_flow
+    name: 电装箱体 - 取放样例
+    mode: delivery
+    map: default
+    waypoints:
+      - name: 取样点
+        x: 1.0
+        y: 0.0
+        theta: 0.0
+        actions:
+          - { type: custom, name: denso.sequence.pickup, params: { targetCabin: 1 }, timeout_ms: 15000, critical: true }
+      - name: 放样点
+        x: 2.0
+        y: 0.0
+        theta: 0.0
+        actions:
+          - { type: custom, name: denso.sequence.unload, params: { sourceCabin: 1 }, timeout_ms: 15000, critical: true }

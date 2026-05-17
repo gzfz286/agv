@@ -1,6 +1,9 @@
 #include "agv_task/action_dispatcher.h"
 #include <cmath>
 #include <regex>
+#include <sstream>
+#include <utility>
+#include <vector>
 
 namespace agv::task {
 
@@ -60,11 +63,70 @@ double extractNumber(const std::string& json, const std::string& key, double def
     }
     return def;
 }
+
+std::string extractString(const std::string& json, const std::string& key, const std::string& def) {
+    std::regex re("\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
+    std::smatch m;
+    if (std::regex_search(json, m, re)) {
+        return m[1].str();
+    }
+    return def;
+}
+
+int extractDensoSlot(const std::string& json) {
+    double slot = extractNumber(json, "slot", -1);
+    if (slot < 0) slot = extractNumber(json, "targetCabin", -1);
+    if (slot < 0) slot = extractNumber(json, "sourceCabin", 1);
+    return (int)slot;
+}
+
+std::string compactDensoRpcJson(
+    const std::string& device,
+    const std::string& op,
+    int id,
+    const std::string& id_key,
+    const std::string& direction = "") {
+    std::ostringstream out;
+    // Denso sequence custom actions emit {"cmd":"rpc","device":"sequence",...}
+    out << R"({"cmd":"rpc","device":")" << device << R"(","op":")" << op << "\"";
+    if (!id_key.empty()) {
+        out << ",\"" << id_key << "\":" << id;
+    }
+    if (!direction.empty()) {
+        out << ",\"direction\":\"" << direction << "\"";
+    }
+    out << "}\n";
+    return out.str();
+}
 } // namespace
 
 void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
     using A = agv_msgs::msg::Action;
     using C = agv_msgs::msg::McuCommand;
+
+    auto sendRawMcuJson = [this](const std::string& json_line, DoneCb done, int timeout_ms) {
+        pending_seq_ = next_seq_++;
+        pending_cb_ = std::move(done);
+
+        agv_msgs::msg::McuCommand m;
+        m.sequence = pending_seq_;
+        m.command = agv_msgs::msg::McuCommand::CMD_RAW;
+        m.param_str = json_line;
+        m.payload.assign(json_line.begin(), json_line.end());
+        pub_mcu_->publish(m);
+
+        if (timeout_timer_) timeout_timer_->cancel();
+        timeout_timer_ = node_->create_wall_timer(
+            std::chrono::milliseconds(timeout_ms),
+            [this]() {
+                if (pending_cb_) {
+                    auto done = std::move(pending_cb_);
+                    pending_seq_ = 0;
+                    done(false, "MCU response timeout");
+                }
+                timeout_timer_->cancel();
+            });
+    };
 
     switch (a.type) {
         case A::TYPE_DELAY: {
@@ -86,10 +148,14 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
                     std::move(cb), a.timeout_ms);
             break;
         case A::TYPE_PUSH_OUT:
-            sendMcu(C::CMD_PUSH, 0, std::move(cb), a.timeout_ms);
+            sendMcu(C::CMD_PUSH,
+                    (int)extractNumber(a.params_json, "pusher_id", 1),
+                    std::move(cb), a.timeout_ms);
             break;
         case A::TYPE_RETRACT:
-            sendMcu(C::CMD_RETRACT, 0, std::move(cb), a.timeout_ms);
+            sendMcu(C::CMD_RETRACT,
+                    (int)extractNumber(a.params_json, "pusher_id", 1),
+                    std::move(cb), a.timeout_ms);
             break;
         case A::TYPE_ROTATE: {
             // rotate in place: send omega for the right duration (open-loop)
@@ -119,7 +185,35 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
                 [cb]() { if (cb) cb(true, "signal received (stub)"); });
             break;
         case A::TYPE_SOUND_CUE:
-        case A::TYPE_CUSTOM:
+        case A::TYPE_CUSTOM: {
+            std::string custom_action = extractString(a.params_json, "action", "");
+            if (custom_action.empty()) custom_action = extractString(a.params_json, "name", "");
+            if (custom_action.empty()) custom_action = a.name;
+
+            std::string json_line;
+            if (custom_action == "denso.sequence.pickup") {
+                json_line = compactDensoRpcJson("sequence", "pickup", extractDensoSlot(a.params_json), "slot");
+            } else if (custom_action == "denso.sequence.unload") {
+                json_line = compactDensoRpcJson("sequence", "unload", extractDensoSlot(a.params_json), "slot");
+            } else if (custom_action == "denso.slot.roll") {
+                json_line = compactDensoRpcJson(
+                    "slot", "roll", extractDensoSlot(a.params_json), "id",
+                    extractString(a.params_json, "direction", "in"));
+            } else if (custom_action == "denso.slot.stop") {
+                json_line = compactDensoRpcJson("slot", "stop", extractDensoSlot(a.params_json), "id");
+            } else if (custom_action == "denso.xyz.home") {
+                json_line = compactDensoRpcJson("xyz", "home", 0, "");
+            } else if (custom_action == "denso.xyz.move_slot") {
+                json_line = compactDensoRpcJson("xyz", "move_slot", extractDensoSlot(a.params_json), "slot");
+            }
+
+            if (!json_line.empty()) {
+                sendRawMcuJson(json_line, std::move(cb), a.timeout_ms);
+            } else if (cb) {
+                cb(true, "no-op");
+            }
+            break;
+        }
         default:
             // Just succeed instantly - extend in P3+
             if (cb) cb(true, "no-op");
