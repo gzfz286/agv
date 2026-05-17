@@ -1,0 +1,10 @@
+std_msgs/Header header
+bool x_home
+bool y_home
+bool z1_home
+bool z2_home
+bool origin_switch_ok
+uint16 tof_mm
+uint8 active_slot
+bool roller_running
+bool fault

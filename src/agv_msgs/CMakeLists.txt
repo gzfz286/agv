@@ -15,6 +15,8 @@ set(msg_files
     msg/RobotMode.msg
     msg/BatteryState.msg
     msg/SafetyState.msg
+    msg/TofSafetyState.msg
+    msg/DensoCabinState.msg
     msg/McuCommand.msg
     msg/McuResponse.msg
 )
@@ -26,6 +28,7 @@ set(srv_files
     srv/LoadMap.srv
     srv/ListTasks.srv
     srv/SetNavSpeed.srv
+    srv/McuRpc.srv
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
