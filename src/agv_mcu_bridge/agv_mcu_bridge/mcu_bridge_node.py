@@ -218,6 +218,8 @@ class McuBridgeNode(Node):
             payload = json.loads(text)
         except json.JSONDecodeError:
             return
+        if not isinstance(payload, dict):
+            return
         tof_event = try_parse_tof_event(payload)
         if tof_event is not None:
             self._publish_tof_event(tof_event)

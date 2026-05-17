@@ -122,6 +122,7 @@ class DensoStatusEvent:
     tof_mm: int
     slot: int
     roller_running: bool
+    fault: bool
 
     @property
     def origin_switch_ok(self) -> bool:
@@ -143,4 +144,5 @@ def try_parse_denso_status_event(payload: dict) -> DensoStatusEvent | None:
         tof_mm=_coerce_int(payload.get("tof_mm", 0)),
         slot=_coerce_int(payload.get("slot", 0)),
         roller_running=_coerce_bool(payload.get("roller_running", False)),
+        fault=_coerce_bool(payload.get("fault", False)),
     )

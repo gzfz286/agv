@@ -31,6 +31,18 @@ def test_mcu_bridge_handles_denso_event_before_generic_rpc_response():
     assert publish_idx < return_idx < rpc_idx
 
 
+def test_mcu_bridge_ignores_non_object_json_before_event_parsers():
+    text = SOURCE.read_text(encoding="utf-8")
+    handle_start = text.index("    def _handle_serial_line")
+    handle_end = text.index("    def _publish_tof_event", handle_start)
+    body = text[handle_start:handle_end]
+    json_idx = body.index("json.loads(text)")
+    guard_idx = body.index("isinstance(payload, dict)")
+    tof_idx = body.index("try_parse_tof_event(payload)")
+    assert json_idx < guard_idx < tof_idx
+    assert "return" in body[guard_idx:tof_idx]
+
+
 def test_mcu_bridge_clamps_and_publishes_denso_status_fields():
     text = SOURCE.read_text(encoding="utf-8")
     publish_start = text.index("    def _publish_denso_status_event")

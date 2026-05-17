@@ -97,6 +97,26 @@ def test_parses_denso_status_event():
     assert event.tof_mm == 123
     assert event.slot == 4
     assert event.roller_running is True
+    assert event.fault is False
+
+
+def test_parses_denso_status_event_fault_flag():
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+        "fault": True,
+    })
+    assert event is not None
+    assert event.fault is True
+
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+    })
+    assert event is not None
+    assert event.fault is False
 
 
 def test_parses_denso_status_event_with_all_origin_switches_ready():
