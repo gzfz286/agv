@@ -26,7 +26,7 @@ The AMKN8638 V1.10 schematic exposes these resources relevant to the cabin:
 | Isolated DI | `DIN1-DIN24` | Origin switches, limits, optional roller FG diagnostics |
 | Isolated DO | `DO1-DO16` | Brushless roller speed-enable gates and direction selection |
 | Pulse outputs | `PUL/DIR/ENA` x 3 | Reserved; not used for first RS485 drive plan |
-| Analog/PWM | `DAC1/DAC2`, `PWM1-PWM3` | One shared brushless speed reference |
+| Analog/PWM | `DAC1/DAC2`, `PWM1-PWM3` | `DAC1/AO1` provides one shared brushless speed reference; `AI/ADC` is optional monitor only |
 
 The board labels above define the project naming. If the cabinet terminal silkscreen names differ, wiring should follow the `JP16` pin/net mapping.
 
@@ -151,16 +151,17 @@ The brushless wiring image defines:
 | Black | `GND`, power negative | Directly wired to motor 0V |
 | White | `F/R`; floating is CCW, connected to GND is CW | Per-motor direction DO |
 | Yellow | `FG`; Hall pulse output, 6 pulses/rev | Optional diagnostic input |
-| Blue | PWM analog speed input, `0-5V` | Shared speed reference, individually gated per motor |
+| Blue | PWM analog speed input, `0-5V` | Shared controller speed reference, individually gated per motor |
 
 Important control rule:
 
-All motors may share one speed value, but their blue speed wires must not be permanently tied directly to the common speed reference. If they are hard tied, every roller will run whenever the common speed is above zero.
+All motors share one speed value, but their blue speed wires must not be permanently tied directly to the common speed reference. If they are hard tied, every roller will run whenever the common speed is above zero. Because these motors do not expose a separate enable wire, the blue speed line is the run-enable point for each roller.
 
-Instead, use one common `BLDC_SPEED_REF` and eight independent speed-enable gates:
+Use one controller-generated `BLDC_SPEED_REF` and eight independent speed-line gates:
 
-- Common speed source: `DAC1/AO1` if bench testing confirms a stable `0-5V` output; otherwise use a small external `0-5V` analog speed module driven by one PWM/DAC output.
-- Per-motor enable: each motor blue wire is connected to `BLDC_SPEED_REF` only when its enable output is active.
+- Common speed source: `DAC1/AO1` outputs the configured `0-5V` speed voltage. If the AMKN8638 analog output is not directly `0-5V`, add a simple scaling/buffer module between `DAC1/AO1` and the gate common input.
+- ADC/AI note: `ADC/AI` can only read analog voltage. It can be wired back to monitor `BLDC_SPEED_REF`, but it cannot generate motor speed voltage.
+- Per-motor run-enable: each motor blue wire is connected to `BLDC_SPEED_REF` only when its speed-line gate is active.
 - Off state: each motor blue wire is pulled to `0V` so the motor cannot run on a floating input.
 - Direction: each motor white wire is independently switched to motor `GND` or left floating.
 
@@ -168,14 +169,14 @@ DO allocation:
 
 | DO | Signal | Function |
 | --- | --- | --- |
-| `DO1` | `SLOT1_SPEED_EN` | Gate slot 1 blue speed wire |
-| `DO2` | `SLOT2_SPEED_EN` | Gate slot 2 blue speed wire |
-| `DO3` | `SLOT3_SPEED_EN` | Gate slot 3 blue speed wire |
-| `DO4` | `SLOT4_SPEED_EN` | Gate slot 4 blue speed wire |
-| `DO5` | `SLOT5_SPEED_EN` | Gate slot 5 blue speed wire |
-| `DO6` | `SLOT6_SPEED_EN` | Gate slot 6 blue speed wire |
-| `DO7` | `SLOT7_SPEED_EN` | Gate slot 7 blue speed wire |
-| `DO8` | `XYZ_ROLLER_SPEED_EN` | Gate XYZ roller blue speed wire |
+| `DO1` | `SLOT1_BLUE_EN` | Gate slot 1 blue speed wire |
+| `DO2` | `SLOT2_BLUE_EN` | Gate slot 2 blue speed wire |
+| `DO3` | `SLOT3_BLUE_EN` | Gate slot 3 blue speed wire |
+| `DO4` | `SLOT4_BLUE_EN` | Gate slot 4 blue speed wire |
+| `DO5` | `SLOT5_BLUE_EN` | Gate slot 5 blue speed wire |
+| `DO6` | `SLOT6_BLUE_EN` | Gate slot 6 blue speed wire |
+| `DO7` | `SLOT7_BLUE_EN` | Gate slot 7 blue speed wire |
+| `DO8` | `XYZ_ROLLER_BLUE_EN` | Gate XYZ roller blue speed wire |
 | `DO9` | `SLOT1_DIR_CW` | Pull slot 1 white wire to GND for CW |
 | `DO10` | `SLOT2_DIR_CW` | Pull slot 2 white wire to GND for CW |
 | `DO11` | `SLOT3_DIR_CW` | Pull slot 3 white wire to GND for CW |
@@ -185,7 +186,7 @@ DO allocation:
 | `DO15` | `SLOT7_DIR_CW` | Pull slot 7 white wire to GND for CW |
 | `DO16` | `XYZ_ROLLER_DIR_CW` | Pull XYZ roller white wire to GND for CW |
 
-The DO channels should drive interface circuitry suitable for the motor signal inputs. Do not assume an isolated DO can be wired directly to the blue analog speed wire without an analog switch, relay, or verified output stage.
+The DO channels should drive interface circuitry suitable for the motor signal inputs. Do not assume an isolated DO can be wired directly to the blue analog speed wire. Use a small relay, PhotoMOS, analog switch, or verified MOS signal switch so the controller output only commands the gate and does not distort the `0-5V` speed reference.
 
 FG handling:
 
@@ -199,29 +200,29 @@ Pickup into cabin:
 
 1. Open the required door.
 2. Move XYZ to the selected slot.
-3. Set the common `BLDC_SPEED_REF`.
+3. Set the common `BLDC_SPEED_REF` through `DAC1/AO1`.
 4. Set selected slot roller direction and XYZ roller direction for inbound transfer.
-5. Enable only the selected slot roller and XYZ roller speed gates.
+5. Enable only the selected slot roller and XYZ roller blue-line gates.
 6. Poll `tof.cabin_end` on `RS485_2`.
-7. When `full_mm` is reached for `stable_samples`, disable both roller speed gates.
+7. When `full_mm` is reached for `stable_samples`, disable both roller blue-line gates.
 8. Close the door after all moving parts are stopped.
 
 Unload from cabin:
 
 1. Open the required door.
 2. Move XYZ to the selected slot.
-3. Set the common `BLDC_SPEED_REF`.
+3. Set the common `BLDC_SPEED_REF` through `DAC1/AO1`.
 4. Set selected slot roller direction and XYZ roller direction for outbound transfer.
-5. Enable only the selected slot roller and XYZ roller speed gates.
+5. Enable only the selected slot roller and XYZ roller blue-line gates.
 6. Use TOF distance and timeout to confirm the workpiece leaves the seated area and reaches the transfer state.
-7. Disable roller speed gates before moving XYZ toward the conveyor.
+7. Disable roller blue-line gates before moving XYZ toward the conveyor.
 8. Close the door after transfer is complete.
 
 Fault behavior:
 
-- Any active roller command must stop all roller speed-enable gates on TOF communication loss, TOF invalid value, motion timeout, drive fault, estop, or safety stop.
+- Any active roller command must stop all roller blue-line gates on TOF communication loss, TOF invalid value, motion timeout, drive fault, estop, or safety stop.
 - Direction outputs should be set before speed gates turn on and must not change while a roller is enabled.
-- Changing `BLDC_SPEED_REF` while motors are enabled is allowed only for ramping. For first implementation, set speed before enabling and hold constant during the motion.
+- For the first implementation, set `BLDC_SPEED_REF` before enabling roller gates and hold it constant during the motion.
 
 ## Settings and Configuration
 
@@ -232,7 +233,8 @@ The settings UI and flash config should expose:
 - Origin input polarity and debounce time.
 - Door limit input polarity and debounce time.
 - Brushless direction polarity per roller.
-- Common brushless speed value.
+- Common brushless speed value output through `DAC1/AO1`.
+- Optional ADC/AI monitor calibration for reading back `BLDC_SPEED_REF`.
 - TOF thresholds: `present_mm`, `full_mm`, `clear_mm`, `stable_samples`, `motion_timeout_ms`.
 
 The manual test UI should expose:
@@ -240,7 +242,7 @@ The manual test UI should expose:
 - Read all DI states.
 - Read TOF distance from each configured sensor.
 - Jog or command each RS485 stepper device.
-- Set common brushless speed.
+- Set common brushless speed and optionally show ADC/AI readback if the monitor input is wired.
 - Run selected slot roller and XYZ roller together in pickup/unload direction.
 - Run each roller alone for maintenance, with a short default timeout.
 
@@ -249,8 +251,8 @@ The manual test UI should expose:
 These items must be checked during cabinet wiring and bench bring-up:
 
 1. Confirm the AMKN8638 terminal silkscreen for `RS485_1` and `RS485_2` matches `JP16` pin/net mapping.
-2. Confirm the board analog output range for `DAC1/AO1`; if it is not stable `0-5V`, use an external speed reference module.
-3. Confirm the interface circuit for each motor blue speed-enable gate pulls the motor input to `0V` when disabled.
+2. Confirm `DAC1/AO1` output range and wiring: `0-5V`, common reference with motor signal ground, and stable at the configured speed.
+3. Confirm the interface circuit for each motor blue-line gate pulls the motor input to `0V` when disabled.
 4. Confirm the white `F/R` direction input accepts open/floating and GND switching through the selected DO interface.
 5. Confirm all MD-2865 and UML244R drives can share the selected `RS485_1` serial framing.
 6. Confirm HL-LAS1-4M address changes and baud changes require power cycling, then label each sensor with its final address.
