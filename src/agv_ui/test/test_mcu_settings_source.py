@@ -34,6 +34,8 @@ def test_settings_page_exposes_denso_cabin_hardware_config_form():
     assert "bldc_speed_mv" in source
     assert "home_polarity_mask" in source
     assert "roller_dir_invert_mask" in source
+    assert 'addSpinRow(0, 0, "RS485_1", denso_.rs485_drive_uart, 1, 5, 1)' in source
+    assert 'addSpinRow(0, 1, "RS485_2", denso_.rs485_tof_uart, 1, 5, 2)' in source
 
 
 def test_settings_page_exposes_denso_tof_config_and_manual_snapshot():

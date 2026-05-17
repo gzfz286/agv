@@ -210,8 +210,8 @@ QFrame* SettingsPage::makeHardwareConfigCard() {
         grid->addWidget(spin, row, col * 2 + 1);
     };
 
-    addSpinRow(0, 0, "RS485_1", denso_.rs485_drive_uart, 1, 8, 1);
-    addSpinRow(0, 1, "RS485_2", denso_.rs485_tof_uart, 1, 8, 2);
+    addSpinRow(0, 0, "RS485_1", denso_.rs485_drive_uart, 1, 5, 1);
+    addSpinRow(0, 1, "RS485_2", denso_.rs485_tof_uart, 1, 5, 2);
     addSpinRow(1, 0, "上门地址", denso_.door_upper_addr, 1, 247, 1);
     addSpinRow(1, 1, "下门地址", denso_.door_lower_addr, 1, 247, 2);
     addSpinRow(2, 0, "X 地址", denso_.xyz_x_addr, 1, 247, 11);
