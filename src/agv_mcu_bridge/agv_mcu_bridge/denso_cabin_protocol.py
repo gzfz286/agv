@@ -21,8 +21,15 @@ def build_door_rpc(op: str, *, door_id: int | None = None) -> bytes:
     return _rpc("door", op, id=door_id)
 
 
-def build_slot_rpc(op: str, *, slot: int | None = None, speed: int | None = None) -> bytes:
-    return _rpc("slot", op, id=slot, speed=speed)
+def build_slot_rpc(
+    op: str,
+    *,
+    slot: int | None = None,
+    speed: int | None = None,
+    direction: str | None = None,
+    speed_mv: int | None = None,
+) -> bytes:
+    return _rpc("slot", op, id=slot, speed=speed, direction=direction, speed_mv=speed_mv)
 
 
 def build_xyz_rpc(
@@ -38,6 +45,19 @@ def build_xyz_rpc(
 
 def build_sensor_rpc(op: str, **params) -> bytes:
     return _rpc("sensor", op, **params)
+
+
+def build_tof_rpc(op: str, *, sensor: int | None = None) -> bytes:
+    rpc_op = "tof_read" if op == "read" else op
+    return _rpc("sensor", rpc_op, id=sensor)
+
+
+def build_sequence_rpc(op: str, *, slot: int | None = None) -> bytes:
+    return _rpc("sequence", op, slot=slot)
+
+
+def build_config_rpc(op: str, **params) -> bytes:
+    return _rpc("config", op, **params)
 
 
 def _coerce_bool(value) -> bool:
@@ -83,4 +103,37 @@ def try_parse_xyz_home_event(payload: dict) -> XyzHomeEvent | None:
         y_home=_coerce_bool(payload.get("y", payload.get("y_home", False))),
         z1_home=_coerce_bool(payload.get("z1", payload.get("z1_home", False))),
         z2_home=_coerce_bool(payload.get("z2", payload.get("z2_home", False))),
+    )
+
+
+@dataclass(frozen=True)
+class DensoStatusEvent:
+    x_home: bool
+    y_home: bool
+    z1_home: bool
+    z2_home: bool
+    tof_mm: int
+    slot: int
+    roller_running: bool
+
+    @property
+    def origin_switch_ok(self) -> bool:
+        return self.x_home and self.y_home and self.z1_home and self.z2_home
+
+
+def try_parse_denso_status_event(payload: dict) -> DensoStatusEvent | None:
+    if not isinstance(payload, Mapping):
+        return None
+    if payload.get("type") != "event":
+        return None
+    if payload.get("device") != "denso" or payload.get("event") != "status":
+        return None
+    return DensoStatusEvent(
+        x_home=_coerce_bool(payload.get("x_home", payload.get("x", False))),
+        y_home=_coerce_bool(payload.get("y_home", payload.get("y", False))),
+        z1_home=_coerce_bool(payload.get("z1_home", payload.get("z1", False))),
+        z2_home=_coerce_bool(payload.get("z2_home", payload.get("z2", False))),
+        tof_mm=int(payload.get("tof_mm", 0)),
+        slot=int(payload.get("slot", 0)),
+        roller_running=_coerce_bool(payload.get("roller_running", False)),
     )
