@@ -122,3 +122,16 @@ UI 上电量卡片现在会显示**真实电池电压**（来自驱动器母线�
 - **P4** — slam_toolbox 建图 ✅（mapping + localization 服务式切换）
 - **P5** — Nav2 导航 ✅（task_manager 接 NavigateToPose；详见 [agv_nav/README.md](src/agv_nav/README.md)）
 - **P6** — 真实硬件全联调
+
+## 电装 AGV 取放样项目
+
+电装项目对外兼容 `AGV 控制系统 API V1.4`。调度系统通过 `/api/v1/agv/tasks` 下发 `MOVE`、`PICK`、`UNLOAD` 步骤式任务；调度系统不直接调用箱体 `door/slot/xyz` 底层动作。
+
+当前提交范围是 API/status foundation；实际导航联动、下位机动作序列、Qt 设置页和手动测试页在后续计划中实现。
+
+电装项目实际箱体为 7 个真实仓位。对外状态接口为了兼容 V1.4 的 `cabins[]` 结构，返回 1-7 真实仓位和第 8 个虚拟禁用仓。`targetCabin` 与 `sourceCabin` 只接受 1-7。
+
+下位机必须在 `E:\项目\电装项目\下位机` 内独立修改。不要修改原地产项目：
+
+- `E:\项目\地产机器人\上位机(第二版)`
+- `E:\项目\地产机器人\下位机(FreeRTOS)\...`
