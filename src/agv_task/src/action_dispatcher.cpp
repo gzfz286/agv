@@ -185,6 +185,8 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
                 [cb]() { if (cb) cb(true, "signal received (stub)"); });
             break;
         case A::TYPE_SOUND_CUE:
+            if (cb) cb(true, "no-op");
+            break;
         case A::TYPE_CUSTOM: {
             std::string custom_action = extractString(a.params_json, "action", "");
             if (custom_action.empty()) custom_action = extractString(a.params_json, "name", "");
