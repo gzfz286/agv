@@ -1,6 +1,8 @@
 #include "agv_ui/RosBridge.h"
 #include "agv_ui/AppState.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMetaObject>
 #include <cmath>
 
@@ -118,8 +120,10 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     cli_stop_mapping_   = node_->create_client<std_srvs::srv::Trigger>("stop_mapping");
     cli_start_nav_      = node_->create_client<std_srvs::srv::Trigger>("start_navigation");
     cli_stop_nav_       = node_->create_client<std_srvs::srv::Trigger>("stop_navigation");
+    cli_wheel_estop_    = node_->create_client<std_srvs::srv::Trigger>("wheel_emergency_stop");
     cli_wheel_enable_   = node_->create_client<std_srvs::srv::SetBool>("wheel_set_enable");
     cli_set_nav_speed_  = node_->create_client<agv_msgs::srv::SetNavSpeed>("set_navigation_speed");
+    cli_mcu_rpc_        = node_->create_client<agv_msgs::srv::McuRpc>("mcu_rpc");
 
     // TF listener — map -> base_link for the map-frame icon overlay.
     // Prefer map-frame pose; fall back to odom-frame pose if SLAM TF drops.
@@ -206,6 +210,10 @@ void RosBridge::cancelTask(const QString& task_id) {
 void RosBridge::requestEStop() {
     if (cli_estop_) {
         cli_estop_->async_send_request(
+            std::make_shared<std_srvs::srv::Trigger::Request>());
+    }
+    if (cli_wheel_estop_ && cli_wheel_estop_->service_is_ready()) {
+        cli_wheel_estop_->async_send_request(
             std::make_shared<std_srvs::srv::Trigger::Request>());
     }
     // Also publish zero twist immediately
@@ -363,6 +371,41 @@ void RosBridge::requestNavigationSpeedProfile(const QString& profile) {
                 QString("navigation speed: %1")
                     .arg(QString::fromStdString(r->detail)));
         });
+}
+
+void RosBridge::requestMcuRpc(const QString& request_json) {
+    if (!cli_mcu_rpc_ || !cli_mcu_rpc_->service_is_ready()) {
+        const QString detail = "mcu_rpc service unavailable";
+        emit notification("warn", detail);
+        emit mcuRpcResult(false, QString(), detail);
+        return;
+    }
+    auto req = std::make_shared<agv_msgs::srv::McuRpc::Request>();
+    req->request_json = request_json.toStdString();
+    cli_mcu_rpc_->async_send_request(req,
+        [this](rclcpp::Client<agv_msgs::srv::McuRpc>::SharedFuture f) {
+            auto r = f.get();
+            const QString response = QString::fromStdString(r->response_json);
+            const QString detail = QString::fromStdString(r->detail);
+            emit mcuRpcResult(r->success, response, detail);
+            emit notification(r->success ? "info" : "warn",
+                              QString("MCU RPC: %1").arg(detail));
+        });
+}
+
+void RosBridge::sendDensoRpc(const QString& device, const QString& op, int id, const QJsonObject& params) {
+    QJsonObject body;
+    body["cmd"] = "rpc";
+    body["device"] = device;
+    body["op"] = op;
+    if (id > 0) {
+        body["id"] = id;
+    }
+    for (auto it = params.begin(); it != params.end(); ++it) {
+        body[it.key()] = it.value();
+    }
+    requestMcuRpc(QString::fromUtf8(
+        QJsonDocument(body).toJson(QJsonDocument::Compact)));
 }
 
 void RosBridge::setWheelEnable(bool enable) {
