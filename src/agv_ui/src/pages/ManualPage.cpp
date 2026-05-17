@@ -14,6 +14,7 @@
 #include <QButtonGroup>
 #include <QPushButton>
 #include <QJsonObject>
+#include <QScrollArea>
 #include <QTimer>
 #include <QGraphicsDropShadowEffect>
 
@@ -74,7 +75,13 @@ ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
     rightLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
     rightLay->setSpacing(12);
     rightLay->addWidget(sectionTitle("电装箱体手动测试"));
-    rightLay->addWidget(buildDensoPanel(), 1);
+    auto* densoScroll = new QScrollArea;
+    densoScroll->setWidgetResizable(true);
+    densoScroll->setFrameShape(QFrame::NoFrame);
+    densoScroll->setStyleSheet("background:transparent;");
+    densoScroll->viewport()->setStyleSheet("background:transparent;");
+    densoScroll->setWidget(buildDensoPanel());
+    rightLay->addWidget(densoScroll, 1);
     root->addWidget(rightCard, 3);
 
     // Periodic re-publisher (10 Hz). cmd_vel is rate-limited at the wheel

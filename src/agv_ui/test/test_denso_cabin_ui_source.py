@@ -46,6 +46,12 @@ def test_manual_page_sends_specific_denso_rpc_ops():
         assert token in text
 
 
+def test_manual_page_wraps_denso_controls_in_scroll_area():
+    text = MANUAL.read_text(encoding="utf-8", errors="ignore")
+    assert "QScrollArea" in text
+    assert "setWidgetResizable(true)" in text
+
+
 def test_ros_bridge_has_denso_rpc_helpers():
     header = BRIDGE_H.read_text(encoding="utf-8", errors="ignore")
     source = BRIDGE_CPP.read_text(encoding="utf-8", errors="ignore")
