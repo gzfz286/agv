@@ -1,0 +1,79 @@
+from pathlib import Path
+
+
+LOWER = Path(r"E:\项目\电装项目\下位机")
+
+
+def read(path: str) -> str:
+    return (LOWER / path).read_text(encoding="gb18030", errors="ignore")
+
+
+def function_body(text: str, name: str) -> str:
+    start = text.index(f"static void {name}")
+    next_func = text.find("\nstatic ", start + 1)
+    if next_func == -1:
+        next_func = text.find("\nvoid ", start + 1)
+    if next_func == -1:
+        next_func = len(text)
+    return text[start:next_func]
+
+
+def test_tof_reads_hl_las1_register_zero_on_uart5():
+    text = read("source/denso_cabin.c")
+    assert "DensoCabin_ReadTofMm" in text
+    assert "0x0000" in text
+    assert "denso_cabin_cfg.rs485_tof_uart" in text
+    assert "tof_cabin_end_addr" in text
+
+
+def test_drive_bus_uses_rs485_drive_uart_and_addresses():
+    text = read("source/denso_cabin.c")
+    assert "DensoCabin_DoorCommand" in text
+    assert "DensoCabin_XyzMoveSlot" in text
+    assert "denso_cabin_cfg.rs485_drive_uart" in text
+    assert "door_upper_addr" in text
+    assert "xyz_addr" in text
+
+
+def test_tof_poll_has_stable_samples_and_timeout_fault():
+    text = read("source/denso_cabin.c")
+    assert "stable_samples" in text
+    assert "tof_full_mm" in text
+    assert "motion_timeout" in text or "motion_timeout_ms" in text
+    assert "denso_cabin_state.fault" in text
+
+
+def test_denso_modbus_wrappers_map_config_uart_to_uart_ids():
+    text = read("source/denso_cabin.c")
+    assert "DensoCabin_ModbusReadHoldingRegister" in text
+    assert "Modbus_ReadHoldReg" in text
+    assert "DensoCabin_UartIdFromConfig" in text
+
+
+def test_drive_register_constants_are_named():
+    text = read("source/denso_cabin.c")
+    for token in [
+        "MD2865_REG_TARGET_POS_LOW",
+        "MD2865_REG_START_MOVE",
+        "UML244R_REG_PA50_CTRL",
+        "UML244R_REG_PA51_POS_TURNS",
+        "UML244R_REG_PA52_POS_PULSES",
+    ]:
+        assert token in text
+
+
+def test_protocol_denso_rpc_uses_real_basic_functions():
+    text = read("source/protocol.c")
+
+    door = function_body(text, "Protocol_HandleDoorRpc")
+    assert "DensoCabin_DoorCommand" in door
+    assert '"not implemented"' not in door.split('strcmp(cmd->op, "stop") == 0', 1)[0]
+
+    xyz = function_body(text, "Protocol_HandleXyzRpc")
+    assert "DensoCabin_XyzMoveSlot" in xyz
+    assert '"not implemented"' not in xyz.split('strcmp(cmd->op, "home") == 0', 1)[0]
+
+    sensor = function_body(text, "Protocol_HandleSensorRpc")
+    assert "DensoCabin_ReadTofMm" in sensor
+    read_branch = sensor.split('else if (strcmp(cmd->op, "status") == 0)', 1)[0]
+    assert '"not implemented"' not in read_branch
