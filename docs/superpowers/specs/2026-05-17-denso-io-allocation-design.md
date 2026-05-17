@@ -1,12 +1,12 @@
-# Denso AGV IO Allocation Design
+# 电装 AGV IO 分配设计
 
-## Goal
+## 目标
 
-Define the first Denso AGV cabin IO allocation for the AMKN8638 industrial control board, covering XYZ/door RS485 drives, laser TOF distance sensing, XYZ origin switches, eight brushless roller motors, and reserved diagnostics.
+定义电装 AGV 箱体在 AMKN8638 工控板上的第一版 IO 分配，覆盖门/XYZ 轴 RS485 驱动、激光 TOF 距离检测、XYZ 原点开关、8 个无刷滚轮电机，以及预留诊断信号。
 
-This document is the wiring and firmware reference before lower-computer driver work, upper-computer settings UI, and navigation-point cabin actions are implemented.
+本文档作为后续下位机驱动、上位机设置界面、导航点箱体动作实现前的接线和固件参考。
 
-## Source Material
+## 资料来源
 
 - `E:\项目\电装项目\资料\AMKN8638-工控板电路原理图\AMKN8638-工控板电路原理图\V1.10\AMKN8638 V1.10.PDF`
 - `E:\项目\电装项目\资料\MD-2865-使用说明书(1)(用在xyz轴).pdf`
@@ -15,244 +15,244 @@ This document is the wiring and firmware reference before lower-computer driver 
 - `E:\项目\电装项目\资料\无刷电机接线(用在7个仓和xyz托盘滚轮).png`
 - `E:\项目\电装项目\资料\串口输出Modbus协议HL-LAS1-4M激光避障传感器说明书.pdf`
 
-## Board Resource Summary
+## 板卡资源汇总
 
-The AMKN8638 V1.10 schematic exposes these resources relevant to the cabin:
+AMKN8638 V1.10 原理图中，与箱体相关的资源如下：
 
-| Resource | Board terminal/net | Use in this project |
+| 资源 | 板卡端子/网络 | 本项目用途 |
 | --- | --- | --- |
-| RS485_1 | `JP16` pin 1 `A1+`, pin 2 `B1-`; MCU nets `TXD2/RXD2/RS485-DIR2` | Door and XYZ stepper Modbus bus |
-| RS485_2 | `JP16` pin 3 `A2+`, pin 4 `B2-`; MCU nets `TXD5/RXD5/RS485-DIR5` | HL-LAS1-4M laser TOF Modbus bus |
-| Isolated DI | `DIN1-DIN24` | Origin switches, limits, optional roller FG diagnostics |
-| Isolated DO | `DO1-DO16` | Brushless roller speed-enable gates and direction selection |
-| Pulse outputs | `PUL/DIR/ENA` x 3 | Reserved; not used for first RS485 drive plan |
-| Analog/PWM | `DAC1/DAC2`, `PWM1-PWM3` | `DAC1/AO1` provides one shared brushless speed reference; `AI/ADC` is optional monitor only |
+| `RS485_1` | `JP16` 1 脚 `A1+`、2 脚 `B1-`；MCU 网络 `TXD2/RXD2/RS485-DIR2` | 门步进和 XYZ 步进 Modbus 总线 |
+| `RS485_2` | `JP16` 3 脚 `A2+`、4 脚 `B2-`；MCU 网络 `TXD5/RXD5/RS485-DIR5` | HL-LAS1-4M 激光 TOF Modbus 总线 |
+| 隔离 DI | `DIN1-DIN24` | 原点开关、限位、可选滚轮 FG 诊断 |
+| 隔离 DO | `DO1-DO16` | 无刷滚轮蓝线通断和方向选择 |
+| 脉冲输出 | 3 路 `PUL/DIR/ENA` | 预留；第一版 RS485 驱动方案不使用 |
+| 模拟/PWM | `DAC1/DAC2`、`PWM1-PWM3` | `DAC1/AO1` 输出一路公共无刷速度参考；`AI/ADC` 仅作为可选回读监测 |
 
-The board labels above define the project naming. If the cabinet terminal silkscreen names differ, wiring should follow the `JP16` pin/net mapping.
+上表中的板卡命名作为项目内统一命名。如果箱体端子丝印与本文档不同，接线时以 `JP16` 引脚和网络映射为准。
 
-## RS485 Bus Allocation
+## RS485 总线分配
 
-### RS485_1: Door and XYZ Stepper Drives
+### RS485_1：门和 XYZ 步进驱动
 
-Use `RS485_1` for all closed-loop stepper drives:
+`RS485_1` 用于所有闭环步进驱动：
 
-| Address | Device | Driver | Notes |
+| 地址 | 设备名 | 驱动器 | 说明 |
 | --- | --- | --- | --- |
-| `1` | `xyz.x` | MD-2865 | XYZ X axis |
-| `2` | `xyz.y` | MD-2865 | XYZ Y axis |
-| `3` | `xyz.z1` | MD-2865 | Z left/primary motor |
-| `4` | `xyz.z2` | MD-2865 | Z right/secondary motor |
-| `11` | `door.upper` | UML244R | Upper cabin door |
-| `12` | `door.lower` | UML244R | Lower cabin door |
+| `1` | `xyz.x` | MD-2865 | XYZ X 轴 |
+| `2` | `xyz.y` | MD-2865 | XYZ Y 轴 |
+| `3` | `xyz.z1` | MD-2865 | Z 轴左侧/主电机 |
+| `4` | `xyz.z2` | MD-2865 | Z 轴右侧/副电机 |
+| `11` | `door.upper` | UML244R | 上仓门 |
+| `12` | `door.lower` | UML244R | 下仓门 |
 
-Design rules:
+设计规则：
 
-- All devices on this bus must use the same serial framing and baud rate.
-- Start with `9600 8N1` for bench bring-up because both door and XYZ traffic is low volume and this is the safest cross-device baseline.
-- If bench testing confirms both MD-2865 and UML244R are stable at a higher rate, the bus can be changed through the settings page and saved in flash.
-- Movement commands are sent sequentially over the bus. For XYZ synchronized moves, the lower computer should preload target parameters per axis and then issue start commands with minimal spacing, or use drive-supported internal mode where possible.
-- Door and XYZ should not be treated as hard real-time synchronized devices on this shared bus. Their normal task flow is sequential, so bus sharing is acceptable.
+- 同一条总线上的所有设备必须使用相同串口格式和波特率。
+- 调试初期使用 `9600 8N1`，因为门和 XYZ 控制流量不大，这是跨设备兼容性最稳的基线。
+- 如果台架测试确认 MD-2865 和 UML244R 在更高波特率下稳定，可通过设置页修改总线参数并保存到 flash。
+- 运动命令在总线上顺序发送。对于 XYZ 联动，下位机应先给各轴预装目标参数，再尽量以最小间隔发送启动命令；如果驱动器内部位置模式支持同步启动，应优先利用驱动器能力。
+- 门和 XYZ 在这条共享总线上不按强实时同步设备处理。实际任务流程中它们大多顺序动作，因此共线可接受。
 
-This allocation is better than putting TOF on the same bus because distance polling should continue during roller movement without blocking or being blocked by drive traffic.
+这个分配比把 TOF 放在同一条总线上更合适，因为滚轮运动过程中需要持续轮询距离，TOF 轮询不应被步进驱动通讯阻塞。
 
-### RS485_2: HL-LAS1-4M Laser TOF Sensors
+### RS485_2：HL-LAS1-4M 激光 TOF
 
-Use `RS485_2` for laser TOF modules that determine roller transfer state and fully seated state.
+`RS485_2` 专门用于激光 TOF 模块，判断滚轮转运状态和工件完全到位状态。
 
-The HL-LAS1-4M manual confirms:
+HL-LAS1-4M 手册确认：
 
-- Output interface: RS485.
-- Protocol: Modbus RTU.
-- Default serial format: `9600 8N1`.
-- Supported function codes: `03` read holding register, `06` write single register.
-- Address range: `1-254`, default `1`.
-- Distance read: function `03`, start register `0x0000`, quantity `1`; returned distance unit is millimeters.
-- Address register: `0x0001`; new address takes effect after power cycle.
-- Baud register: `0x0002`; values include `0x0001=2400`, `0x0002=4800`, `0x0003=9600`, `0x0004=19200`, `0x0005=38400`, `0x0006=57600`, `0x0007=115200`; new baud takes effect after power cycle.
+- 输出接口：RS485。
+- 通讯协议：Modbus RTU。
+- 默认串口格式：`9600 8N1`。
+- 支持功能码：`03` 读保持寄存器，`06` 写单个寄存器。
+- 地址范围：`1-254`，出厂默认地址为 `1`。
+- 距离读取：功能码 `03`，起始寄存器 `0x0000`，数量 `1`；返回距离单位为毫米。
+- 地址寄存器：`0x0001`；修改地址后需要重新上电生效。
+- 波特率寄存器：`0x0002`；`0x0001=2400`、`0x0002=4800`、`0x0003=9600`、`0x0004=19200`、`0x0005=38400`、`0x0006=57600`、`0x0007=115200`；修改波特率后需要重新上电生效。
 
-Recommended address plan:
+推荐地址规划：
 
-| Address | Device name | Purpose |
+| 地址 | 设备名 | 用途 |
 | --- | --- | --- |
-| `21` | `tof.cabin_end` | Primary roller/full-seated distance sensor |
-| `22` | `tof.xyz_tray` | Optional XYZ tray presence sensor |
-| `23-28` | Reserved | Additional station or per-side TOF modules |
+| `21` | `tof.cabin_end` | 主滚轮/仓内尽头完全到位距离传感器 |
+| `22` | `tof.xyz_tray` | 可选 XYZ 托盘工件检测传感器 |
+| `23-28` | 预留 | 后续工位或多侧 TOF 模块 |
 
-Firmware interpretation:
+固件解释规则：
 
-- Poll active TOF sensors while roller motion is enabled.
-- Convert the distance register directly to millimeters.
-- Use configurable thresholds saved in W25Q flash:
-  - `present_mm`: workpiece has entered the detectable transfer area.
-  - `full_mm`: workpiece has reached the final seated position.
-  - `clear_mm`: workpiece has left the sensor area.
-  - `stable_samples`: consecutive samples required before accepting a state.
-  - `motion_timeout_ms`: maximum roller run time before fault.
-- Treat communication loss, CRC error bursts, or out-of-range values during active transfer as a motion fault and stop roller speed-enable outputs.
+- 滚轮运动使能期间持续轮询启用的 TOF。
+- 距离寄存器值直接按毫米解释。
+- 以下阈值可配置，并保存到 W25Q flash：
+  - `present_mm`：工件进入可检测转运区域。
+  - `full_mm`：工件到达最终到位位置。
+  - `clear_mm`：工件离开传感器区域。
+  - `stable_samples`：状态成立前需要连续稳定的采样次数。
+  - `motion_timeout_ms`：滚轮最长运行时间，超时即故障。
+- 转运过程中出现通讯丢失、连续 CRC 错误或距离值异常时，按运动故障处理，并停止滚轮蓝线使能输出。
 
-## XYZ Origin and Limit Inputs
+## XYZ 原点和限位输入
 
-Use AMKN8638 isolated inputs for lower-computer-visible origin state:
+使用 AMKN8638 隔离输入采集下位机可见的原点状态：
 
-| DI | Signal | Function |
+| DI | 信号 | 功能 |
 | --- | --- | --- |
-| `DIN1` | `X_HOME` | X axis origin switch |
-| `DIN2` | `Y_HOME` | Y axis origin switch |
-| `DIN3` | `Z1_HOME` | Z primary motor origin switch |
-| `DIN4` | `Z2_HOME` | Z secondary motor origin switch |
+| `DIN1` | `X_HOME` | X 轴原点开关 |
+| `DIN2` | `Y_HOME` | Y 轴原点开关 |
+| `DIN3` | `Z1_HOME` | Z 轴主电机原点开关 |
+| `DIN4` | `Z2_HOME` | Z 轴副电机原点开关 |
 
-Recommendations:
+建议：
 
-- Prefer normally-closed wiring for origin/limit safety if the selected sensor supports it.
-- Record polarity per input in flash so the same firmware can support NPN/PNP or NO/NC field wiring.
-- Debounce origin inputs in firmware before state publication.
-- If MD-2865 homing mode requires the origin signal to enter the drive directly, use a sensor with dual outputs or an isolation splitter so the drive and AMKN8638 both receive the state. Do not hard-parallel incompatible drive and controller inputs.
+- 原点/限位信号优先采用常闭接线，前提是所选传感器支持。
+- 每一路输入极性写入 flash 配置，使同一固件可兼容 NPN/PNP、常开/常闭现场接线。
+- 原点输入在固件中做去抖后再发布状态。
+- 如果 MD-2865 回零模式要求原点信号直接进入驱动器，应选用双输出传感器或隔离分线模块，让驱动器和 AMKN8638 同时获得状态。不要把不兼容的驱动器输入和控制器输入硬并。
 
-Reserved limit inputs:
+预留限位输入：
 
-| DI | Signal | Function |
+| DI | 信号 | 功能 |
 | --- | --- | --- |
-| `DIN5` | `X_LIMIT_POS` | Optional X positive travel limit |
-| `DIN6` | `Y_LIMIT_POS` | Optional Y positive travel limit |
-| `DIN7` | `Z_LIMIT_TOP` | Optional Z top travel limit |
-| `DIN8` | `Z_LIMIT_BOTTOM` | Optional Z bottom travel limit |
+| `DIN5` | `X_LIMIT_POS` | 可选 X 正向行程限位 |
+| `DIN6` | `Y_LIMIT_POS` | 可选 Y 正向行程限位 |
+| `DIN7` | `Z_LIMIT_TOP` | 可选 Z 轴上限位 |
+| `DIN8` | `Z_LIMIT_BOTTOM` | 可选 Z 轴下限位 |
 
-If mechanical design only installs origin switches in the first build, `DIN5-DIN8` remain reserved and disabled in configuration.
+如果第一版机械只安装原点开关，`DIN5-DIN8` 保持预留，并在配置中禁用。
 
-## Door and Workpiece Inputs
+## 门和工件输入
 
-Use these inputs when physical sensors are installed:
+安装实体传感器时，使用以下输入：
 
-| DI | Signal | Function |
+| DI | 信号 | 功能 |
 | --- | --- | --- |
-| `DIN9` | `UPPER_DOOR_OPEN` | Upper door open limit |
-| `DIN10` | `UPPER_DOOR_CLOSED` | Upper door closed limit |
-| `DIN11` | `LOWER_DOOR_OPEN` | Lower door open limit |
-| `DIN12` | `LOWER_DOOR_CLOSED` | Lower door closed limit |
-| `DIN13` | `SLOT1_PRESENT` | Optional local slot presence switch |
-| `DIN14` | `SLOT2_PRESENT` | Optional local slot presence switch |
-| `DIN15` | `SLOT3_PRESENT` | Optional local slot presence switch |
-| `DIN16` | `SLOT4_PRESENT` | Optional local slot presence switch |
+| `DIN9` | `UPPER_DOOR_OPEN` | 上门打开限位 |
+| `DIN10` | `UPPER_DOOR_CLOSED` | 上门关闭限位 |
+| `DIN11` | `LOWER_DOOR_OPEN` | 下门打开限位 |
+| `DIN12` | `LOWER_DOOR_CLOSED` | 下门关闭限位 |
+| `DIN13` | `SLOT1_PRESENT` | 可选 1 仓本地有料开关 |
+| `DIN14` | `SLOT2_PRESENT` | 可选 2 仓本地有料开关 |
+| `DIN15` | `SLOT3_PRESENT` | 可选 3 仓本地有料开关 |
+| `DIN16` | `SLOT4_PRESENT` | 可选 4 仓本地有料开关 |
 
-`DIN13-DIN16` are optional because the primary roller arrival/full-seated decision is now assigned to the RS485 TOF module. If more discrete slot switches are required, use `DIN17-DIN24` before adding an external IO module.
+`DIN13-DIN16` 是可选项，因为滚轮到达/完全到位的主要判断已经交给 RS485 TOF。若后续需要更多离散仓位开关，优先使用 `DIN17-DIN24`，再考虑外接 IO 模块。
 
-## Brushless Roller Motor Signals
+## 无刷滚轮电机信号
 
-There are eight brushless roller motors:
+共有 8 个无刷滚轮电机：
 
-- `slot1.roller` through `slot7.roller`.
-- `xyz.roller`.
+- `slot1.roller` 到 `slot7.roller`。
+- `xyz.roller`。
 
-The brushless wiring image defines:
+无刷电机接线图定义如下：
 
-| Motor wire | Meaning | Project handling |
+| 电机线色 | 含义 | 本项目处理方式 |
 | --- | --- | --- |
-| Red | `VCC`, `+24V` power positive | Directly wired to fused 24V motor power |
-| Black | `GND`, power negative | Directly wired to motor 0V |
-| White | `F/R`; floating is CCW, connected to GND is CW | Per-motor direction DO |
-| Yellow | `FG`; Hall pulse output, 6 pulses/rev | Optional diagnostic input |
-| Blue | PWM analog speed input, `0-5V` | Shared controller speed reference, individually gated per motor |
+| 红线 | `VCC`，`+24V` 电源正极 | 直接接入带保险/保护的 24V 电机电源 |
+| 黑线 | `GND`，电源负极 | 直接接入电机 0V |
+| 白线 | `F/R`；悬空为 CCW，接 GND 为 CW | 每个电机独立方向 DO |
+| 黄线 | `FG`；霍尔脉冲输出，6 脉冲/圈 | 可选诊断输入 |
+| 蓝线 | PWM 模拟调速输入，`0-5V` | 共用控制器速度参考，每个电机独立通断 |
 
-Important control rule:
+重要控制规则：
 
-All motors share one speed value, but their blue speed wires must not be permanently tied directly to the common speed reference. If they are hard tied, every roller will run whenever the common speed is above zero. Because these motors do not expose a separate enable wire, the blue speed line is the run-enable point for each roller.
+所有电机共用一个速度值，但 8 根蓝色速度线不能永久硬并到公共速度参考上。如果硬并，只要公共速度大于 0，所有滚轮都会同时转。由于这类电机没有单独使能线，蓝线就是每个滚轮的运行许可点。
 
-Use one controller-generated `BLDC_SPEED_REF` and eight independent speed-line gates:
+采用一路控制器生成的 `BLDC_SPEED_REF`，再配 8 路独立蓝线通断：
 
-- Common speed source: `DAC1/AO1` outputs the configured `0-5V` speed voltage. If the AMKN8638 analog output is not directly `0-5V`, add a simple scaling/buffer module between `DAC1/AO1` and the gate common input.
-- ADC/AI note: `ADC/AI` can only read analog voltage. It can be wired back to monitor `BLDC_SPEED_REF`, but it cannot generate motor speed voltage.
-- Per-motor run-enable: each motor blue wire is connected to `BLDC_SPEED_REF` only when its speed-line gate is active.
-- Off state: each motor blue wire is pulled to `0V` so the motor cannot run on a floating input.
-- Direction: each motor white wire is independently switched to motor `GND` or left floating.
+- 公共速度源：`DAC1/AO1` 输出配置的 `0-5V` 速度电压。如果 AMKN8638 的模拟输出不能直接满足 `0-5V`，在 `DAC1/AO1` 与蓝线通断公共输入之间增加简单比例/缓冲模块。
+- ADC/AI 说明：`ADC/AI` 只能读取模拟电压。可以把它接回 `BLDC_SPEED_REF` 做监测，但不能由它生成电机速度电压。
+- 单电机运行许可：只有对应蓝线通断门打开时，该电机蓝线才连接到 `BLDC_SPEED_REF`。
+- 关闭状态：每根蓝线需要被拉到 `0V`，避免悬空导致误转。
+- 方向：每个电机白线独立切换到电机 `GND` 或保持悬空。
 
-DO allocation:
+DO 分配：
 
-| DO | Signal | Function |
+| DO | 信号 | 功能 |
 | --- | --- | --- |
-| `DO1` | `SLOT1_BLUE_EN` | Gate slot 1 blue speed wire |
-| `DO2` | `SLOT2_BLUE_EN` | Gate slot 2 blue speed wire |
-| `DO3` | `SLOT3_BLUE_EN` | Gate slot 3 blue speed wire |
-| `DO4` | `SLOT4_BLUE_EN` | Gate slot 4 blue speed wire |
-| `DO5` | `SLOT5_BLUE_EN` | Gate slot 5 blue speed wire |
-| `DO6` | `SLOT6_BLUE_EN` | Gate slot 6 blue speed wire |
-| `DO7` | `SLOT7_BLUE_EN` | Gate slot 7 blue speed wire |
-| `DO8` | `XYZ_ROLLER_BLUE_EN` | Gate XYZ roller blue speed wire |
-| `DO9` | `SLOT1_DIR_CW` | Pull slot 1 white wire to GND for CW |
-| `DO10` | `SLOT2_DIR_CW` | Pull slot 2 white wire to GND for CW |
-| `DO11` | `SLOT3_DIR_CW` | Pull slot 3 white wire to GND for CW |
-| `DO12` | `SLOT4_DIR_CW` | Pull slot 4 white wire to GND for CW |
-| `DO13` | `SLOT5_DIR_CW` | Pull slot 5 white wire to GND for CW |
-| `DO14` | `SLOT6_DIR_CW` | Pull slot 6 white wire to GND for CW |
-| `DO15` | `SLOT7_DIR_CW` | Pull slot 7 white wire to GND for CW |
-| `DO16` | `XYZ_ROLLER_DIR_CW` | Pull XYZ roller white wire to GND for CW |
+| `DO1` | `SLOT1_BLUE_EN` | 通断 1 仓滚轮蓝色速度线 |
+| `DO2` | `SLOT2_BLUE_EN` | 通断 2 仓滚轮蓝色速度线 |
+| `DO3` | `SLOT3_BLUE_EN` | 通断 3 仓滚轮蓝色速度线 |
+| `DO4` | `SLOT4_BLUE_EN` | 通断 4 仓滚轮蓝色速度线 |
+| `DO5` | `SLOT5_BLUE_EN` | 通断 5 仓滚轮蓝色速度线 |
+| `DO6` | `SLOT6_BLUE_EN` | 通断 6 仓滚轮蓝色速度线 |
+| `DO7` | `SLOT7_BLUE_EN` | 通断 7 仓滚轮蓝色速度线 |
+| `DO8` | `XYZ_ROLLER_BLUE_EN` | 通断 XYZ 滚轮蓝色速度线 |
+| `DO9` | `SLOT1_DIR_CW` | 将 1 仓白线拉到 GND，使方向为 CW |
+| `DO10` | `SLOT2_DIR_CW` | 将 2 仓白线拉到 GND，使方向为 CW |
+| `DO11` | `SLOT3_DIR_CW` | 将 3 仓白线拉到 GND，使方向为 CW |
+| `DO12` | `SLOT4_DIR_CW` | 将 4 仓白线拉到 GND，使方向为 CW |
+| `DO13` | `SLOT5_DIR_CW` | 将 5 仓白线拉到 GND，使方向为 CW |
+| `DO14` | `SLOT6_DIR_CW` | 将 6 仓白线拉到 GND，使方向为 CW |
+| `DO15` | `SLOT7_DIR_CW` | 将 7 仓白线拉到 GND，使方向为 CW |
+| `DO16` | `XYZ_ROLLER_DIR_CW` | 将 XYZ 滚轮白线拉到 GND，使方向为 CW |
 
-The DO channels should drive interface circuitry suitable for the motor signal inputs. Do not assume an isolated DO can be wired directly to the blue analog speed wire. Use a small relay, PhotoMOS, analog switch, or verified MOS signal switch so the controller output only commands the gate and does not distort the `0-5V` speed reference.
+DO 通道需要驱动适合电机信号输入的接口电路。不要假定隔离 DO 可以直接接蓝色模拟速度线。建议使用小继电器、PhotoMOS、模拟开关或验证过的 MOS 信号开关，让控制器输出只控制通断门，不破坏 `0-5V` 速度参考。
 
-FG handling:
+FG 处理：
 
-- First build: route yellow `FG` wires to a terminal strip and leave firmware dependency disabled.
-- Diagnostic build: connect selected FG lines to suitable high-speed or conditioned inputs and report pulse rate for maintenance.
-- Do not use FG as the primary full-seated detection; RS485 TOF is the primary source for that state.
+- 第一版：黄线 `FG` 统一引到端子排，固件不依赖 FG。
+- 诊断版：将选定 FG 接入合适的高速输入或整形输入，并上报脉冲频率用于维护。
+- 不使用 FG 作为完全到位主判断；完全到位以 RS485 TOF 为主。
 
-## Transfer State Logic
+## 转运状态逻辑
 
-Pickup into cabin:
+取样入仓：
 
-1. Open the required door.
-2. Move XYZ to the selected slot.
-3. Set the common `BLDC_SPEED_REF` through `DAC1/AO1`.
-4. Set selected slot roller direction and XYZ roller direction for inbound transfer.
-5. Enable only the selected slot roller and XYZ roller blue-line gates.
-6. Poll `tof.cabin_end` on `RS485_2`.
-7. When `full_mm` is reached for `stable_samples`, disable both roller blue-line gates.
-8. Close the door after all moving parts are stopped.
+1. 打开对应仓门。
+2. XYZ 移动到目标仓位。
+3. 通过 `DAC1/AO1` 设置公共 `BLDC_SPEED_REF`。
+4. 设置目标仓滚轮方向和 XYZ 滚轮方向为入仓方向。
+5. 只打开目标仓滚轮和 XYZ 滚轮的蓝线通断门。
+6. 通过 `RS485_2` 轮询 `tof.cabin_end`。
+7. 当距离达到 `full_mm`，并连续满足 `stable_samples` 后，关闭两个滚轮蓝线通断门。
+8. 所有运动停止后关闭仓门。
 
-Unload from cabin:
+放样出仓：
 
-1. Open the required door.
-2. Move XYZ to the selected slot.
-3. Set the common `BLDC_SPEED_REF` through `DAC1/AO1`.
-4. Set selected slot roller direction and XYZ roller direction for outbound transfer.
-5. Enable only the selected slot roller and XYZ roller blue-line gates.
-6. Use TOF distance and timeout to confirm the workpiece leaves the seated area and reaches the transfer state.
-7. Disable roller blue-line gates before moving XYZ toward the conveyor.
-8. Close the door after transfer is complete.
+1. 打开对应仓门。
+2. XYZ 移动到目标仓位。
+3. 通过 `DAC1/AO1` 设置公共 `BLDC_SPEED_REF`。
+4. 设置目标仓滚轮方向和 XYZ 滚轮方向为出仓方向。
+5. 只打开目标仓滚轮和 XYZ 滚轮的蓝线通断门。
+6. 使用 TOF 距离和超时判断工件离开仓内到位区并进入转运状态。
+7. XYZ 移动到输送带前，先关闭滚轮蓝线通断门。
+8. 转运完成后关闭仓门。
 
-Fault behavior:
+故障行为：
 
-- Any active roller command must stop all roller blue-line gates on TOF communication loss, TOF invalid value, motion timeout, drive fault, estop, or safety stop.
-- Direction outputs should be set before speed gates turn on and must not change while a roller is enabled.
-- For the first implementation, set `BLDC_SPEED_REF` before enabling roller gates and hold it constant during the motion.
+- 任意滚轮动作期间，只要出现 TOF 通讯丢失、TOF 数值异常、运动超时、驱动器故障、急停或安全停止，都必须关闭所有滚轮蓝线通断门。
+- 方向输出必须先设置，再打开蓝线通断门；滚轮已启用时不得切换方向。
+- 第一版实现中，`BLDC_SPEED_REF` 应在打开滚轮通断门前设置好，并在本次运动期间保持不变。
 
-## Settings and Configuration
+## 设置和配置
 
-The settings UI and flash config should expose:
+设置界面和 flash 配置需要暴露：
 
-- `RS485_1` serial parameters and per-drive addresses for X, Y, Z1, Z2, upper door, lower door.
-- `RS485_2` serial parameters and TOF addresses.
-- Origin input polarity and debounce time.
-- Door limit input polarity and debounce time.
-- Brushless direction polarity per roller.
-- Common brushless speed value output through `DAC1/AO1`.
-- Optional ADC/AI monitor calibration for reading back `BLDC_SPEED_REF`.
-- TOF thresholds: `present_mm`, `full_mm`, `clear_mm`, `stable_samples`, `motion_timeout_ms`.
+- `RS485_1` 串口参数，以及 X、Y、Z1、Z2、上门、下门的驱动地址。
+- `RS485_2` 串口参数和 TOF 地址。
+- 原点输入极性和去抖时间。
+- 门限位输入极性和去抖时间。
+- 每个无刷滚轮的方向极性。
+- 通过 `DAC1/AO1` 输出的公共无刷速度值。
+- 可选 ADC/AI 回读 `BLDC_SPEED_REF` 的监测校准。
+- TOF 阈值：`present_mm`、`full_mm`、`clear_mm`、`stable_samples`、`motion_timeout_ms`。
 
-The manual test UI should expose:
+手动测试界面需要暴露：
 
-- Read all DI states.
-- Read TOF distance from each configured sensor.
-- Jog or command each RS485 stepper device.
-- Set common brushless speed and optionally show ADC/AI readback if the monitor input is wired.
-- Run selected slot roller and XYZ roller together in pickup/unload direction.
-- Run each roller alone for maintenance, with a short default timeout.
+- 读取全部 DI 状态。
+- 读取每个已配置 TOF 的距离。
+- 点动或命令每个 RS485 步进设备。
+- 设置公共无刷速度；如果接入监测输入，则显示 ADC/AI 回读值。
+- 按取样/放样方向联动运行目标仓滚轮和 XYZ 滚轮。
+- 单独运行每个滚轮用于维护测试，默认带短超时保护。
 
-## Open Verification Items
+## 现场验证项
 
-These items must be checked during cabinet wiring and bench bring-up:
+柜内接线和台架调试时必须确认：
 
-1. Confirm the AMKN8638 terminal silkscreen for `RS485_1` and `RS485_2` matches `JP16` pin/net mapping.
-2. Confirm `DAC1/AO1` output range and wiring: `0-5V`, common reference with motor signal ground, and stable at the configured speed.
-3. Confirm the interface circuit for each motor blue-line gate pulls the motor input to `0V` when disabled.
-4. Confirm the white `F/R` direction input accepts open/floating and GND switching through the selected DO interface.
-5. Confirm all MD-2865 and UML244R drives can share the selected `RS485_1` serial framing.
-6. Confirm HL-LAS1-4M address changes and baud changes require power cycling, then label each sensor with its final address.
+1. AMKN8638 端子丝印中的 `RS485_1`、`RS485_2` 与 `JP16` 引脚/网络映射一致。
+2. `DAC1/AO1` 输出范围和接线满足：`0-5V`、与电机信号地共参考、在配置速度下稳定。
+3. 每路蓝线通断接口在关闭时能将对应电机蓝线拉到 `0V`。
+4. 白线 `F/R` 输入能接受所选 DO 接口的悬空/接 GND 切换方式。
+5. 所有 MD-2865 和 UML244R 驱动器能共享选定的 `RS485_1` 串口格式。
+6. HL-LAS1-4M 修改地址和波特率后确实需要重新上电生效，并在现场给每个传感器贴上最终地址标签。
