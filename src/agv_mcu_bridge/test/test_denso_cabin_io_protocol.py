@@ -89,7 +89,29 @@ def test_parses_denso_status_event():
         "roller_running": 1,
     })
     assert event is not None
+    assert event.x_home is True
+    assert event.y_home is True
+    assert event.z1_home is False
+    assert event.z2_home is True
     assert event.origin_switch_ok is False
     assert event.tof_mm == 123
     assert event.slot == 4
     assert event.roller_running is True
+
+
+def test_parses_denso_status_event_with_all_origin_switches_ready():
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+        "x_home": True,
+        "y_home": 1,
+        "z1_home": True,
+        "z2_home": 1,
+    })
+    assert event is not None
+    assert event.x_home is True
+    assert event.y_home is True
+    assert event.z1_home is True
+    assert event.z2_home is True
+    assert event.origin_switch_ok is True
