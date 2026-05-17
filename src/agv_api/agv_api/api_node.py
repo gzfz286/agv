@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import rclpy
 from geometry_msgs.msg import Pose2D
+from agv_msgs.msg import DensoCabinState
 from rclpy.node import Node
 
 from .cabin_state import CabinStateStore
@@ -28,6 +29,12 @@ class AgvApiNode(Node):
             bearer_token=str(self.get_parameter("bearer_token").value),
         )
 
+        self._denso_sub = self.create_subscription(
+            DensoCabinState,
+            "denso_cabin_state",
+            self._on_denso_cabin_state,
+            10,
+        )
         self._pose_sub = self.create_subscription(Pose2D, "robot_pose", self._on_pose, 10)
 
         host = str(self.get_parameter("host").value)
@@ -42,6 +49,14 @@ class AgvApiNode(Node):
             "y": float(msg.y),
             "angle": float(msg.theta),
         }
+
+    def _on_denso_cabin_state(self, msg: DensoCabinState) -> None:
+        self._ctx.origin_switch_ok = bool(msg.origin_switch_ok)
+        self._ctx.xyz_homed = bool(msg.origin_switch_ok)
+        self._ctx.laser_ready = int(msg.tof_mm) > 0 and not bool(msg.fault)
+        self._ctx.tray_in_position = int(msg.active_slot) > 0
+        self._ctx.error_code = "DENSO_CABIN_FAULT" if bool(msg.fault) else ""
+        self._ctx.error_msg = "Denso cabin fault" if bool(msg.fault) else ""
 
     def destroy_node(self):
         try:
