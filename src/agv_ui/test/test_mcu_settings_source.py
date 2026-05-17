@@ -48,7 +48,7 @@ def test_settings_page_exposes_denso_tof_config_and_manual_snapshot():
     assert "tof_full_mm" in source
     assert "tof_clear_mm" in source
     assert 'sendDensoRpc("sensor", "tof_read", id)' in source
-    assert 'pending_rpc_action_ = "tof_snapshot"' in source
+    assert 'beginMcuRpcAction("tof_snapshot")' in source
     assert '"tof_snapshot"' in source
     assert '"distance_mm"' in source
     assert '"tof_mm"' in source

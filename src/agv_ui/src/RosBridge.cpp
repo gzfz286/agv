@@ -395,14 +395,14 @@ void RosBridge::requestMcuRpc(const QString& request_json) {
 
 void RosBridge::sendDensoRpc(const QString& device, const QString& op, int id, const QJsonObject& params) {
     QJsonObject body;
+    for (auto it = params.begin(); it != params.end(); ++it) {
+        body[it.key()] = it.value();
+    }
     body["cmd"] = "rpc";
     body["device"] = device;
     body["op"] = op;
     if (id > 0) {
         body["id"] = id;
-    }
-    for (auto it = params.begin(); it != params.end(); ++it) {
-        body[it.key()] = it.value();
     }
     requestMcuRpc(QString::fromUtf8(
         QJsonDocument(body).toJson(QJsonDocument::Compact)));

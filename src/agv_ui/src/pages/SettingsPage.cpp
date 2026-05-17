@@ -298,12 +298,13 @@ void SettingsPage::loadHardwareDefaults() {
 
 void SettingsPage::requestHardwareConfig() {
     if (!bridge_) return;
-    pending_rpc_action_ = "get";
+    if (!beginMcuRpcAction("get")) return;
     bridge_->sendDensoRpc("config", "get");
 }
 
 void SettingsPage::saveHardwareConfig() {
     if (!bridge_ || !denso_.rs485_drive_uart) return;
+    if (!beginMcuRpcAction("save_denso_config")) return;
     QJsonObject root;
     root["cmd"] = "rpc";
     root["device"] = "config";
@@ -330,7 +331,6 @@ void SettingsPage::saveHardwareConfig() {
     root["stable_samples"] = denso_.stable_samples->value();
     root["home_polarity_mask"] = maskFromChecks(denso_.home_polarity);
     root["roller_dir_invert_mask"] = maskFromChecks(denso_.roller_dir_invert);
-    pending_rpc_action_ = "save_denso_config";
     bridge_->requestMcuRpc(QString::fromUtf8(
         QJsonDocument(root).toJson(QJsonDocument::Compact)));
 }
@@ -338,22 +338,33 @@ void SettingsPage::saveHardwareConfig() {
 void SettingsPage::restoreHardwareDefaults() {
     loadHardwareDefaults();
     if (!bridge_) return;
-    pending_rpc_action_ = "defaults";
+    if (!beginMcuRpcAction("defaults")) return;
     bridge_->sendDensoRpc("config", "defaults");
 }
 
 void SettingsPage::restartLowerComputer() {
     if (!bridge_) return;
     if (!ConfirmDialog::ask(this, "重启下位机", "确认重启下位机控制板?")) return;
-    pending_rpc_action_ = "reset";
+    if (!beginMcuRpcAction("reset")) return;
     bridge_->sendDensoRpc("system", "reset");
 }
 
 void SettingsPage::requestTofSnapshot() {
     if (!bridge_) return;
-    pending_rpc_action_ = "tof_snapshot";
+    if (!beginMcuRpcAction("tof_snapshot")) return;
     const int id = denso_.tof_cabin_end_addr ? denso_.tof_cabin_end_addr->value() : 0;
     bridge_->sendDensoRpc("sensor", "tof_read", id);
+}
+
+bool SettingsPage::beginMcuRpcAction(const QString& action) {
+    if (!pending_rpc_action_.isEmpty()) {
+        if (bridge_) {
+            emit bridge_->notification("warn", "下位机配置请求处理中，请稍后再试");
+        }
+        return false;
+    }
+    pending_rpc_action_ = action;
+    return true;
 }
 
 void SettingsPage::updateTofDistanceLabels(const QJsonObject& obj) {
@@ -377,19 +388,21 @@ void SettingsPage::setTofDistanceLabel(int index, int distance_mm, bool stale) {
 }
 
 void SettingsPage::onMcuRpcResult(bool success, const QString& response_json, const QString& /*detail*/) {
+    const QString action = pending_rpc_action_;
+    pending_rpc_action_.clear();
     if (!success) return;
-    if (pending_rpc_action_ == "save_denso_config") {
+    if (action == "save_denso_config") {
         if (bridge_) {
             emit bridge_->notification("info", "电装箱体配置已写入下位机 Flash，重启下位机后生效");
         }
         return;
     }
-    if (pending_rpc_action_ == "tof_snapshot") {
+    if (action == "tof_snapshot") {
         const auto doc = QJsonDocument::fromJson(response_json.toUtf8());
         if (doc.isObject()) updateTofDistanceLabels(doc.object());
         return;
     }
-    if (pending_rpc_action_ != "get") return;
+    if (action != "get") return;
 
     const auto doc = QJsonDocument::fromJson(response_json.toUtf8());
     if (!doc.isObject()) return;

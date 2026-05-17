@@ -44,6 +44,7 @@ private:
     void restoreHardwareDefaults();
     void restartLowerComputer();
     void requestTofSnapshot();
+    bool beginMcuRpcAction(const QString& action);
     void updateTofDistanceLabels(const QJsonObject& obj);
     void setTofDistanceLabel(int index, int distance_mm, bool stale);
     void onMcuRpcResult(bool success, const QString& response_json, const QString& detail);

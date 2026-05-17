@@ -1,0 +1,14 @@
+builtin_interfaces/Time stamp
+bool enabled
+bool front_stop
+bool rear_stop
+bool stale
+uint32 stale_mask
+float32 front_min_m
+float32 rear_min_m
+float32 front_left_m
+float32 front_right_m
+float32 rear_left_m
+float32 rear_right_m
+string level
+string blocked_direction
