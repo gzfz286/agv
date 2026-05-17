@@ -10,6 +10,23 @@ from .http_server import ApiContext, ApiHttpServer
 from .task_store import TaskStore
 
 
+DENSO_CABIN_FAULT = "DENSO_CABIN_FAULT"
+
+
+def apply_denso_cabin_state(ctx: ApiContext, msg) -> None:
+    fault = bool(msg.fault)
+    ctx.origin_switch_ok = bool(msg.origin_switch_ok)
+    ctx.xyz_homed = bool(msg.origin_switch_ok)
+    ctx.laser_ready = int(msg.tof_mm) > 0 and not fault
+    ctx.tray_in_position = int(msg.active_slot) > 0
+    if fault:
+        ctx.error_code = DENSO_CABIN_FAULT
+        ctx.error_msg = "Denso cabin fault"
+    elif ctx.error_code == DENSO_CABIN_FAULT:
+        ctx.error_code = ""
+        ctx.error_msg = ""
+
+
 class AgvApiNode(Node):
     def __init__(self):
         super().__init__("agv_api")
@@ -51,12 +68,7 @@ class AgvApiNode(Node):
         }
 
     def _on_denso_cabin_state(self, msg: DensoCabinState) -> None:
-        self._ctx.origin_switch_ok = bool(msg.origin_switch_ok)
-        self._ctx.xyz_homed = bool(msg.origin_switch_ok)
-        self._ctx.laser_ready = int(msg.tof_mm) > 0 and not bool(msg.fault)
-        self._ctx.tray_in_position = int(msg.active_slot) > 0
-        self._ctx.error_code = "DENSO_CABIN_FAULT" if bool(msg.fault) else ""
-        self._ctx.error_msg = "Denso cabin fault" if bool(msg.fault) else ""
+        apply_denso_cabin_state(self._ctx, msg)
 
     def destroy_node(self):
         try:
