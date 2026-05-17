@@ -8,15 +8,19 @@ def read(path: str) -> str:
     return (LOWER / path).read_text(encoding="gb18030", errors="ignore")
 
 
-def keil_file_paths(path: Path) -> set[tuple[str, str]]:
+def keil_file_entries(path: Path) -> list[tuple[str, str]]:
     project = path.read_text(encoding="utf-8", errors="ignore")
     root = ET.fromstring(project)
-    files = set()
+    files = []
     for node in root.findall(".//File"):
         name = node.findtext("FileName") or ""
         file_path = node.findtext("FilePath") or ""
-        files.add((name, file_path.replace("/", "\\")))
+        files.append((name, file_path.replace("/", "\\")))
     return files
+
+
+def keil_file_paths(path: Path) -> set[tuple[str, str]]:
+    return set(keil_file_entries(path))
 
 
 def test_denso_cabin_sources_exist_and_are_in_keil_project():
@@ -28,6 +32,7 @@ def test_denso_cabin_sources_exist_and_are_in_keil_project():
         LOWER / "targets" / "AMKN8638" / "AMKN8638.uvprojx",
     ]:
         assert expected in keil_file_paths(project_path)
+        assert keil_file_entries(project_path).count(expected) == 1
 
 
 def test_denso_io_map_uses_specified_do_din_and_dac():
@@ -94,3 +99,21 @@ def test_denso_headers_do_not_create_uservars_include_cycle():
     assert '#include "UserVars.h"' not in denso_header
     assert '#include "UserVars.h"' not in config_header
     assert '#include "configpara.h"' in uservars_header
+
+
+def test_denso_runtime_is_initialized_from_user_app_after_config_restore():
+    source = read("source/user_app.c")
+    assert '#include "denso_cabin.h"' in source
+    init_body = source.split("void User_MainAppInit(void)", 1)[1].split("/*******************************************************************************", 1)[0]
+    assert "Protocol_Init();" in init_body
+    assert "HardEStop_Init();" in init_body
+    assert "TofSafety_Init();" in init_body
+    assert "DensoCabin_Init();" in init_body
+    assert init_body.index("TofSafety_Init();") < init_body.index("DensoCabin_Init();")
+
+
+def test_denso_runtime_is_polled_from_10ms_user_app_path():
+    source = read("source/user_app.c")
+    app_body = source.split("void User_MainApp(void)", 1)[1]
+    assert "DensoCabin_Poll10ms();" in app_body
+    assert app_body.index("HardEStop_Process();") < app_body.index("DensoCabin_Poll10ms();")
