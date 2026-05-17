@@ -43,3 +43,38 @@ def test_denso_config_is_persisted_in_uservars():
     source = read("source/UserVars.c")
     assert "DensoCabinConfig_t" in header
     assert "denso_cabin_cfg" in source
+
+
+def test_denso_config_has_flash_runtime_sync_api():
+    header = read("source/denso_cabin.h")
+    source = read("source/denso_cabin.c")
+    assert "DensoCabin_LoadConfig" in header
+    assert "DensoCabin_SaveConfig" in header
+    assert "DensoCabin_LoadConfig" in source
+    assert "DensoCabin_SaveConfig" in source
+
+
+def test_denso_init_loads_persisted_config_without_resetting_defaults():
+    source = read("source/denso_cabin.c")
+    init_body = source.split("void DensoCabin_Init(void)", 1)[1].split("void DensoCabin_Poll10ms", 1)[0]
+    assert "DensoCabin_SetDefaults()" not in init_body
+    assert "pConfigPara->User.DensoCabin" in init_body
+    assert "DensoCabin_LoadConfig" in init_body
+
+
+def test_denso_common_speed_clamps_saved_runtime_config():
+    source = read("source/denso_cabin.c")
+    body = source.split("void DensoCabin_SetCommonSpeedMv", 1)[1].split("INT8U DensoCabin_RunRollers", 1)[0]
+    assert "if (mv > 10000U)" in body
+    assert "mv = 10000U" in body
+    assert body.index("mv = 10000U") < body.index("denso_cabin_cfg.bldc_speed_mv = mv")
+    assert body.index("denso_cabin_cfg.bldc_speed_mv = mv") < body.index("DensoCabin_WriteSpeedDac(mv)")
+
+
+def test_denso_headers_do_not_create_uservars_include_cycle():
+    denso_header = read("source/denso_cabin.h")
+    uservars_header = read("source/UserVars.h")
+    config_header = read("source/configpara.h")
+    assert '#include "UserVars.h"' not in denso_header
+    assert '#include "UserVars.h"' not in config_header
+    assert '#include "configpara.h"' in uservars_header
