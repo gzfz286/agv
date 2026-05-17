@@ -12,13 +12,37 @@ def test_mcu_bridge_imports_and_parses_denso_status_event():
     assert "denso_cabin_state" in text
     assert "_denso_origin_switch_ok" in text
     assert "_denso_tof_mm" in text
+    assert "_denso_active_slot = 0" in text
+    assert "_denso_roller_running = False" in text
+    assert "_denso_fault = False" in text
 
 
 def test_mcu_bridge_handles_denso_event_before_generic_rpc_response():
     text = SOURCE.read_text(encoding="utf-8")
-    event_idx = text.index("try_parse_denso_status_event")
-    rpc_idx = text.index("self._rpc_responses.append")
+    handle_start = text.index("    def _handle_serial_line")
+    handle_end = text.index("    def _publish_tof_event", handle_start)
+    body = text[handle_start:handle_end]
+    event_idx = body.index("try_parse_denso_status_event")
+    rpc_idx = body.index("self._rpc_responses.append")
     assert event_idx < rpc_idx
+    assert "self._publish_denso_status_event(denso_event)" in body
+    publish_idx = body.index("self._publish_denso_status_event(denso_event)")
+    return_idx = body.index("return", publish_idx)
+    assert publish_idx < return_idx < rpc_idx
+
+
+def test_mcu_bridge_clamps_and_publishes_denso_status_fields():
+    text = SOURCE.read_text(encoding="utf-8")
+    publish_start = text.index("    def _publish_denso_status_event")
+    publish_end = text.index("    def _msg_distance", publish_start)
+    body = text[publish_start:publish_end]
+    assert "max(0" in body
+    assert "min(65535" in body
+    assert "min(255" in body
+    assert 'getattr(event, "fault", False)' in body
+    assert "msg.tof_mm = self._denso_tof_mm" in body
+    assert "msg.active_slot = self._denso_active_slot" in body
+    assert "msg.fault = self._denso_fault" in body
 
 
 def test_denso_cabin_state_message_is_declared():
