@@ -458,8 +458,19 @@ class McuBridgeNode(Node):
             if not payload:
                 detail = "raw command with empty payload"
             else:
-                ok = self._send_bytes(payload)
-                detail = "raw bytes queued" if ok else "serial offline"
+                rpc_payload = None
+                try:
+                    parsed_payload = json.loads(payload.decode("utf-8").strip())
+                    if isinstance(parsed_payload, dict) and parsed_payload.get("cmd") == "rpc":
+                        rpc_payload = parsed_payload
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    pass
+
+                if rpc_payload is not None:
+                    ok, _payload, detail = self._send_rpc_json(rpc_payload)
+                else:
+                    ok = self._send_bytes(payload)
+                    detail = "raw bytes queued" if ok else "serial offline"
         else:
             try:
                 steps = build_command_steps(
