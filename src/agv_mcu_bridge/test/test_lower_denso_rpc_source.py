@@ -87,6 +87,19 @@ def test_slot_roll_validates_before_speed_or_run_and_stops_on_failures():
     assert 'Protocol_SendAck(1, "slot", cmd->op, "queued");' in body
 
 
+def test_slot_stop_validates_and_fails_invalid_slot_before_stopping_one_slot():
+    body = function_body(read("source/protocol.c"), "Protocol_HandleSlotRpc")
+    stop_branch = body[body.index('strcmp(cmd->op, "stop") == 0'):]
+
+    invalid = stop_branch.index('Protocol_SendAck(0, "slot", "stop", "invalid slot");')
+    stop_one = stop_branch.index("DensoCabin_StopRollers((INT8U)slot);")
+    queued = stop_branch.index('Protocol_SendAck(1, "slot", "stop", "queued");')
+
+    assert "slot < 1 || slot > DENSO_SLOT_COUNT" in stop_branch[:invalid]
+    assert "DensoCabin_StopAllRollers();" in stop_branch[:invalid]
+    assert invalid < stop_one < queued
+
+
 def test_unimplemented_door_xyz_sensor_do_not_ack_queued_success():
     source = read("source/protocol.c")
     for name, device in [
