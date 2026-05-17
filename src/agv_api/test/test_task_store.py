@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from agv_api.cabin_state import CabinStateStore
@@ -133,3 +135,37 @@ def test_cabin_params_must_be_strict_integers():
         {"id": "S1", "type": "PICK", "params": {"targetCabin": "1"}},
     ]})
     assert task["stepCount"] == 1
+
+
+def test_concurrent_create_task_allows_only_one_unfinished_task(monkeypatch):
+    store = _store()
+    original_validate_steps = store._validate_steps
+    barrier = threading.Barrier(2)
+
+    def synchronized_validate_steps(mission_type, steps):
+        barrier.wait(timeout=2.0)
+        return original_validate_steps(mission_type, steps)
+
+    monkeypatch.setattr(store, "_validate_steps", synchronized_validate_steps)
+    outcomes = []
+
+    def create(point_id):
+        try:
+            result = store.create_task({"vehicleId": "AGV-01", "missionType": "MOVE_ONLY", "steps": [
+                {"id": "S1", "type": "MOVE", "params": {"pointId": point_id}},
+            ]})
+            outcomes.append(("ok", result["taskId"]))
+        except ApiError as exc:
+            outcomes.append(("error", exc.code))
+
+    threads = [
+        threading.Thread(target=create, args=("DP101",)),
+        threading.Thread(target=create, args=("DP102",)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=3.0)
+
+    assert sorted(outcome[0] for outcome in outcomes) == ["error", "ok"]
+    assert [outcome[1] for outcome in outcomes].count("AGV_BUSY") == 1

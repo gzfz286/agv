@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import threading
 
 from .cabin_state import CabinStateStore
 from .models import ApiError, utc_now
@@ -16,54 +17,56 @@ class TaskStore:
         self.cabins = cabins
         self._seq = 2000
         self._tasks: dict[str, dict] = {}
+        self._lock = threading.RLock()
 
     def create_task(self, payload: dict, now: str | None = None) -> dict:
         if not isinstance(payload, dict):
             raise ApiError(400, "INVALID_PARAM", "payload must be an object")
         if payload.get("vehicleId") != self.vehicle_id:
             raise ApiError(404, "VEHICLE_NOT_FOUND", "vehicle not found")
-        if self.current_task() is not None:
-            raise ApiError(400, "AGV_BUSY", "vehicle has unfinished task")
-
         mission_type = str(payload.get("missionType", ""))
         steps = payload.get("steps")
         if not isinstance(steps, list) or not steps:
             raise ApiError(400, "INVALID_STEP", "steps must be a non-empty array")
         self._validate_steps(mission_type, steps)
 
-        self._seq += 1
-        task_id = f"TASK_{self._seq}"
-        task = {
-            "taskId": task_id,
-            "vehicleId": self.vehicle_id,
-            "missionType": mission_type,
-            "priority": payload.get("priority", "NORMAL"),
-            "status": "IDLE",
-            "progress": 0,
-            "currentStepId": None,
-            "steps": [
-                {
-                    "id": str(step.get("id", f"S{idx + 1}")),
-                    "type": step["type"],
-                    "status": "IDLE",
-                    "params": dict(step.get("params", {})),
-                }
-                for idx, step in enumerate(steps)
-            ],
-            "result": None,
-            "createdAt": now or utc_now(),
-            "startedAt": None,
-            "completedAt": None,
-            "errorCode": "",
-            "errorMsg": "",
-        }
-        self._tasks[task_id] = task
-        return {
-            "taskId": task_id,
-            "vehicleId": self.vehicle_id,
-            "estimatedTime": 120,
-            "stepCount": len(steps),
-        }
+        with self._lock:
+            if self._current_task_unlocked() is not None:
+                raise ApiError(400, "AGV_BUSY", "vehicle has unfinished task")
+
+            self._seq += 1
+            task_id = f"TASK_{self._seq}"
+            task = {
+                "taskId": task_id,
+                "vehicleId": self.vehicle_id,
+                "missionType": mission_type,
+                "priority": payload.get("priority", "NORMAL"),
+                "status": "IDLE",
+                "progress": 0,
+                "currentStepId": None,
+                "steps": [
+                    {
+                        "id": str(step.get("id", f"S{idx + 1}")),
+                        "type": step["type"],
+                        "status": "IDLE",
+                        "params": dict(step.get("params", {})),
+                    }
+                    for idx, step in enumerate(steps)
+                ],
+                "result": None,
+                "createdAt": now or utc_now(),
+                "startedAt": None,
+                "completedAt": None,
+                "errorCode": "",
+                "errorMsg": "",
+            }
+            self._tasks[task_id] = task
+            return {
+                "taskId": task_id,
+                "vehicleId": self.vehicle_id,
+                "estimatedTime": 120,
+                "stepCount": len(steps),
+            }
 
     def _validate_steps(self, mission_type: str, steps: list[dict]) -> None:
         for step in steps:
@@ -130,67 +133,77 @@ class TaskStore:
             raise ApiError(400, "INVALID_PARAM", "sourceCabin must be 1-7")
 
     def current_task(self) -> dict | None:
+        with self._lock:
+            return self._current_task_unlocked()
+
+    def _current_task_unlocked(self) -> dict | None:
         for task in self._tasks.values():
             if task["status"] not in FINISHED:
                 return task
         return None
 
     def get_task(self, task_id: str) -> dict:
-        task = deepcopy(self._raw_task(task_id))
+        with self._lock:
+            task = deepcopy(self._raw_task(task_id))
         for step in task["steps"]:
             step.pop("params", None)
         return task
 
     def start_task(self, task_id: str, now: str | None = None) -> dict:
-        task = self._raw_task(task_id)
-        if task["status"] != "IDLE":
-            raise ApiError(400, "INVALID_STATE", "task cannot be started")
-        task["status"] = "RUNNING"
-        task["startedAt"] = now or utc_now()
-        task["currentStepId"] = task["steps"][0]["id"]
-        task["steps"][0]["status"] = "RUNNING"
-        return {"taskId": task_id, "status": "RUNNING"}
+        with self._lock:
+            task = self._raw_task(task_id)
+            if task["status"] != "IDLE":
+                raise ApiError(400, "INVALID_STATE", "task cannot be started")
+            task["status"] = "RUNNING"
+            task["startedAt"] = now or utc_now()
+            task["currentStepId"] = task["steps"][0]["id"]
+            task["steps"][0]["status"] = "RUNNING"
+            return {"taskId": task_id, "status": "RUNNING"}
 
     def pause(self, task_id: str) -> dict:
-        task = self._raw_task(task_id)
-        if task["status"] != "RUNNING":
-            raise ApiError(400, "INVALID_STATE", "task cannot be paused")
-        task["status"] = "PAUSED"
-        return {"taskId": task_id, "status": "PAUSED"}
+        with self._lock:
+            task = self._raw_task(task_id)
+            if task["status"] != "RUNNING":
+                raise ApiError(400, "INVALID_STATE", "task cannot be paused")
+            task["status"] = "PAUSED"
+            return {"taskId": task_id, "status": "PAUSED"}
 
     def resume(self, task_id: str) -> dict:
-        task = self._raw_task(task_id)
-        if task["status"] != "PAUSED":
-            raise ApiError(400, "INVALID_STATE", "task cannot be resumed")
-        task["status"] = "RUNNING"
-        return {"taskId": task_id, "status": "RUNNING"}
+        with self._lock:
+            task = self._raw_task(task_id)
+            if task["status"] != "PAUSED":
+                raise ApiError(400, "INVALID_STATE", "task cannot be resumed")
+            task["status"] = "RUNNING"
+            return {"taskId": task_id, "status": "RUNNING"}
 
     def stop(self, task_id: str, reason: str = "") -> dict:
-        task = self._raw_task(task_id)
-        if task["status"] in FINISHED:
-            raise ApiError(400, "INVALID_STATE", "task cannot be stopped")
-        task["status"] = "CANCELLED"
-        task["completedAt"] = utc_now()
-        task["result"] = {"reason": reason}
-        for step in task["steps"]:
-            if step["status"] == "RUNNING":
-                step["status"] = "CANCELLED"
-            elif step["status"] == "IDLE":
-                step["status"] = "SKIPPED"
-        task["currentStepId"] = None
-        return {"taskId": task_id, "status": "CANCELLED"}
+        with self._lock:
+            task = self._raw_task(task_id)
+            if task["status"] in FINISHED:
+                raise ApiError(400, "INVALID_STATE", "task cannot be stopped")
+            task["status"] = "CANCELLED"
+            task["completedAt"] = utc_now()
+            task["result"] = {"reason": reason}
+            for step in task["steps"]:
+                if step["status"] == "RUNNING":
+                    step["status"] = "CANCELLED"
+                elif step["status"] == "IDLE":
+                    step["status"] = "SKIPPED"
+            task["currentStepId"] = None
+            return {"taskId": task_id, "status": "CANCELLED"}
 
     def vehicle_current_task_api(self) -> dict | None:
-        task = self.current_task()
-        if task is None:
-            return None
-        return {
-            "taskId": task["taskId"],
-            "missionType": task["missionType"],
-            "status": task["status"],
-            "progress": task["progress"],
-            "currentStepId": task["currentStepId"],
-        }
+        with self._lock:
+            task = self._current_task_unlocked()
+            if task is None:
+                return None
+            return {
+                "taskId": task["taskId"],
+                "missionType": task["missionType"],
+                "status": task["status"],
+                "progress": task["progress"],
+                "currentStepId": task["currentStepId"],
+            }
 
     def _raw_task(self, task_id: str) -> dict:
         if task_id not in self._tasks:

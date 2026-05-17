@@ -38,3 +38,8 @@ def test_bringup_includes_agv_api_launch():
     text = (ROOT / "src/agv_bringup/launch/agv_full.launch.py").read_text(encoding="utf-8")
     assert "FindPackageShare('agv_api')" in text
     assert "'api.launch.py'" in text
+
+
+def test_bringup_declares_agv_api_runtime_dependency():
+    text = (ROOT / "src/agv_bringup/package.xml").read_text(encoding="utf-8")
+    assert "<exec_depend>agv_api</exec_depend>" in text
