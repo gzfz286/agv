@@ -1,4 +1,5 @@
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 LOWER = Path(r"E:\项目\电装项目\下位机")
 
@@ -7,11 +8,26 @@ def read(path: str) -> str:
     return (LOWER / path).read_text(encoding="gb18030", errors="ignore")
 
 
+def keil_file_paths(path: Path) -> set[tuple[str, str]]:
+    project = path.read_text(encoding="utf-8", errors="ignore")
+    root = ET.fromstring(project)
+    files = set()
+    for node in root.findall(".//File"):
+        name = node.findtext("FileName") or ""
+        file_path = node.findtext("FilePath") or ""
+        files.add((name, file_path.replace("/", "\\")))
+    return files
+
+
 def test_denso_cabin_sources_exist_and_are_in_keil_project():
     assert (LOWER / "source" / "denso_cabin.h").exists()
     assert (LOWER / "source" / "denso_cabin.c").exists()
-    project = (LOWER / "AMKN8638.uvprojx").read_text(encoding="utf-8", errors="ignore")
-    assert "denso_cabin.c" in project
+    expected = ("denso_cabin.c", r"..\..\source\denso_cabin.c")
+    for project_path in [
+        LOWER / "AMKN8638.uvprojx",
+        LOWER / "targets" / "AMKN8638" / "AMKN8638.uvprojx",
+    ]:
+        assert expected in keil_file_paths(project_path)
 
 
 def test_denso_io_map_uses_specified_do_din_and_dac():
