@@ -80,7 +80,7 @@ def _coerce_bool(value) -> bool:
 def _coerce_int(value, default: int = 0) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 

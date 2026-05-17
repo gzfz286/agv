@@ -142,3 +142,16 @@ def test_parses_denso_status_event_with_invalid_int_fields_as_zero():
     assert event is not None
     assert event.tof_mm == 0
     assert event.slot == 0
+
+
+def test_parses_denso_status_event_with_infinite_int_fields_as_zero():
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+        "tof_mm": float("inf"),
+        "slot": float("inf"),
+    })
+    assert event is not None
+    assert event.tof_mm == 0
+    assert event.slot == 0
