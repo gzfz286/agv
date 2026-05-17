@@ -77,3 +77,11 @@ def test_protocol_denso_rpc_uses_real_basic_functions():
     assert "DensoCabin_ReadTofMm" in sensor
     read_branch = sensor.split('else if (strcmp(cmd->op, "status") == 0)', 1)[0]
     assert '"not implemented"' not in read_branch
+
+
+def test_protocol_door_rpc_reports_failed_detail_on_command_failure():
+    door = function_body(read("source/protocol.c"), "Protocol_HandleDoorRpc")
+    assert "INT8U ok" in door
+    assert 'ok ? "queued" : "failed"' in door
+    assert 'DensoCabin_DoorCommand(upper, 1U), "door", "open", "queued"' not in door
+    assert 'DensoCabin_DoorCommand(upper, 0U), "door", "close", "queued"' not in door
