@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QString>
 class QLabel;
 class QTimer;
 
@@ -23,15 +24,15 @@ protected:
 private slots:
     void onSpeedChanged(int idx);
     void publishTwistTick();      // periodic re-publish while a key is held
-    void onCargoCommand(int cargo_id, int action);
 
 private:
     enum class Dir { None, Forward, Backward, Left, Right };
     void  setHeldDir(Dir d);
     QWidget* buildDirectionPad();
-    QWidget* buildCargoPanel();
+    QWidget* buildDensoPanel();
     QWidget* buildSpeedSelector();
-    QWidget* buildSingleCargo(int cargo_id);
+    QWidget* buildDensoSlotPanel(int slot);
+    void sendDensoSlotRoll(int slot, const QString& direction);
 
     RosBridge* bridge_;
     Dir        held_{Dir::None};

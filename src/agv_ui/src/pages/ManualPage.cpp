@@ -4,8 +4,6 @@
 #include "agv_ui/Theme.h"
 #include "agv_ui/RosBridge.h"
 
-#include "agv_msgs/msg/mcu_command.hpp"
-
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QGridLayout>
@@ -15,6 +13,7 @@
 #include <QFrame>
 #include <QButtonGroup>
 #include <QPushButton>
+#include <QJsonObject>
 #include <QTimer>
 #include <QGraphicsDropShadowEffect>
 
@@ -69,13 +68,13 @@ ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
 
     root->addWidget(leftCard, 2);
 
-    // ===== Right: 4 cargo panels =====
+    // ===== Right: Denso cabin manual test panel =====
     auto* rightCard = card();
     auto* rightLay = new QVBoxLayout(rightCard);
     rightLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
     rightLay->setSpacing(12);
-    rightLay->addWidget(sectionTitle("仓体手动控制"));
-    rightLay->addWidget(buildCargoPanel(), 1);
+    rightLay->addWidget(sectionTitle("电装箱体手动测试"));
+    rightLay->addWidget(buildDensoPanel(), 1);
     root->addWidget(rightCard, 3);
 
     // Periodic re-publisher (10 Hz). cmd_vel is rate-limited at the wheel
@@ -230,20 +229,57 @@ void ManualPage::publishTwistTick() {
     bridge_->publishCmdVel(v, w);
 }
 
-QWidget* ManualPage::buildCargoPanel() {
+QWidget* ManualPage::buildDensoPanel() {
     auto* w = new QWidget;
     w->setStyleSheet("background:transparent;");
-    auto* grid = new QGridLayout(w);
+    auto* lay = new QVBoxLayout(w);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(10);
+
+    auto* top = new QFrame;
+    top->setStyleSheet(QString(
+        "QFrame { background:%1; border:1px solid %2; border-radius:12px; }")
+        .arg("#f8fafc", kBorder.name()));
+    auto* topLay = new QGridLayout(top);
+    topLay->setContentsMargins(12, 10, 12, 10);
+    topLay->setSpacing(8);
+
+    auto addTopButton = [this, topLay](int row, int col, const QString& text,
+                                       TouchButton::Variant variant, auto handler) {
+        auto* b = new TouchButton(text, variant);
+        b->setMinimumHeight(44);
+        connect(b, &TouchButton::clicked, this, handler);
+        topLay->addWidget(b, row, col);
+    };
+
+    addTopButton(0, 0, "上门打开", TouchButton::Success,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "open", 1); });
+    addTopButton(0, 1, "上门关闭", TouchButton::Primary,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "close", 1); });
+    addTopButton(0, 2, "下门打开", TouchButton::Success,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "open", 2); });
+    addTopButton(0, 3, "下门关闭", TouchButton::Primary,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "close", 2); });
+    addTopButton(1, 0, "XYZ回原点", TouchButton::Warning,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("xyz", "home"); });
+    addTopButton(1, 1, "TOF距离", TouchButton::Ghost,
+                 [this](){ if (bridge_) bridge_->sendDensoRpc("sensor", "tof_read", 0); });
+    topLay->setColumnStretch(2, 1);
+    topLay->setColumnStretch(3, 1);
+    lay->addWidget(top);
+
+    auto* grid = new QGridLayout;
     grid->setSpacing(10);
-    // 2x2 layout of 4 cargo bays
-    grid->addWidget(buildSingleCargo(1), 0, 0);
-    grid->addWidget(buildSingleCargo(2), 0, 1);
-    grid->addWidget(buildSingleCargo(3), 1, 0);
-    grid->addWidget(buildSingleCargo(4), 1, 1);
+    for (int slot = 1; slot <= 7; ++slot) {
+        const int row = (slot - 1) / 2;
+        const int col = (slot - 1) % 2;
+        grid->addWidget(buildDensoSlotPanel(slot), row, col);
+    }
+    lay->addLayout(grid, 1);
     return w;
 }
 
-QWidget* ManualPage::buildSingleCargo(int cargo_id) {
+QWidget* ManualPage::buildDensoSlotPanel(int slot) {
     auto* f = new QFrame;
     f->setStyleSheet(QString(
         "QFrame { background:%1; border:1px solid %2; border-radius:12px; }")
@@ -253,33 +289,41 @@ QWidget* ManualPage::buildSingleCargo(int cargo_id) {
     lay->setContentsMargins(12, 10, 12, 10);
     lay->setSpacing(6);
 
-    auto* head = new QLabel(QString("仓 %1").arg(cargo_id));
+    const QString slot_names[] = {
+        "1仓", "2仓", "3仓", "4仓", "5仓", "6仓", "7仓",
+    };
+    auto* head = new QLabel(slot_names[slot - 1]);
     head->setFont(fontHeadline());
     head->setStyleSheet(QString("color:%1; background:transparent;").arg(kText.name()));
     lay->addWidget(head);
 
-    auto addBtn = [this, cargo_id, lay](const QString& text, const QString& icon,
-                                         TouchButton::Variant v, int action) {
-        auto* b = new TouchButton(icon + "  " + text, v);
+    auto addBtn = [this, lay](const QString& text, TouchButton::Variant variant,
+                              auto handler) {
+        auto* b = new TouchButton(text, variant);
         b->setMinimumHeight(48);
-        connect(b, &TouchButton::clicked, this,
-                [this, cargo_id, action](){ onCargoCommand(cargo_id, action); });
+        connect(b, &TouchButton::clicked, this, handler);
         lay->addWidget(b);
     };
 
-    using A = agv_msgs::msg::McuCommand;
-    addBtn("开门",  "⤒", TouchButton::Success, A::CMD_OPEN_DOOR);
-    addBtn("关门",  "⤓", TouchButton::Primary, A::CMD_CLOSE_DOOR);
-    addBtn("推送",  "→", TouchButton::Warning, A::CMD_PUSH);
-    addBtn("回退",  "←", TouchButton::Warning, A::CMD_RETRACT);
-    addBtn("停止",  "■", TouchButton::Ghost,   A::CMD_RESET);
+    addBtn("XYZ到仓", TouchButton::Primary,
+           [this, slot](){
+               if (bridge_) {
+                   bridge_->sendDensoRpc("xyz", "move_slot", 0, QJsonObject{{"slot", slot}});
+               }
+           });
+    addBtn("入仓", TouchButton::Success,
+           [this, slot](){ sendDensoSlotRoll(slot, "in"); });
+    addBtn("出仓", TouchButton::Warning,
+           [this, slot](){ sendDensoSlotRoll(slot, "out"); });
+    addBtn("停止", TouchButton::Ghost,
+           [this, slot](){ if (bridge_) bridge_->sendDensoRpc("slot", "stop", slot); });
 
     return f;
 }
 
-void ManualPage::onCargoCommand(int cargo_id, int action) {
+void ManualPage::sendDensoSlotRoll(int slot, const QString& direction) {
     if (!bridge_) return;
-    bridge_->publishMcuCommand(static_cast<uint8_t>(action), cargo_id);
+    bridge_->sendDensoRpc("slot", "roll", slot, QJsonObject{{"direction", direction}});
 }
 
 } // namespace agv::ui

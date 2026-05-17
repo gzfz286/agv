@@ -26,6 +26,26 @@ def test_settings_page_uses_denso_cabin_labels_and_rpc_fields():
         assert token in text
 
 
+def test_manual_page_has_denso_slot_and_xyz_controls():
+    text = MANUAL.read_text(encoding="utf-8", errors="ignore")
+    for token in ["1仓", "7仓", "XYZ", "回原点", "TOF距离", "入仓", "出仓"]:
+        assert token in text
+
+
+def test_manual_page_sends_specific_denso_rpc_ops():
+    text = MANUAL.read_text(encoding="utf-8", errors="ignore")
+    for token in [
+        'sendDensoRpc("door", "open"',
+        'sendDensoRpc("door", "close"',
+        'sendDensoRpc("xyz", "home"',
+        'sendDensoRpc("xyz", "move_slot"',
+        'sendDensoRpc("slot", "roll"',
+        'sendDensoRpc("slot", "stop"',
+        'sendDensoRpc("sensor", "tof_read"',
+    ]:
+        assert token in text
+
+
 def test_ros_bridge_has_denso_rpc_helpers():
     header = BRIDGE_H.read_text(encoding="utf-8", errors="ignore")
     source = BRIDGE_CPP.read_text(encoding="utf-8", errors="ignore")
