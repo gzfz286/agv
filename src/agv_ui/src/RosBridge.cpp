@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
+#include <QStringList>
 #include <cmath>
 
 #include "tf2/LinearMath/Quaternion.h"
@@ -395,7 +396,11 @@ void RosBridge::requestMcuRpc(const QString& request_json) {
 
 void RosBridge::sendDensoRpc(const QString& device, const QString& op, int id, const QJsonObject& params) {
     QJsonObject body;
+    const QStringList reserved = {"cmd", "device", "op", "id"};
     for (auto it = params.begin(); it != params.end(); ++it) {
+        if (reserved.contains(it.key())) {
+            continue;
+        }
         body[it.key()] = it.value();
     }
     body["cmd"] = "rpc";

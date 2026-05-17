@@ -39,11 +39,11 @@ def test_ros_bridge_has_denso_rpc_helpers():
 def test_denso_rpc_helper_preserves_reserved_fields_after_params_merge():
     source = BRIDGE_CPP.read_text(encoding="utf-8", errors="ignore")
     helper = source[source.index("void RosBridge::sendDensoRpc"):]
-    params_merge = helper.index("for (auto it = params.begin()")
-    cmd_write = helper.index('body["cmd"] = "rpc";')
-    device_write = helper.index('body["device"] = device;')
-    op_write = helper.index('body["op"] = op;')
-    assert params_merge < cmd_write < device_write < op_write
+    assert "reserved" in helper
+    for key in ['"cmd"', '"device"', '"op"', '"id"']:
+        assert key in helper
+    assert "reserved.contains(it.key())" in helper
+    assert "continue;" in helper
     assert 'body["id"] = id;' in helper
 
 
