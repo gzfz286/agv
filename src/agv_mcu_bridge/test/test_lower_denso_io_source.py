@@ -40,8 +40,8 @@ def test_denso_io_map_uses_specified_do_din_and_dac():
     for token in [
         "DENSO_SLOT_COUNT 7",
         "DENSO_ROLLER_COUNT 8",
-        "DO1",
-        "DO8",
+        "DO17",
+        "DO24",
         "DO9",
         "DO16",
         "DIN1",
@@ -49,6 +49,16 @@ def test_denso_io_map_uses_specified_do_din_and_dac():
         "DENSO_BLDC_SPEED_DAC_CH 1",
     ]:
         assert token in text
+
+
+def test_denso_blue_speed_gates_use_8638_relay_outputs():
+    text = read("source/denso_cabin.c")
+    table = text.split("DensoBlueGateDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
+    for relay_do in ["DO17_ID", "DO18_ID", "DO19_ID", "DO20_ID", "DO21_ID", "DO22_ID", "DO23_ID", "DO24_ID"]:
+        assert relay_do in table
+    for isolated_do in ["DO1_ID", "DO2_ID", "DO3_ID", "DO4_ID", "DO5_ID", "DO6_ID", "DO7_ID", "DO8_ID"]:
+        assert isolated_do not in table
+    assert "K1-K8 relay contacts switch BLDC blue speed wires" in text
 
 
 def test_denso_stop_all_clears_all_blue_gates_before_direction_changes():
