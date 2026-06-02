@@ -3,11 +3,12 @@
 #include "agv_ui/widgets/ConfirmDialog.h"
 #include "agv_ui/widgets/MapCanvas.h"
 #include "agv_ui/AppState.h"
+#include "agv_ui/MapLibrary.h"
 #include "agv_ui/Theme.h"
 #include "agv_ui/RosBridge.h"
 
-#include <QFileDialog>
 #include <QCheckBox>
+#include <QDir>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -159,9 +160,20 @@ void MapsPage::onSaveMap() {
 }
 
 void MapsPage::onLoadMap() {
-    auto path = QFileDialog::getOpenFileName(this, "加载地图",
-        QDir::homePath() + "/agv_ws/maps", "Map files (*.posegraph *.yaml)");
-    if (!path.isEmpty()) bridge_->requestLoadMap(path);
+    const auto latest = newestMap(scanMapLibrary(QDir::home().filePath("agv_ws/maps")));
+    if (!latest) {
+        setStatus("No saved map found", "#dc2626");
+        return;
+    }
+    const QString path = !latest->posegraph_path.isEmpty()
+        ? latest->posegraph_path
+        : latest->yaml_path;
+    if (path.isEmpty()) {
+        setStatus("Latest map has no loadable posegraph/yaml", "#dc2626");
+        return;
+    }
+    bridge_->requestLoadMap(path);
+    setStatus(QString("Loaded latest map: %1").arg(latest->display_name), "#16a34a");
 }
 
 void MapsPage::onStartNav() {

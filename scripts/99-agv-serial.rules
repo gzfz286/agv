@@ -10,6 +10,7 @@
 # Common USB-RS485 / TTL adapters in the wild:
 #   FT232RL : idVendor=0403 idProduct=6001
 #   CH340   : idVendor=1a86 idProduct=7523
+#   USB Single Serial (CDC ACM): idVendor=1a86 idProduct=55d3
 #   CH343   : idVendor=1a86 idProduct=55d4
 #   CP2102  : idVendor=10c4 idProduct=ea60
 #
@@ -21,6 +22,10 @@
 # ZLAC8015D wheel driver (RS485, typically FT232RL)
 # ---------------------------------------------------------------------------
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", \
+    SYMLINK+="agv_wheel"
+# QinHeng USB Single Serial replacement modules enumerate as CDC ACM
+# (/dev/ttyACM*) and often identify as idProduct=55d3.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", \
     SYMLINK+="agv_wheel"
 
 # ---------------------------------------------------------------------------

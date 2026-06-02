@@ -25,6 +25,9 @@ public:
     // Cancel any in-flight action (timer cancelled, callback NOT invoked).
     void cancel();
 
+    bool waitingForConfirm() const { return waiting_confirm_; }
+    bool confirmWait();
+
 private:
     void sendMcu(uint8_t cmd, int param_int, DoneCb cb, int timeout_ms);
     void onMcuResponse(const agv_msgs::msg::McuResponse& r);
@@ -37,8 +40,10 @@ private:
     uint32_t next_seq_{1};
     uint32_t pending_seq_{0};
     DoneCb   pending_cb_;
+    bool     waiting_confirm_{false};
+    DoneCb   wait_confirm_cb_;
     rclcpp::TimerBase::SharedPtr timeout_timer_;
-    rclcpp::TimerBase::SharedPtr action_timer_;  // for delay / rotate
+    rclcpp::TimerBase::SharedPtr action_timer_;  // for delay / rotate / relative move
 };
 
 } // namespace agv::task

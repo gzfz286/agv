@@ -20,21 +20,80 @@ def test_depth_node_console_script_and_params_are_registered():
     assert "depth_timeout_s: 1.0" in params
 
 
+def test_tof_guard_console_script_and_params_are_registered():
+    setup = SETUP.read_text(encoding="utf-8")
+    params = PARAMS.read_text(encoding="utf-8")
+
+    assert "tof_safety_guard_node = agv_nav.tof_safety_guard_node:main" in setup
+    assert "tof_safety_guard_node:" in params
+    assert "stop_distance_m: 0.45" in params
+    assert "tof_timeout_s: 0.35" in params
+
+
+def test_safety_velocity_arbiter_console_script_and_params_are_registered():
+    setup = SETUP.read_text(encoding="utf-8")
+    params = PARAMS.read_text(encoding="utf-8")
+
+    assert "safety_velocity_arbiter_node = agv_nav.safety_velocity_arbiter_node:main" in setup
+    assert "safety_velocity_arbiter_node:" in params
+    assert "safety_timeout_s: 0.50" in params
+    assert "hardware_health_timeout_s: 1.00" in params
+    assert "fail_closed_on_safety_stale: true" in params
+    assert "fail_closed_on_health_stale: true" in params
+
+
+def test_motion_policy_console_script_and_params_are_registered():
+    setup = SETUP.read_text(encoding="utf-8")
+    params = PARAMS.read_text(encoding="utf-8")
+
+    assert "motion_policy_node = agv_nav.motion_policy_node:main" in setup
+    assert "motion_policy_node:" in params
+    assert "straight_angular_z_max: 0.10" in params
+    assert "medium_turn_linear_mps: 0.22" in params
+    assert "sharp_turn_linear_mps: 0.12" in params
+    assert 'load_mode: "empty"' in params
+    assert 'zone_mode: "normal"' in params
+    assert "heavy_max_linear_mps: 0.24" in params
+    assert "dock_max_linear_mps: 0.08" in params
+
+
 def test_navigation_launch_inserts_depth_velocity_chain():
     text = LAUNCH.read_text(encoding="utf-8")
 
     assert "executable='depth_nav_avoidance_node'" in text
+    assert "executable='motion_policy_node'" in text
+    assert "executable='tof_safety_guard_node'" in text
+    assert "executable='safety_velocity_arbiter_node'" in text
     assert "('cmd_vel', 'cmd_vel_nav')" in text
     assert "('cmd_vel', 'cmd_vel_depth_avoid')" in text
+    assert "('cmd_vel', 'cmd_vel_motion_policy')" in text
+    assert "('cmd_vel', 'cmd_vel_tof_guard')" in text
     assert "('cmd_vel_smoothed', 'cmd_vel')" in text
 
 
-def test_depth_not_connected_to_costmaps():
-    params = PARAMS.read_text(encoding="utf-8")
+def test_velocity_smoother_consumes_safety_arbiter_output():
+    text = LAUNCH.read_text(encoding="utf-8")
 
-    assert "observation_sources: scan" in params
-    assert "camera_obstacles" not in params
-    assert "/camera/depth/points" not in params
+    assert "('cmd_vel', 'cmd_vel_tof_guard')" in text
+    assert "('cmd_vel', 'cmd_vel_safe')" in text
+    assert "('cmd_vel_smoothed', 'cmd_vel')" in text
+
+
+def test_depth_points_feed_local_costmap_only():
+    params = PARAMS.read_text(encoding="utf-8")
+    local_costmap = params[
+        params.index("local_costmap:") : params.index("global_costmap:")
+    ]
+    global_costmap = params[
+        params.index("global_costmap:") : params.index("planner_server:")
+    ]
+
+    assert "observation_sources: scan camera_points" in local_costmap
+    assert "camera_points:" in local_costmap
+    assert "topic: /camera/depth/points" in local_costmap
+    assert 'data_type: "PointCloud2"' in local_costmap
+    assert "camera_points:" not in global_costmap
+    assert "/camera/depth/points" not in global_costmap
 
 
 def test_orchestrator_uses_agv_nav_depth_launch():

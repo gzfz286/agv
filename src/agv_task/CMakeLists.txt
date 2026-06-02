@@ -15,6 +15,8 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
 find_package(agv_msgs REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
@@ -26,7 +28,7 @@ add_executable(task_manager
 )
 ament_target_dependencies(task_manager
     rclcpp rclcpp_action geometry_msgs nav_msgs nav2_msgs std_srvs
-    agv_msgs ament_index_cpp)
+    tf2 tf2_ros agv_msgs ament_index_cpp)
 target_include_directories(task_manager PRIVATE include)
 target_link_libraries(task_manager yaml-cpp)
 

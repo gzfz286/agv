@@ -25,11 +25,14 @@ import time
 from pathlib import Path
 
 import rclpy
+import yaml
 from nav2_msgs.action import NavigateToPose
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_srvs.srv import SetBool, Trigger
+
+from .semantic_filter_masks import MaskBuildConfig, build_semantic_filter_masks
 
 
 _BRINGUP_PKG = "agv_nav"
@@ -55,8 +58,37 @@ class NavOrchestratorNode(Node):
             "/home/ok/agv_ws/install/agv_nav/share/agv_nav/config/nav2_params.yaml"
         )
         self.declare_parameter("nav2_params_file", str(default_params))
+        self.declare_parameter("semantic_map_file", "")
+        self.declare_parameter(
+            "active_semantic_map_marker",
+            str(Path.home() / "agv_ws" / "maps" / ".active_semantic_map"),
+        )
+        self.declare_parameter("static_map_file", "")
+        self.declare_parameter(
+            "active_static_map_marker",
+            str(Path.home() / "agv_ws" / "maps" / ".active_static_map"),
+        )
+        self.declare_parameter(
+            "semantic_filter_output_dir",
+            str(Path.home() / "agv_ws" / "maps" / "generated_filters"),
+        )
+        self.declare_parameter("semantic_route_corridor_width_m", 0.60)
         self.nav2_params_file = str(
             Path(self.get_parameter("nav2_params_file").value).expanduser()
+        )
+        self.semantic_map_file = str(self.get_parameter("semantic_map_file").value)
+        self.active_semantic_map_marker = str(
+            self.get_parameter("active_semantic_map_marker").value
+        )
+        self.static_map_file = str(self.get_parameter("static_map_file").value)
+        self.active_static_map_marker = str(
+            self.get_parameter("active_static_map_marker").value
+        )
+        self.semantic_filter_output_dir = str(
+            self.get_parameter("semantic_filter_output_dir").value
+        )
+        self.semantic_route_corridor_width_m = float(
+            self.get_parameter("semantic_route_corridor_width_m").value
         )
 
         self._proc: subprocess.Popen | None = None
@@ -101,10 +133,20 @@ class NavOrchestratorNode(Node):
             self._set_wheel_enable(True)
             self._kill_orphan_nav2_processes()
             try:
+                masks = self._prepare_semantic_filter_masks()
+            except Exception as exc:
+                self._set_wheel_enable(False)
+                response.success = False
+                response.message = f"failed to prepare semantic navigation filters: {exc}"
+                self.get_logger().error(response.message)
+                return response
+            try:
                 self._spawn(
                     [
                         "ros2", "launch", _BRINGUP_PKG, _BRINGUP_LAUNCH,
                         f"params_file:={self.nav2_params_file}",
+                        f"keepout_mask_yaml:={masks.keepout_yaml}",
+                        f"speed_mask_yaml:={masks.speed_yaml}",
                         "use_sim_time:=false",
                         "autostart:=true",
                     ],
@@ -128,6 +170,63 @@ class NavOrchestratorNode(Node):
         response.message = "navigation stack ready"
         self.get_logger().info(response.message)
         return response
+
+    def _prepare_semantic_filter_masks(self):
+        semantic_map_file = self._resolve_semantic_map_file()
+        static_map_file = self._resolve_static_map_file(semantic_map_file)
+        with Path(semantic_map_file).expanduser().open("r", encoding="utf-8") as handle:
+            semantic_data = yaml.safe_load(handle) or {}
+        result = build_semantic_filter_masks(
+            semantic_data,
+            static_map_file,
+            Path(self.semantic_filter_output_dir).expanduser(),
+            MaskBuildConfig(route_corridor_width_m=self.semantic_route_corridor_width_m),
+        )
+        self.get_logger().info(
+            "prepared semantic navigation filters: "
+            f"keepout={result.keepout_yaml}, speed={result.speed_yaml}"
+        )
+        return result
+
+    def _resolve_semantic_map_file(self) -> str:
+        configured = str(self.semantic_map_file or "").strip()
+        if configured:
+            return str(Path(configured).expanduser())
+        marker_path = Path(self.active_semantic_map_marker).expanduser()
+        marker_value = self._read_marker(marker_path)
+        if marker_value:
+            return marker_value
+        raise FileNotFoundError(
+            f"semantic map marker not found or empty: {marker_path}"
+        )
+
+    def _resolve_static_map_file(self, semantic_map_file: str) -> str:
+        configured = str(self.static_map_file or "").strip()
+        if configured:
+            return str(Path(configured).expanduser())
+        marker_path = Path(self.active_static_map_marker).expanduser()
+        marker_value = self._read_marker(marker_path)
+        if marker_value:
+            return marker_value
+
+        semantic_path = Path(semantic_map_file).expanduser()
+        name = semantic_path.name
+        if name.endswith(".semantic.yaml"):
+            candidate = semantic_path.with_name(name.replace(".semantic.yaml", ".yaml"))
+            if candidate.exists():
+                return str(candidate)
+        raise FileNotFoundError(
+            "static map yaml unavailable; expected active_static_map_marker "
+            f"or sibling map yaml for {semantic_path}"
+        )
+
+    def _read_marker(self, path: Path) -> str:
+        try:
+            if path.exists():
+                return path.read_text(encoding="utf-8").strip()
+        except Exception as exc:
+            self.get_logger().warning(f"failed to read marker {path}: {exc}")
+        return ""
 
     def _on_stop(self, _request, response):
         with self._lock:

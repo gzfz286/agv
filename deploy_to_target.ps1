@@ -1,6 +1,6 @@
 param(
-    [string]$Target    = "ok@192.168.4.26",
-    [string]$ZipPath   = ".\agv_ws_P1.zip",
+    [string]$Target    = "ok@192.168.4.30",
+    [string]$ZipPath   = ".\agv_ws_denso_20260528_deploy.zip",
     [string]$RemoteDir = "agv_ws",
     [switch]$NoDeps,
     [switch]$Clean,
@@ -18,7 +18,7 @@ if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
 if (-not $SkipUpload -and -not (Test-Path $ZipPath)) {
     Write-Error "ZIP not found: $ZipPath"; exit 1
 }
-$ZipName = if ($SkipUpload) { "agv_ws_P1.zip" } else { Split-Path $ZipPath -Leaf }
+$ZipName = Split-Path $ZipPath -Leaf
 
 Info "Testing SSH to $Target ..."
 $null = ssh -o ConnectTimeout=5 $Target "echo ok 2>/dev/null"

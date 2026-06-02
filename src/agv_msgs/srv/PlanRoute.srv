@@ -1,0 +1,7 @@
+string map_id
+string start_id
+string goal_id
+---
+bool success
+string detail
+string route_json

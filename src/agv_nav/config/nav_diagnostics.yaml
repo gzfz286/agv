@@ -1,5 +1,7 @@
 nav_diagnostics:
   ros__parameters:
+    debug_enabled: false
+    mode_file: "/home/ok/agv_ws/config/diagnostics_mode.json"
     baseline_hz: 1.0
     navigation_hz: 10.0
     summary_period_s: 2.0

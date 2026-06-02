@@ -1,7 +1,9 @@
 #include "agv_ui/widgets/HoldButton.h"
 #include "agv_ui/Theme.h"
 
+#include <QEvent>
 #include <QMouseEvent>
+#include <QTouchEvent>
 
 namespace agv::ui {
 
@@ -11,6 +13,7 @@ HoldButton::HoldButton(const QString& text, Variant v, QWidget* parent)
     : QPushButton(text, parent), var_(v) {
     setMinimumHeight(96);
     setMinimumWidth(96);
+    setAttribute(Qt::WA_AcceptTouchEvents, true);
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::NoFocus);
     QFont f; f.setPointSize(15); f.setWeight(QFont::DemiBold);
@@ -43,20 +46,67 @@ void HoldButton::applyStyle() {
     setStyleSheet(style);
 }
 
-void HoldButton::mousePressEvent(QMouseEvent* e) {
+void HoldButton::beginHold() {
+    if (pressed_) return;
     pressed_ = true;
+    setDown(true);
+    emit pressed();
+}
+
+void HoldButton::endHold() {
+    if (!pressed_) return;
+    pressed_ = false;
+    setDown(false);
+    emit released();
+}
+
+bool HoldButton::event(QEvent* event) {
+    if (event->type() == QEvent::TouchBegin ||
+        event->type() == QEvent::TouchUpdate ||
+        event->type() == QEvent::TouchEnd ||
+        event->type() == QEvent::TouchCancel) {
+        if (event->type() == QEvent::TouchBegin) {
+            beginHold();
+            event->accept();
+            return true;
+        }
+        if (event->type() == QEvent::TouchUpdate) {
+            auto* touch = static_cast<QTouchEvent*>(event);
+            if (!touch->points().isEmpty()) {
+                const QPointF pos = touch->points().first().position();
+                if (!rect().contains(pos.toPoint())) {
+                    endHold();
+                }
+            }
+            event->accept();
+            return true;
+        }
+        endHold();
+        event->accept();
+        return true;
+    }
+    return QPushButton::event(event);
+}
+
+void HoldButton::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::LeftButton) {
+        beginHold();
+        e->accept();
+        return;
+    }
     QPushButton::mousePressEvent(e);
 }
 void HoldButton::mouseReleaseEvent(QMouseEvent* e) {
-    pressed_ = false;
+    if (e->button() == Qt::LeftButton) {
+        endHold();
+        e->accept();
+        return;
+    }
     QPushButton::mouseReleaseEvent(e);
 }
 void HoldButton::leaveEvent(QEvent* e) {
-    if (pressed_) {
-        // Treat dragging out as release so robot stops
-        pressed_ = false;
-        emit released();
-    }
+    // Treat dragging out as release so robot stops.
+    endHold();
     QPushButton::leaveEvent(e);
 }
 

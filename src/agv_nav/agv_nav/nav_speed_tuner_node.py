@@ -23,12 +23,21 @@ class SpeedProfile:
     wheel_max_v_mps: float
     wheel_accel_time_ms: int
     wheel_decel_time_ms: int
+    max_angular_velocity: float
+    max_angular_accel: float
+    max_angular_decel: float
 
 
 PROFILES = {
-    "slow": SpeedProfile("slow", 0.32, 0.40, 0.25, -0.35, 38, 0.30, 1400, 1000),
-    "standard": SpeedProfile("standard", 0.38, 0.45, 0.30, -0.40, 44, 0.33, 1200, 900),
-    "fast": SpeedProfile("fast", 0.42, 0.50, 0.30, -0.40, 50, 0.37, 1200, 900),
+    "slow": SpeedProfile(
+        "slow", 0.26, 0.30, 0.25, -0.35, 38, 0.30, 1400, 1300, 0.35, 0.35, -0.40
+    ),
+    "standard": SpeedProfile(
+        "standard", 0.31, 0.33, 0.30, -0.40, 44, 0.33, 1200, 1200, 0.45, 0.45, -0.45
+    ),
+    "fast": SpeedProfile(
+        "fast", 0.36, 0.37, 0.30, -0.40, 50, 0.37, 1200, 1200, 0.45, 0.45, -0.45
+    ),
 }
 
 
@@ -106,10 +115,13 @@ class NavSpeedTunerNode(Node):
                 "velocity_smoother",
                 self._smoother_params,
                 [
-                    _double_array_param("max_velocity", [profile.max_velocity, 0.0, 0.8]),
-                    _double_array_param("min_velocity", [-profile.max_velocity, 0.0, -0.8]),
-                    _double_array_param("max_accel", [profile.max_accel, 0.0, 0.8]),
-                    _double_array_param("max_decel", [profile.max_decel, 0.0, -0.8]),
+                    _double_array_param(
+                        "max_velocity",
+                        [profile.max_velocity, 0.0, profile.max_angular_velocity],
+                    ),
+                    _double_array_param("min_velocity", [-profile.max_velocity, 0.0, -profile.max_angular_velocity]),
+                    _double_array_param("max_accel", [profile.max_accel, 0.0, profile.max_angular_accel]),
+                    _double_array_param("max_decel", [profile.max_decel, 0.0, profile.max_angular_decel]),
                 ],
             ),
             self._apply_remote_parameters(

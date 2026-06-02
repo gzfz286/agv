@@ -1,16 +1,26 @@
 #include "agv_ui/RosBridge.h"
 #include "agv_ui/AppState.h"
 
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
 #include <QStringList>
+#include <chrono>
 #include <cmath>
+#include <exception>
+#include <memory>
+#include <thread>
 
+#include "agv_msgs/srv/set_dock_alignment_mode.hpp"
 #include "tf2/LinearMath/Quaternion.h"
 #include "tf2/utils.h"
 
 namespace agv::ui {
+
+namespace {
+constexpr qint64 kMapGuiPublishIntervalMs = 300;
+}
 
 RosBridge::RosBridge(QObject* parent) : QObject(parent) {}
 
@@ -52,16 +62,24 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     sub_scan_ = node_->create_subscription<sensor_msgs::msg::LaserScan>(
         "scan", rclcpp::SensorDataQoS(),
         [on_gui](const sensor_msgs::msg::LaserScan::SharedPtr m) {
+            if (AppState::instance().lightRunMode()) return;
             auto msg = *m;
             on_gui([msg]() { AppState::instance().setScan(msg); });
         });
 
     // /map is published by slam_toolbox with TRANSIENT_LOCAL durability so a
     // late-joining UI sees the last published grid.
+    auto map_gui_timer = std::make_shared<QElapsedTimer>();
     sub_map_ = node_->create_subscription<nav_msgs::msg::OccupancyGrid>(
         "map",
         rclcpp::QoS(1).reliable().transient_local(),
-        [on_gui](const nav_msgs::msg::OccupancyGrid::SharedPtr m) {
+        [on_gui, map_gui_timer](const nav_msgs::msg::OccupancyGrid::SharedPtr m) {
+            if (AppState::instance().lightRunMode()) return;
+            if (map_gui_timer->isValid() &&
+                map_gui_timer->elapsed() < kMapGuiPublishIntervalMs) {
+                return;
+            }
+            map_gui_timer->restart();
             auto msg = *m;
             on_gui([msg]() { AppState::instance().setMap(msg); });
         });
@@ -94,6 +112,38 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
             on_gui([msg]() { AppState::instance().setTaskStatus(msg); });
         });
 
+    sub_diagnostics_mode_ = node_->create_subscription<std_msgs::msg::String>(
+        "nav_diagnostics/mode",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::String::SharedPtr m) {
+            const QString mode = QString::fromStdString(m->data);
+            on_gui([this, mode]() { emit diagnosticsModeChanged(mode); });
+        });
+
+    sub_dock_alignment_mode_ = node_->create_subscription<std_msgs::msg::String>(
+        "dock_alignment/mode",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::String::SharedPtr m) {
+            const QString mode = QString::fromStdString(m->data);
+            on_gui([this, mode]() { emit dockAlignmentModeChanged(mode); });
+        });
+
+    sub_tof_collision_enabled_ = node_->create_subscription<std_msgs::msg::Bool>(
+        "tof_collision_enabled",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::Bool::SharedPtr m) {
+            const bool enabled = bool(m->data);
+            on_gui([this, enabled]() { emit tofCollisionEnabledChanged(enabled); });
+        });
+
+    sub_phone_remote_enabled_ = node_->create_subscription<std_msgs::msg::Bool>(
+        "phone_remote/enabled",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::Bool::SharedPtr m) {
+            const bool enabled = bool(m->data);
+            on_gui([this, enabled]() { emit phoneRemoteEnabledChanged(enabled); });
+        });
+
     // /robot_pose subscription intentionally NOT created. Pose now comes
     // from the TF lookup (map -> base_link) below — that's the slam-
     // corrected, IMU-fused pose. Subscribing to /robot_pose at the same
@@ -113,6 +163,7 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     cli_start_task_     = node_->create_client<agv_msgs::srv::StartTask>("start_task");
     cli_cancel_task_    = node_->create_client<agv_msgs::srv::CancelTask>("cancel_task");
     cli_list_tasks_     = node_->create_client<agv_msgs::srv::ListTasks>("list_tasks");
+    cli_continue_task_  = node_->create_client<agv_msgs::srv::ContinueTask>("continue_task");
     cli_save_map_       = node_->create_client<agv_msgs::srv::SaveMap>("save_map");
     cli_load_map_       = node_->create_client<agv_msgs::srv::LoadMap>("load_map");
     cli_estop_          = node_->create_client<std_srvs::srv::Trigger>("emergency_stop");
@@ -122,8 +173,13 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     cli_start_nav_      = node_->create_client<std_srvs::srv::Trigger>("start_navigation");
     cli_stop_nav_       = node_->create_client<std_srvs::srv::Trigger>("stop_navigation");
     cli_wheel_estop_    = node_->create_client<std_srvs::srv::Trigger>("wheel_emergency_stop");
+    cli_reload_semantic_map_ = node_->create_client<std_srvs::srv::Trigger>("reload_semantic_map");
     cli_wheel_enable_   = node_->create_client<std_srvs::srv::SetBool>("wheel_set_enable");
     cli_set_nav_speed_  = node_->create_client<agv_msgs::srv::SetNavSpeed>("set_navigation_speed");
+    cli_set_diagnostics_debug_ = node_->create_client<std_srvs::srv::SetBool>("set_diagnostics_debug");
+    cli_set_tof_collision_enabled_ = node_->create_client<std_srvs::srv::SetBool>("set_tof_collision_enabled");
+    cli_set_phone_remote_enabled_ = node_->create_client<std_srvs::srv::SetBool>("set_phone_remote_enabled");
+    cli_set_dock_alignment_mode_ = node_->create_client<agv_msgs::srv::SetDockAlignmentMode>("set_dock_alignment_mode");
     cli_mcu_rpc_        = node_->create_client<agv_msgs::srv::McuRpc>("mcu_rpc");
 
     // TF listener — map -> base_link for the map-frame icon overlay.
@@ -208,7 +264,27 @@ void RosBridge::cancelTask(const QString& task_id) {
         });
 }
 
+void RosBridge::continueTask(const QString& task_id) {
+    if (!cli_continue_task_ || !cli_continue_task_->service_is_ready()) {
+        emit notification("warn", "continue_task service unavailable");
+        return;
+    }
+    auto req = std::make_shared<agv_msgs::srv::ContinueTask::Request>();
+    req->task_id = task_id.toStdString();
+    cli_continue_task_->async_send_request(req,
+        [this](rclcpp::Client<agv_msgs::srv::ContinueTask>::SharedFuture f) {
+            auto r = f.get();
+            emit notification(r->accepted ? "info" : "warn",
+                              QString::fromStdString(r->detail));
+        });
+}
+
 void RosBridge::requestEStop() {
+    const auto ts = AppState::instance().taskStatus();
+    if (ts.state == agv_msgs::msg::TaskStatus::STATE_RUNNING ||
+        ts.state == agv_msgs::msg::TaskStatus::STATE_PAUSED) {
+        cancelTask(QString::fromStdString(ts.task_id));
+    }
     if (cli_estop_) {
         cli_estop_->async_send_request(
             std::make_shared<std_srvs::srv::Trigger::Request>());
@@ -220,6 +296,7 @@ void RosBridge::requestEStop() {
     // Also publish zero twist immediately
     geometry_msgs::msg::Twist t;
     if (pub_cmdvel_) pub_cmdvel_->publish(t);
+    setWheelEnable(false);
     emit notification("warn", "急停已触发");
 }
 
@@ -257,37 +334,63 @@ void RosBridge::publishMcuCommand(uint8_t command, int param_int) {
 }
 
 void RosBridge::requestStartMapping() {
-    if (!cli_start_mapping_) {
-        emit notification("warn", "建图服务未连接 (slam_orchestrator 没起来)");
-        return;
-    }
-    cli_start_mapping_->async_send_request(
-        std::make_shared<std_srvs::srv::Trigger::Request>(),
-        [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
-            auto r = f.get();
-            emit notification(r->success ? "info" : "warn",
-                              QString("开始建图: %1")
-                                  .arg(QString::fromStdString(r->message)));
-        });
+    auto client = cli_start_mapping_;
+    std::thread([this, client] {
+        if (!client || !client->wait_for_service(std::chrono::seconds(3))) {
+            const QString msg = "建图服务未连接 (slam_orchestrator 没起来)";
+            emit mappingStartResult(false, msg);
+            emit notification("warn", msg);
+            return;
+        }
+        try {
+            client->async_send_request(
+                std::make_shared<std_srvs::srv::Trigger::Request>(),
+                [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
+                    auto r = f.get();
+                    const QString msg = QString::fromStdString(r->message);
+                    emit mappingStartResult(r->success, msg);
+                    emit notification(r->success ? "info" : "warn",
+                                      QString("开始建图: %1")
+                                          .arg(msg));
+                });
+        } catch (const std::exception& exc) {
+            const QString msg = QString("开始建图请求失败: %1").arg(exc.what());
+            emit mappingStartResult(false, msg);
+            emit notification("warn", msg);
+        }
+    }).detach();
 }
 
 void RosBridge::requestStopMapping() {
-    if (!cli_stop_mapping_) {
-        emit notification("warn", "建图服务未连接");
-        return;
-    }
-    cli_stop_mapping_->async_send_request(
-        std::make_shared<std_srvs::srv::Trigger::Request>(),
-        [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
-            auto r = f.get();
-            emit notification(r->success ? "info" : "warn",
-                              QString("停止建图: %1")
-                                  .arg(QString::fromStdString(r->message)));
-        });
+    auto client = cli_stop_mapping_;
+    std::thread([this, client] {
+        if (!client || !client->wait_for_service(std::chrono::seconds(3))) {
+            const QString msg = "建图服务未连接";
+            emit mappingStopResult(false, msg);
+            emit notification("warn", msg);
+            return;
+        }
+        try {
+            client->async_send_request(
+                std::make_shared<std_srvs::srv::Trigger::Request>(),
+                [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
+                    auto r = f.get();
+                    const QString msg = QString::fromStdString(r->message);
+                    emit mappingStopResult(r->success, msg);
+                    emit notification(r->success ? "info" : "warn",
+                                      QString("停止建图: %1")
+                                          .arg(msg));
+                });
+        } catch (const std::exception& exc) {
+            const QString msg = QString("停止建图请求失败: %1").arg(exc.what());
+            emit mappingStopResult(false, msg);
+            emit notification("warn", msg);
+        }
+    }).detach();
 }
 
 void RosBridge::requestSaveMap(const QString& name) {
-    if (!cli_save_map_) {
+    if (!cli_save_map_ || !cli_save_map_->service_is_ready()) {
         emit notification("warn", "保存地图服务未连接");
         return;
     }
@@ -306,7 +409,7 @@ void RosBridge::requestSaveMap(const QString& name) {
 }
 
 void RosBridge::requestLoadMap(const QString& path) {
-    if (!cli_load_map_) {
+    if (!cli_load_map_ || !cli_load_map_->service_is_ready()) {
         emit notification("warn", "load_map service unavailable");
         return;
     }
@@ -374,6 +477,101 @@ void RosBridge::requestNavigationSpeedProfile(const QString& profile) {
         });
 }
 
+void RosBridge::requestReloadSemanticMap() {
+    if (!cli_reload_semantic_map_ || !cli_reload_semantic_map_->service_is_ready()) {
+        emit notification("warn", "semantic map reload service unavailable");
+        return;
+    }
+    cli_reload_semantic_map_->async_send_request(
+        std::make_shared<std_srvs::srv::Trigger::Request>(),
+        [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
+            auto r = f.get();
+            emit notification(r->success ? "info" : "warn",
+                QString("semantic map reload: %1")
+                    .arg(QString::fromStdString(r->message)));
+        });
+}
+
+void RosBridge::setDiagnosticsDebug(bool enabled) {
+    if (!cli_set_diagnostics_debug_ || !cli_set_diagnostics_debug_->service_is_ready()) {
+        const QString detail = "diagnostics mode service unavailable";
+        emit notification("warn", detail);
+        emit diagnosticsModeSetResult(false, detail);
+        return;
+    }
+    auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
+    req->data = enabled;
+    cli_set_diagnostics_debug_->async_send_request(req,
+        [this](rclcpp::Client<std_srvs::srv::SetBool>::SharedFuture f) {
+            auto r = f.get();
+            const QString message = QString::fromStdString(r->message);
+            emit diagnosticsModeSetResult(r->success, message);
+            emit notification(r->success ? "info" : "warn",
+                              QString("diagnostics: %1").arg(message));
+        });
+}
+
+void RosBridge::setTofCollisionEnabled(bool enabled) {
+    if (!cli_set_tof_collision_enabled_ || !cli_set_tof_collision_enabled_->service_is_ready()) {
+        const QString detail = "tof collision service unavailable";
+        emit notification("warn", detail);
+        emit tofCollisionSetResult(false, detail);
+        return;
+    }
+    auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
+    req->data = enabled;
+    cli_set_tof_collision_enabled_->async_send_request(req,
+        [this](rclcpp::Client<std_srvs::srv::SetBool>::SharedFuture f) {
+            auto r = f.get();
+            const QString message = QString::fromStdString(r->message);
+            emit tofCollisionSetResult(r->success, message);
+            emit notification(r->success ? "info" : "warn",
+                              QString("tof collision: %1").arg(message));
+        });
+}
+
+void RosBridge::setPhoneRemoteEnabled(bool enabled) {
+    if (!cli_set_phone_remote_enabled_ || !cli_set_phone_remote_enabled_->service_is_ready()) {
+        const QString detail = "phone remote service unavailable";
+        emit notification("warn", detail);
+        emit phoneRemoteSetResult(false, detail);
+        return;
+    }
+    auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
+    req->data = enabled;
+    cli_set_phone_remote_enabled_->async_send_request(req,
+        [this](rclcpp::Client<std_srvs::srv::SetBool>::SharedFuture f) {
+            auto r = f.get();
+            const QString message = QString::fromStdString(r->message);
+            emit phoneRemoteSetResult(r->success, message);
+            emit notification(r->success ? "info" : "warn",
+                              QString("phone remote: %1").arg(message));
+        });
+}
+
+void RosBridge::setDockAlignmentMode(const QString& mode) {
+    if (!cli_set_dock_alignment_mode_ || !cli_set_dock_alignment_mode_->service_is_ready()) {
+        const QString detail = "dock alignment mode service unavailable";
+        emit notification("warn", detail);
+        emit dockAlignmentModeSetResult(false, detail);
+        return;
+    }
+    auto req = std::make_shared<agv_msgs::srv::SetDockAlignmentMode::Request>();
+    req->mode = mode.toStdString();
+    cli_set_dock_alignment_mode_->async_send_request(req,
+        [this](rclcpp::Client<agv_msgs::srv::SetDockAlignmentMode>::SharedFuture f) {
+            auto r = f.get();
+            const QString message = QString::fromStdString(r->message);
+            if (r->success) {
+                const QString mode = QString::fromStdString(r->mode);
+                emit dockAlignmentModeChanged(mode);
+            }
+            emit dockAlignmentModeSetResult(r->success, message);
+            emit notification(r->success ? "info" : "warn",
+                              QString("dock alignment: %1").arg(message));
+        });
+}
+
 void RosBridge::requestMcuRpc(const QString& request_json) {
     if (!cli_mcu_rpc_ || !cli_mcu_rpc_->service_is_ready()) {
         const QString detail = "mcu_rpc service unavailable";
@@ -394,23 +592,19 @@ void RosBridge::requestMcuRpc(const QString& request_json) {
         });
 }
 
-void RosBridge::sendDensoRpc(const QString& device, const QString& op, int id, const QJsonObject& params) {
+void RosBridge::sendDensoRpc(
+    const QString& device, const QString& op, int id, const QJsonObject& params) {
     QJsonObject body;
     const QStringList reserved = {"cmd", "device", "op", "id"};
     for (auto it = params.begin(); it != params.end(); ++it) {
-        if (reserved.contains(it.key())) {
-            continue;
-        }
+        if (reserved.contains(it.key())) continue;
         body[it.key()] = it.value();
     }
     body["cmd"] = "rpc";
     body["device"] = device;
     body["op"] = op;
-    if (id > 0) {
-        body["id"] = id;
-    }
-    requestMcuRpc(QString::fromUtf8(
-        QJsonDocument(body).toJson(QJsonDocument::Compact)));
+    if (id > 0) body["id"] = id;
+    requestMcuRpc(QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact)));
 }
 
 void RosBridge::setWheelEnable(bool enable) {

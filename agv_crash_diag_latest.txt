@@ -1,0 +1,1088 @@
+
+===== basic =====
+now=2026-05-30 12:42:22 CST
+ 12:42:22 up 0 min,  1 user,  load average: 1.50, 0.57, 0.20
+ok-Default-string
+192.168.4.30 
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+enp1s0           DOWN           
+enp3s0           DOWN           
+wlp2s0           UP             192.168.4.30/24 fe80::279d:4a39:2158:88b9/64 
+
+===== services =====
+agv-full           active
+ssh                active
+NetworkManager     active
+gdm3               active
+bluetooth          inactive
+  UNIT             LOAD   ACTIVE SUB    DESCRIPTION
+* apparmor.service loaded failed failed Load AppArmor profiles
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+1 loaded units listed.
+
+===== resources =====
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       1.0Gi        13Gi       401Mi       1.1Gi        13Gi
+Swap:          2.0Gi          0B       2.0Gi
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2       234G   17G  205G   8% /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda2       234G   17G  205G   8% /
+NAME      TYPE SIZE USED PRIO
+/swapfile file   2G   0B   -2
+
+===== top cpu =====
+    PID    PPID STAT  NI RTPRIO PRI %CPU %MEM COMMAND         COMMAND
+   1650    1606 SNl   10      -   9 19.8  0.3 hardware_health /usr/bin/python3 /home/ok/agv_ws/install/agv_nav/lib/agv_nav/hardware_health_node --ros-args -r __node:=hardware_health --params-file /home/ok/agv_ws/install/agv_nav/share/agv_nav/config/hardware_health.yaml
+   1660    1606 Sl     0      -  19  7.5  0.9 agv_ui_node     /home/ok/agv_ws/install/agv_ui/lib/agv_ui/agv_ui_node --kiosk --ros-args -r __node:=agv_ui
+   1069     942 Ssl    0      -  19  6.8  1.5 gnome-shell     /usr/bin/gnome-shell
+   1642    1606 S<l    -     35  75  6.6  0.1 ekf_node        /opt/ros/humble/lib/robot_localization/ekf_node --ros-args -r __node:=ekf_filter_node --params-file /home/ok/agv_ws/install/agv_slam/share/agv_slam/config/ekf.yaml -r odometry/filtered:=/odom
+   1658    1606 Sl     0      -  19  5.6  0.3 api_node        /usr/bin/python3 /home/ok/agv_ws/install/agv_api/lib/agv_api/api_node --ros-args -r __node:=agv_api --params-file /tmp/launch_params_8di5_8c2
+   1656    1606 Sl     0      -  19  3.7  0.1 task_manager    /home/ok/agv_ws/install/agv_task/lib/agv_task/task_manager --ros-args -r __node:=task_manager --params-file /tmp/launch_params_vuqgoic_
+   1913     911 Ss     0      -  19  3.0  0.0 sshd            sshd: ok [priv]
+   1346    1241 Sl     0      -  19  2.7  0.1 ibus-extension- /usr/libexec/ibus-extension-gtk3
+   1646    1606 S<l   -5      -  24  2.7  0.3 nav_orchestrato /usr/bin/python3 /home/ok/agv_ws/install/agv_nav/lib/agv_nav/nav_orchestrator_node --ros-args -r __node:=nav_orchestrator
+   1648    1606 SNl   10      -   9  2.6  0.3 nav_diagnostics /usr/bin/python3 /home/ok/agv_ws/install/agv_nav/lib/agv_nav/nav_diagnostics_node --ros-args -r __node:=nav_diagnostics --params-file /home/ok/agv_ws/install/agv_nav/share/agv_nav/config/nav_diagnostics.yaml
+   1632    1606 Sl     0      -  19  2.1  0.1 stub_wheel      /home/ok/agv_ws/install/stub_drivers/lib/stub_drivers/stub_wheel --ros-args -r __node:=stub_wheel
+   1634    1606 Sl     0      -  19  1.9  0.1 stub_imu        /home/ok/agv_ws/install/stub_drivers/lib/stub_drivers/stub_imu --ros-args -r __node:=stub_imu
+      1       0 Ss     0      -  19  1.8  0.0 systemd         /sbin/init splash
+   1652    1606 Sl     0      -  19  1.7  0.3 route_manager_n /usr/bin/python3 /home/ok/agv_ws/install/agv_nav/lib/agv_nav/route_manager_node --ros-args -r __node:=route_manager --params-file /tmp/launch_params_j4857r25
+   1765    1069 Sl     0      -  19  1.7  0.5 Xwayland        /usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.AFP2P3 -listen 4 -listen 5 -displayfd 6 -initfd 7
+   1606       1 Ssl    0      -  19  1.5  0.2 ros2            /usr/bin/python3 /opt/ros/humble/bin/ros2 launch agv_bringup agv_full.launch.py
+   1644    1606 Sl     0      -  19  1.3  0.2 slam_orchestrat /usr/bin/python3 /home/ok/agv_ws/install/agv_slam/lib/agv_slam/slam_orchestrator_node --ros-args -r __node:=slam_orchestrator
+   1654    1606 Sl     0      -  19  1.3  0.2 nav_speed_tuner /usr/bin/python3 /home/ok/agv_ws/install/agv_nav/lib/agv_nav/nav_speed_tuner_node --ros-args -r __node:=nav_speed_tuner
+   1420     942 SNsl   -      0   0  0.9  0.1 tracker-miner-f /usr/libexec/tracker-miner-fs-3
+   1794     942 Ssl    0      -  19  0.9  0.4 gsd-xsettings   /usr/libexec/gsd-xsettings
+   1478    1069 Sl     0      -  19  0.8  0.4 gjs             gjs /usr/share/gnome-shell/extensions/ding@rastersoft.com/ding.js -E -P /usr/share/gnome-shell/extensions/ding@rastersoft.com -M 0 -D 0:0:2560:1440:1:27:0:74:0:0
+     11       2 I      0      -  19  0.7  0.0 kworker/u16:0-l [kworker/u16:0-loop4]
+    884       1 Ssl    0      -  19  0.7  0.0 polkitd         /usr/libexec/polkitd --no-debug
+   1630    1606 Sl     0      -  19  0.7  0.1 stub_lidar      /home/ok/agv_ws/install/stub_drivers/lib/stub_drivers/stub_lidar --ros-args -r __node:=stub_lidar
+    942       1 Ss     0      -  19  0.6  0.0 systemd         /lib/systemd/systemd --user
+    347       1 Ss     0      -  19  0.5  0.0 systemd-udevd   /lib/systemd/systemd-udevd
+    719       1 Ss     0      -  19  0.5  0.0 dbus-daemon     @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+    963     942 Ss     0      -  19  0.5  0.0 dbus-daemon     /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only
+   1636    1606 Sl     0      -  19  0.5  0.1 stub_mcu        /home/ok/agv_ws/install/stub_drivers/lib/stub_drivers/stub_mcu --ros-args -r __node:=stub_mcu
+   1638    1606 Sl     0      -  19  0.5  0.1 static_transfor /opt/ros/humble/lib/tf2_ros/static_transform_publisher 0.10 0.0 0.20 0 0 0 base_link laser_link --ros-args -r __node:=base_to_laser_static_tf
+   1640    1606 Sl     0      -  19  0.5  0.1 static_transfor /opt/ros/humble/lib/tf2_ros/static_transform_publisher 0.0 0.0 0.10 0 0 0 base_link imu_link --ros-args -r __node:=base_to_imu_static_tf
+   1856     942 Sl     0      -  19  0.5  0.1 ibus-x11        /usr/libexec/ibus-x11
+     23       2 S      -     99 139  0.4  0.0 migration/1     [migration/1]
+     29       2 S      -     99 139  0.4  0.0 migration/2     [migration/2]
+
+===== last reboot/shutdown =====
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 12:41   still running
+ok       tty2         tty2             Sat May 30 12:41   still logged in
+reboot   system boot  6.8.0-111-generi Sat May 30 12:41   still running
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 12:37 - 12:41  (00:04)
+ok       tty2         tty2             Sat May 30 12:37 - crash  (00:04)
+reboot   system boot  6.8.0-111-generi Sat May 30 12:37   still running
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 12:22 - 12:37  (00:14)
+ok       tty2         tty2             Sat May 30 12:22 - crash  (00:14)
+reboot   system boot  6.8.0-111-generi Sat May 30 12:22   still running
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 12:13 - 12:22  (00:09)
+ok       tty2         tty2             Sat May 30 12:12 - crash  (00:09)
+reboot   system boot  6.8.0-111-generi Sat May 30 12:12   still running
+shutdown system down  6.8.0-111-generi Sat May 30 12:12 - 12:12  (00:00)
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 11:58 - 12:12  (00:13)
+ok       tty2         tty2             Sat May 30 11:58 - down   (00:13)
+reboot   system boot  6.8.0-111-generi Sat May 30 11:58 - 12:12  (00:13)
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 11:48 - 11:58  (00:10)
+ok       tty2         tty2             Sat May 30 11:48 - crash  (00:10)
+reboot   system boot  6.8.0-111-generi Sat May 30 11:48 - 12:12  (00:24)
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 11:13 - 11:48  (00:35)
+ok       tty2         tty2             Sat May 30 11:12 - crash  (00:35)
+reboot   system boot  6.8.0-111-generi Sat May 30 11:12 - 12:12  (00:59)
+runlevel (to lvl 5)   6.8.0-111-generi Sat May 30 10:37 - 11:13  (00:35)
+ok       tty2         tty2             Sat May 30 10:36 - crash  (00:35)
+reboot   system boot  6.8.0-111-generi Sat May 30 10:36 - 12:12  (01:35)
+
+wtmp begins Sat Sep 10 02:53:51 2022
+
+===== journal boots =====
+-34 73adf5c485cf426c812fbfd7c0def4fe Sat 2022-09-10 02:53:51 CST—Mon 2026-05-25 14:56:45 CST
+-33 62e3b7634a2a4b259c2fa18976e670b2 Thu 2026-05-28 10:02:06 CST—Thu 2026-05-28 23:08:06 CST
+-32 542ce9fd2b73458580de02fc928cc4d3 Fri 2026-05-29 09:18:42 CST—Fri 2026-05-29 10:13:48 CST
+-31 3ae13e517f3b4d4a936292fe76cbed0b Fri 2026-05-29 10:16:36 CST—Fri 2026-05-29 10:17:44 CST
+-30 677ba7a0b6ae4947b8ed60c32e837a84 Fri 2026-05-29 10:38:55 CST—Fri 2026-05-29 10:45:50 CST
+-29 c50ded8a05764e598afe016ca77a05db Fri 2026-05-29 10:52:28 CST—Fri 2026-05-29 11:00:21 CST
+-28 c8cccc6c4d244281939140c915c4b3ae Fri 2026-05-29 11:14:04 CST—Fri 2026-05-29 11:22:41 CST
+-27 fa9a6c554b174820b0c9a1c7433ac094 Fri 2026-05-29 11:34:59 CST—Fri 2026-05-29 11:50:18 CST
+-26 480bc5b5308a458d8ac5a447c2ccdcd8 Fri 2026-05-29 14:29:54 CST—Fri 2026-05-29 15:34:19 CST
+-25 c5b07895ce374986b2b3aeea848e79bd Fri 2026-05-29 15:50:59 CST—Fri 2026-05-29 15:54:05 CST
+-24 8da03d19068641b3b9257ebd4e5b742d Fri 2026-05-29 15:58:43 CST—Fri 2026-05-29 16:03:01 CST
+-23 5f5d1c70fa0548ffa7b19fabe1486174 Fri 2026-05-29 16:19:41 CST—Fri 2026-05-29 16:30:14 CST
+-22 0fcc9c474b354e228d7f74354e7d0a98 Fri 2026-05-29 16:43:19 CST—Fri 2026-05-29 16:44:23 CST
+-21 2b69ea0aeebe493ebe6207b071e37496 Fri 2026-05-29 16:48:01 CST—Fri 2026-05-29 16:52:08 CST
+-20 4eba236307b34bca93dbeff3d364c59c Fri 2026-05-29 16:59:28 CST—Fri 2026-05-29 17:07:39 CST
+-19 cd50eb3551f84f3e8fa27ba920390622 Fri 2026-05-29 17:32:33 CST—Fri 2026-05-29 17:41:19 CST
+-18 dfa01277b01f4ba79273dcac7db35663 Fri 2026-05-29 17:50:25 CST—Fri 2026-05-29 18:05:21 CST
+-17 f80eea445d54438f8a7702ada2ed6adf Fri 2026-05-29 18:50:24 CST—Fri 2026-05-29 19:19:03 CST
+-16 5f0fbf6bba344d5693af6c7413c32774 Fri 2026-05-29 19:25:04 CST—Fri 2026-05-29 19:25:35 CST
+-15 d18bd576b9c24f9dbbfb00ee79ec4178 Fri 2026-05-29 19:36:43 CST—Fri 2026-05-29 19:43:39 CST
+-14 bdf3fe0bf9e84c87ab49c80cdd2c5d2b Fri 2026-05-29 20:05:36 CST—Fri 2026-05-29 20:05:36 CST
+-13 31c492ac352348fe8d911a7def9e9e3f Fri 2026-05-29 21:58:16 CST—Fri 2026-05-29 22:03:39 CST
+-12 fd94844dc8be4053b9d8de0e514e2a19 Fri 2026-05-29 22:07:56 CST—Fri 2026-05-29 23:17:59 CST
+-11 cf69dfb4ecac4323808040258d933edc Sat 2026-05-30 09:14:17 CST—Sat 2026-05-30 10:01:31 CST
+-10 19c8b930e73b410492c255e5c1dece7b Sat 2026-05-30 10:04:44 CST—Sat 2026-05-30 10:13:10 CST
+ -9 70686b4a69894bcfa64a6a9ef461e189 Sat 2026-05-30 10:13:50 CST—Sat 2026-05-30 10:23:24 CST
+ -8 e88ec9af813040e68ef645cd9a5af2a2 Sat 2026-05-30 10:23:53 CST—Sat 2026-05-30 10:30:33 CST
+ -7 f391423a16f0432aa25f9afe4853d9b1 Sat 2026-05-30 10:36:54 CST—Sat 2026-05-30 10:37:58 CST
+ -6 0ec44434c026415981699e9bc7073114 Sat 2026-05-30 11:12:50 CST—Sat 2026-05-30 11:30:01 CST
+ -5 209eb3b7fd5f42bb9d47f815e2dfe479 Sat 2026-05-30 11:48:07 CST—Sat 2026-05-30 11:51:15 CST
+ -4 574e9d5e78214a46a05873a5c365f604 Sat 2026-05-30 11:58:28 CST—Sat 2026-05-30 12:12:19 CST
+ -3 488e056afcd2435d811969efa92d8283 Sat 2026-05-30 12:12:49 CST—Sat 2026-05-30 12:13:25 CST
+ -2 a42e04338399450b908f0570efb57625 Sat 2026-05-30 12:22:31 CST—Sat 2026-05-30 12:32:45 CST
+ -1 c62db627209a4fccb0471a12493714fa Sat 2026-05-30 12:37:21 CST—Sat 2026-05-30 12:37:52 CST
+  0 f0d700d023be43c3a291b3fb70bda87f Sat 2026-05-30 12:41:30 CST—Sat 2026-05-30 12:42:22 CST
+
+===== previous boot warnings =====
+May 30 12:37:21 ok-Default-string kernel: x86/cpu: SGX disabled by BIOS.
+May 30 12:37:21 ok-Default-string kernel: Transient Scheduler Attacks: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+May 30 12:37:21 ok-Default-string kernel: hpet_acpi_add: no address or irqs in _CRS
+May 30 12:37:21 ok-Default-string kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+May 30 12:37:21 ok-Default-string kernel: ENERGY_PERF_BIAS: Set to 'normal', was 'performance'
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device not accepting address 5, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device not accepting address 6, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:37:21 ok-Default-string kernel: usb usb1-port9: unable to enumerate USB device
+May 30 12:37:21 ok-Default-string kernel: usbhid 1-2:1.3: couldn't find an input interrupt endpoint
+May 30 12:37:21 ok-Default-string kernel: block sda: the capability attribute has been deprecated.
+May 30 12:37:21 ok-Default-string systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+May 30 12:37:21 ok-Default-string systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring.
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-6.ucode failed with error -2
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-5.ucode failed with error -2
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=511), cval->res is probably wrong.
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: [5] FU [Mic Capture Volume] ch = 1, val = -8192/-1/16
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=896), cval->res is probably wrong.
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: [6] FU [PCM Playback Volume] ch = 2, val = -16384/-2048/16
+May 30 12:37:22 ok-Default-string systemd[1]: apparmor.service: Failed with result 'exit-code'.
+May 30 12:37:22 ok-Default-string systemd[1]: Failed to start Load AppArmor profiles.
+May 30 12:37:23 ok-Default-string systemd[1]: apparmor.service: Failed with result 'exit-code'.
+May 30 12:37:23 ok-Default-string systemd[1]: Failed to start Load AppArmor profiles.
+May 30 12:37:23 ok-Default-string udisksd[752]: failed to load module mdraid: libbd_mdraid.so.2: cannot open shared object file: No such file or directory
+May 30 12:37:23 ok-Default-string udisksd[752]: Failed to load the 'mdraid' libblockdev plugin
+May 30 12:37:23 ok-Default-string gdm-autologin][925]: gkr-pam: no password is available for user
+May 30 12:37:25 ok-Default-string geoclue[1140]: Failed to connect to avahi service: Daemon not running
+May 30 12:37:25 ok-Default-string geoclue[1140]: Failed to connect to ModemManager: Error calling StartServiceByName for org.freedesktop.ModemManager1: Unit dbus-org.freedesktop.ModemManager1.service not found.
+May 30 12:37:40 ok-Default-string sshd[1579]: error: kex_exchange_identification: Connection closed by remote host
+
+===== previous boot kernel suspicious =====
+May 30 12:37:21 ok-Default-string kernel: ACPI: SSDT 0x000000009AE05000 001B67 (v02 ALASKA UsbCTabl 00001000 INTL 20160527)
+May 30 12:37:21 ok-Default-string kernel: CPU0: Thermal monitoring enabled (TM1)
+May 30 12:37:21 ok-Default-string kernel: NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.
+May 30 12:37:21 ok-Default-string kernel: Transient Scheduler Attacks: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+May 30 12:37:21 ok-Default-string kernel: thermal_sys: Registered thermal governor 'fair_share'
+May 30 12:37:21 ok-Default-string kernel: thermal_sys: Registered thermal governor 'bang_bang'
+May 30 12:37:21 ok-Default-string kernel: thermal_sys: Registered thermal governor 'step_wise'
+May 30 12:37:21 ok-Default-string kernel: thermal_sys: Registered thermal governor 'user_space'
+May 30 12:37:21 ok-Default-string kernel: thermal_sys: Registered thermal governor 'power_allocator'
+May 30 12:37:21 ok-Default-string kernel: PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+May 30 12:37:21 ok-Default-string kernel: ACPI: \_SB_.PCI0.XDCI.USBC: New power resource
+May 30 12:37:21 ok-Default-string kernel: ACPI: bus type USB registered
+May 30 12:37:21 ok-Default-string kernel: usbcore: registered new interface driver usbfs
+May 30 12:37:21 ok-Default-string kernel: usbcore: registered new interface driver hub
+May 30 12:37:21 ok-Default-string kernel: usbcore: registered new device driver usb
+May 30 12:37:21 ok-Default-string kernel: pcieport 0000:00:1c.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:37:21 ok-Default-string kernel: pcieport 0000:00:1c.7: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:37:21 ok-Default-string kernel: pcieport 0000:00:1d.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:37:21 ok-Default-string kernel: thermal LNXTHERM:00: registered as thermal_zone0
+May 30 12:37:21 ok-Default-string kernel: ACPI: thermal: Thermal Zone [TZ00] (28 C)
+May 30 12:37:21 ok-Default-string kernel: ACPI: bus type drm_connector registered
+May 30 12:37:21 ok-Default-string kernel: [drm] Initialized simpledrm 1.0.0 20200625 for simple-framebuffer.0 on minor 0
+May 30 12:37:21 ok-Default-string kernel: simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
+May 30 12:37:21 ok-Default-string kernel: RAS: Correctable Errors collector initialized.
+May 30 12:37:21 ok-Default-string kernel: xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 1
+May 30 12:37:21 ok-Default-string kernel: xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 2
+May 30 12:37:21 ok-Default-string kernel: xhci_hcd 0000:00:14.0: Host supports USB 3.1 Enhanced SuperSpeed
+May 30 12:37:21 ok-Default-string kernel: usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.08
+May 30 12:37:21 ok-Default-string kernel: usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+May 30 12:37:21 ok-Default-string kernel: usb usb1: Product: xHCI Host Controller
+May 30 12:37:21 ok-Default-string kernel: usb usb1: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+May 30 12:37:21 ok-Default-string kernel: usb usb1: SerialNumber: 0000:00:14.0
+May 30 12:37:21 ok-Default-string kernel: hub 1-0:1.0: USB hub found
+May 30 12:37:21 ok-Default-string kernel: r8169 0000:01:00.0 eth0: RTL8168h/8111h, 32:03:02:44:70:c8, XID 541, IRQ 134
+May 30 12:37:21 ok-Default-string kernel: usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 6.08
+May 30 12:37:21 ok-Default-string kernel: usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+May 30 12:37:21 ok-Default-string kernel: usb usb2: Product: xHCI Host Controller
+May 30 12:37:21 ok-Default-string kernel: usb usb2: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+May 30 12:37:21 ok-Default-string kernel: usb usb2: SerialNumber: 0000:00:14.0
+May 30 12:37:21 ok-Default-string kernel: hub 2-0:1.0: USB hub found
+May 30 12:37:21 ok-Default-string kernel: r8169 0000:03:00.0 eth1: RTL8168h/8111h, 32:03:02:44:70:c9, XID 541, IRQ 135
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: new full-speed USB device number 2 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: New USB device found, idVendor=0573, idProduct=1573, bcdDevice=80.07
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: Product: USB Audio and HID
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: Manufacturer: CSCTEK
+May 30 12:37:21 ok-Default-string kernel: usb 1-2: SerialNumber: A34004801402
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: new full-speed USB device number 3 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: new full-speed USB device number 4 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:37:21 ok-Default-string kernel: usb usb1-port9: attempt power cycle
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: new full-speed USB device number 5 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device not accepting address 5, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: new full-speed USB device number 6 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: device not accepting address 6, error -71
+May 30 12:37:21 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:37:21 ok-Default-string kernel: usb usb1-port9: unable to enumerate USB device
+May 30 12:37:21 ok-Default-string kernel: usb 1-10: new full-speed USB device number 7 using xhci_hcd
+May 30 12:37:21 ok-Default-string kernel: usb 1-10: New USB device found, idVendor=260d, idProduct=1074, bcdDevice=13.32
+May 30 12:37:21 ok-Default-string kernel: usb 1-10: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+May 30 12:37:21 ok-Default-string kernel: usb 1-10: Product: 2.4G Wireless Receiver
+May 30 12:37:21 ok-Default-string kernel: usb 1-10: Manufacturer: Compx
+May 30 12:37:21 ok-Default-string kernel: usbhid 1-2:1.3: couldn't find an input interrupt endpoint
+May 30 12:37:21 ok-Default-string kernel: usbcore: registered new interface driver usbhid
+May 30 12:37:21 ok-Default-string kernel: usbhid: USB HID core driver
+May 30 12:37:21 ok-Default-string kernel: input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.0/0003:260D:1074.0001/input/input3
+May 30 12:37:21 ok-Default-string kernel: hid-generic 0003:260D:1074.0001: input,hidraw0: USB HID v1.10 Mouse [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input0
+May 30 12:37:21 ok-Default-string kernel: input: Compx 2.4G Wireless Receiver Keyboard as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input4
+May 30 12:37:21 ok-Default-string kernel: input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input5
+May 30 12:37:21 ok-Default-string kernel: input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input6
+May 30 12:37:21 ok-Default-string kernel: hid-generic 0003:260D:1074.0002: input,hiddev0,hidraw1: USB HID v1.10 Keyboard [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input1
+May 30 12:37:21 ok-Default-string kernel: EXT4-fs (sda2): mounted filesystem 101c4657-49dd-4c07-82c1-5fc5ebc15610 ro with ordered data mode. Quota mode: none.
+May 30 12:37:21 ok-Default-string systemd[1]: Mounting Kernel Debug File System...
+May 30 12:37:21 ok-Default-string systemd[1]: Starting Load Kernel Module drm...
+May 30 12:37:21 ok-Default-string systemd[1]: Mounted Kernel Debug File System.
+May 30 12:37:21 ok-Default-string systemd[1]: modprobe@drm.service: Deactivated successfully.
+May 30 12:37:21 ok-Default-string systemd[1]: Finished Load Kernel Module drm.
+May 30 12:37:21 ok-Default-string kernel: EXT4-fs (sda2): re-mounted 101c4657-49dd-4c07-82c1-5fc5ebc15610 r/w.
+May 30 12:37:22 ok-Default-string kernel: intel_pch_thermal 0000:00:12.0: enabling device (0000 -> 0002)
+May 30 12:37:22 ok-Default-string kernel: RAPL PMU: hw unit of domain pp1-gpu 2^-14 Joules
+May 30 12:37:22 ok-Default-string kernel: Intel(R) Wireless WiFi driver for Linux
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: enabling device (0000 -> 0002)
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Detected crf-id 0xa5a5a5a1, cnv-id 0xa5a5a5a1 wfpm id 0xa5a5a5a1
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: PCI dev 422b/1101, rev=0x74, rfid=0xd55555d5
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-6.ucode failed with error -2
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-5.ucode failed with error -2
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: loaded firmware version 9.221.4.1 build 25532 6000-4.ucode op_mode iwldvm
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUG disabled
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUGFS enabled
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEVICE_TRACING enabled
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0: Detected Intel(R) Centrino(R) Ultimate-N 6300 AGN, REV=0x74
+May 30 12:37:22 ok-Default-string kernel: i915 0000:00:02.0: vgaarb: deactivate vga console
+May 30 12:37:22 ok-Default-string kernel: i915 0000:00:02.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=io+mem:owns=io+mem
+May 30 12:37:22 ok-Default-string kernel: mei_hdcp 0000:00:16.0-b638ab7e-94e2-4ea2-a552-d1c54b627f04: bound 0000:00:02.0 (ops i915_hdcp_ops [i915])
+May 30 12:37:22 ok-Default-string kernel: i915 0000:00:02.0: [drm] Finished loading DMC firmware i915/kbl_dmc_ver1_04.bin (v1.4)
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=511), cval->res is probably wrong.
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: [5] FU [Mic Capture Volume] ch = 1, val = -8192/-1/16
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=896), cval->res is probably wrong.
+May 30 12:37:22 ok-Default-string kernel: usb 1-2: [6] FU [PCM Playback Volume] ch = 2, val = -16384/-2048/16
+May 30 12:37:22 ok-Default-string kernel: usbcore: registered new interface driver snd-usb-audio
+May 30 12:37:22 ok-Default-string kernel: iwlwifi 0000:02:00.0 wlp2s0: renamed from wlan0
+May 30 12:37:23 ok-Default-string kernel: i915 0000:00:02.0: [drm] [ENCODER:94:DDI A/PHY A] failed to retrieve link info, disabling eDP
+May 30 12:37:23 ok-Default-string kernel: i915 0000:00:02.0: [drm] [ENCODER:94:DDI B/PHY B] is disabled/in DSI mode with an ungated DDI clock, gate it
+May 30 12:37:23 ok-Default-string kernel: i915 0000:00:02.0: [drm] Reducing the compressed framebuffer size. This may lead to less power savings than a non-reduced-size. Try to increase stolen memory size if available in BIOS.
+May 30 12:37:23 ok-Default-string kernel: [drm] Initialized i915 1.6.0 20230929 for 0000:00:02.0 on minor 1
+May 30 12:37:23 ok-Default-string kernel: i915 display info: display version: 9
+May 30 12:37:23 ok-Default-string kernel: i915 display info: cursor_needs_physical: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_cdclk_crawl: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_cdclk_squash: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_ddi: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_dp_mst: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_dsb: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_fpga_dbg: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_gmch: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_hotplug: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_hti: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_ipc: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_overlay: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_psr: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_psr_hw_tracking: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: overlay_needs_physical: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: supports_tv: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_hdcp: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_dmc: yes
+May 30 12:37:23 ok-Default-string kernel: i915 display info: has_dsc: no
+May 30 12:37:23 ok-Default-string kernel: i915 display info: rawclk rate: 24000 kHz
+May 30 12:37:23 ok-Default-string kernel: fbcon: i915drmfb (fb0) is primary device
+May 30 12:37:23 ok-Default-string kernel: i915 0000:00:02.0: [drm] fb0: i915drmfb frame buffer device
+May 30 12:37:23 ok-Default-string kernel: snd_hda_intel 0000:00:1f.3: bound 0000:00:02.0 (ops i915_audio_component_bind_ops [i915])
+May 30 12:37:23 ok-Default-string kernel: iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+May 30 12:37:24 ok-Default-string kernel: iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+
+===== previous boot key units =====
+May 30 12:37:23 ok-Default-string systemd[1]: Starting Network Manager...
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.3440] NetworkManager (version 1.36.6) is starting... (for the first time)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.3451] Read config: /etc/NetworkManager/NetworkManager.conf (lib: 10-dns-resolved.conf, 20-connectivity-ubuntu.conf, no-mac-addr-change.conf) (run: 10-globally-managed-devices.conf) (etc: default-wifi-powersave-on.conf)
+May 30 12:37:23 ok-Default-string systemd[1]: Started Network Manager.
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.3573] bus-manager: acquired D-Bus service "org.freedesktop.NetworkManager"
+May 30 12:37:23 ok-Default-string systemd[1]: Starting OpenBSD Secure Shell server...
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.3783] manager[0x592f2f1da040]: monitoring kernel firmware directory '/lib/firmware'.
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.3783] monitoring ifupdown state file '/run/network/ifstate'.
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4722] hostname: hostname: using hostnamed
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4722] hostname: static hostname changed from (none) to "ok-Default-string"
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4763] dns-mgr[0x592f2f1b3aa0]: init: dns=systemd-resolved rc-manager=unmanaged (auto), plugin=systemd-resolved
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4805] rfkill0: found Wi-Fi radio killswitch (at /sys/devices/pci0000:00/0000:00:1c.7/0000:02:00.0/ieee80211/phy0/rfkill0) (driver iwlwifi)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4807] manager[0x592f2f1da040]: rfkill: Wi-Fi hardware radio set enabled
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4807] manager[0x592f2f1da040]: rfkill: WWAN hardware radio set enabled
+May 30 12:37:23 ok-Default-string sshd[912]: Server listening on 0.0.0.0 port 22.
+May 30 12:37:23 ok-Default-string sshd[912]: Server listening on :: port 22.
+May 30 12:37:23 ok-Default-string systemd[1]: Started OpenBSD Secure Shell server.
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4880] Loaded device plugin: NMWifiFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-wifi.so)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.4925] Loaded device plugin: NMAtmManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-adsl.so)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5091] Loaded device plugin: NMWwanFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-wwan.so)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5288] Loaded device plugin: NMBluezManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-bluetooth.so)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5349] Loaded device plugin: NMTeamFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-team.so)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5352] manager: rfkill: Wi-Fi enabled by radio killswitch; enabled by state file
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5353] manager: rfkill: WWAN enabled by radio killswitch; enabled by state file
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5353] manager: Networking is enabled by state file
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5418] settings: Loaded settings plugin: ifupdown ("/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-settings-plugin-ifupdown.so")
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5418] settings: Loaded settings plugin: keyfile (internal)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5418] ifupdown: management mode: unmanaged
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5434] ifupdown: interfaces file /etc/network/interfaces doesn't exist
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5525] dhcp-init: Using DHCP client 'internal'
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5525] device (lo): carrier: link connected
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5528] manager: (lo): new Generic device (/org/freedesktop/NetworkManager/Devices/1)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5537] manager: (enp1s0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/2)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5549] settings: (enp1s0): created default wired connection 'Wired connection 1'
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.5549] device (enp1s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.7503] manager: (enp3s0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/3)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.7515] settings: (enp3s0): created default wired connection 'Wired connection 2'
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.7515] device (enp3s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.9401] manager: (wlp2s0): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/4)
+May 30 12:37:23 ok-Default-string NetworkManager[721]: <info>  [1780115843.9405] device (wlp2s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:37:24 ok-Default-string NetworkManager[721]: <info>  [1780115844.2736] failed to open /run/network/ifstate
+May 30 12:37:24 ok-Default-string NetworkManager[721]: <info>  [1780115844.3023] device (wlp2s0): supplicant interface state: internal-starting -> disconnected
+May 30 12:37:24 ok-Default-string NetworkManager[721]: <info>  [1780115844.3024] device (wlp2s0): state change: unavailable -> disconnected (reason 'supplicant-available', sys-iface-state: 'managed')
+May 30 12:37:26 ok-Default-string NetworkManager[721]: <info>  [1780115846.4545] agent-manager: agent[acf76d7675810580,:1.33/org.gnome.Shell.NetworkAgent/1000]: agent registered
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1192] policy: auto-activating connection 'Zhu_5G' (315debda-4a49-49d2-9efd-7a9dab129818)
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1197] device (wlp2s0): Activation: starting connection 'Zhu_5G' (315debda-4a49-49d2-9efd-7a9dab129818)
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1198] device (wlp2s0): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1200] manager: NetworkManager state is now CONNECTING
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1203] device (wlp2s0): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1207] device (wlp2s0): Activation: (wifi) access point 'Zhu_5G' has security, but secrets are required.
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1207] device (wlp2s0): state change: config -> need-auth (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1209] sup-iface[0e119c25b25df73d,0,wlp2s0]: wps: type pbc start...
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1218] device (wlp2s0): state change: need-auth -> prepare (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1221] device (wlp2s0): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1224] device (wlp2s0): Activation: (wifi) connection 'Zhu_5G' has security, and secrets exist.  No new secrets needed.
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'ssid' value 'Zhu_5G'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'scan_ssid' value '1'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'bgscan' value 'simple:30:-70:86400'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'auth_alg' value 'OPEN'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1225] Config: added 'psk' value '<hidden>'
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1563] device (wlp2s0): supplicant interface state: disconnected -> authenticating
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.1576] device (wlp2s0): supplicant interface state: authenticating -> associating
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.2420] device (wlp2s0): supplicant interface state: associating -> completed
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.2420] device (wlp2s0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "Zhu_5G"
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.2421] device (wlp2s0): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:27 ok-Default-string NetworkManager[721]: <info>  [1780115847.2426] dhcp4 (wlp2s0): activation: beginning transaction (timeout in 45 seconds)
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.2979] dhcp4 (wlp2s0): state changed new lease, address=192.168.4.30
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3002] device (wlp2s0): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3027] device (wlp2s0): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3029] device (wlp2s0): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3032] manager: NetworkManager state is now CONNECTED_LOCAL
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3036] manager: NetworkManager state is now CONNECTED_SITE
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3037] policy: set 'Zhu_5G' (wlp2s0) as default for IPv4 routing and DNS
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.3043] device (wlp2s0): Activation: successful, device activated.
+May 30 12:37:29 ok-Default-string NetworkManager[721]: <info>  [1780115849.9391] manager: startup complete
+May 30 12:37:30 ok-Default-string NetworkManager[721]: <info>  [1780115850.2485] manager: NetworkManager state is now CONNECTED_GLOBAL
+May 30 12:37:40 ok-Default-string sshd[1579]: error: kex_exchange_identification: Connection closed by remote host
+May 30 12:37:40 ok-Default-string sshd[1579]: Connection closed by 192.168.4.2 port 50948
+May 30 12:37:43 ok-Default-string systemd[1]: Starting AGV ROS2 full stack...
+May 30 12:37:43 ok-Default-string systemd[1]: Started AGV ROS2 full stack.
+
+===== current boot warnings =====
+May 30 12:41:30 ok-Default-string kernel: x86/cpu: SGX disabled by BIOS.
+May 30 12:41:30 ok-Default-string kernel: Transient Scheduler Attacks: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+May 30 12:41:30 ok-Default-string kernel: hpet_acpi_add: no address or irqs in _CRS
+May 30 12:41:30 ok-Default-string kernel: device-mapper: core: CONFIG_IMA_DISABLE_HTABLE is disabled. Duplicate IMA measurements will not be recorded in the IMA log.
+May 30 12:41:30 ok-Default-string kernel: ENERGY_PERF_BIAS: Set to 'normal', was 'performance'
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device descriptor read/64, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device not accepting address 5, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: Device not responding to setup address.
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: device not accepting address 6, error -71
+May 30 12:41:30 ok-Default-string kernel: usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:41:30 ok-Default-string kernel: usb usb1-port9: unable to enumerate USB device
+May 30 12:41:30 ok-Default-string kernel: usbhid 1-2:1.3: couldn't find an input interrupt endpoint
+May 30 12:41:30 ok-Default-string kernel: block sda: the capability attribute has been deprecated.
+May 30 12:41:30 ok-Default-string systemd[1]: Configuration file /run/systemd/system/netplan-ovs-cleanup.service is marked world-inaccessible. This has no effect as configuration data is accessible via APIs without restrictions. Proceeding anyway.
+May 30 12:41:30 ok-Default-string systemd[1]: /lib/systemd/system/snapd.service:23: Unknown key name 'RestartMode' in section 'Service', ignoring.
+May 30 12:41:31 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-6.ucode failed with error -2
+May 30 12:41:31 ok-Default-string kernel: iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-5.ucode failed with error -2
+May 30 12:41:31 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=511), cval->res is probably wrong.
+May 30 12:41:31 ok-Default-string kernel: usb 1-2: [5] FU [Mic Capture Volume] ch = 1, val = -8192/-1/16
+May 30 12:41:31 ok-Default-string kernel: usb 1-2: Warning! Unlikely big volume range (=896), cval->res is probably wrong.
+May 30 12:41:31 ok-Default-string kernel: usb 1-2: [6] FU [PCM Playback Volume] ch = 2, val = -16384/-2048/16
+May 30 12:41:31 ok-Default-string systemd[1]: apparmor.service: Failed with result 'exit-code'.
+May 30 12:41:31 ok-Default-string systemd[1]: Failed to start Load AppArmor profiles.
+May 30 12:41:31 ok-Default-string systemd[1]: apparmor.service: Failed with result 'exit-code'.
+May 30 12:41:31 ok-Default-string systemd[1]: Failed to start Load AppArmor profiles.
+May 30 12:41:32 ok-Default-string udisksd[751]: failed to load module mdraid: libbd_mdraid.so.2: cannot open shared object file: No such file or directory
+May 30 12:41:32 ok-Default-string udisksd[751]: Failed to load the 'mdraid' libblockdev plugin
+May 30 12:41:32 ok-Default-string gdm-autologin][924]: gkr-pam: no password is available for user
+May 30 12:41:32 ok-Default-string pulseaudio[951]: The decibel volume range for element 'PCM' (-6400 dB - -800 dB) has negative maximum. Disabling the decibel range.
+May 30 12:41:32 ok-Default-string pulseaudio[951]: The decibel volume range for element 'PCM' (-6400 dB - -800 dB) has negative maximum. Disabling the decibel range.
+May 30 12:41:32 ok-Default-string pulseaudio[951]: The decibel volume range for element 'PCM' (-6400 dB - -800 dB) has negative maximum. Disabling the decibel range.
+May 30 12:41:32 ok-Default-string pulseaudio[951]: The decibel volume range for element 'PCM' (-6400 dB - -800 dB) has negative maximum. Disabling the decibel range.
+May 30 12:41:32 ok-Default-string pulseaudio[951]: The decibel volume range for element 'PCM' (-6400 dB - -800 dB) has negative maximum. Disabling the decibel range.
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dpkcs11-1053.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dpkcs11-1053.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dsecrets-1055.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dsecrets-1055.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dssh-1052.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dssh-1052.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1059: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1059 does not exist.
+May 30 12:41:33 ok-Default-string systemd[942]: org.gnome.Shell@x11.service: Start request repeated too quickly.
+May 30 12:41:34 ok-Default-string geoclue[1135]: Failed to connect to avahi service: Daemon not running
+May 30 12:41:34 ok-Default-string geoclue[1135]: Failed to connect to ModemManager: Error calling StartServiceByName for org.freedesktop.ModemManager1: Unit dbus-org.freedesktop.ModemManager1.service not found.
+May 30 12:41:35 ok-Default-string at-spi-dbus-bus.desktop[1066]: dbus-daemon[1066]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=1069 comm="/usr/bin/gnome-shell " label="unconfined")
+May 30 12:41:35 ok-Default-string at-spi-dbus-bus.desktop[1066]: dbus-daemon[1066]: Successfully activated service 'org.a11y.atspi.Registry'
+May 30 12:41:35 ok-Default-string systemd[942]: Dependency failed for GNOME XSettings service.
+May 30 12:41:35 ok-Default-string systemd[942]: app-gnome-spice\x2dvdagent-1253.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:35 ok-Default-string systemd[942]: app-gnome-spice\x2dvdagent-1253.scope: Failed with result 'resources'.
+May 30 12:41:35 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:35 ok-Default-string at-spi2-registr[1218]: Failed to register client: GDBus.Error:org.gnome.SessionManager.AlreadyRegistered: Unable to register client
+May 30 12:41:35 ok-Default-string at-spi2-registr[1218]: Unable to register client with session manager
+May 30 12:41:35 ok-Default-string gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1307: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1307 does not exist.
+May 30 12:41:36 ok-Default-string gsd-media-keys[1248]: Failed to grab accelerator for keybinding settings:playback-repeat
+May 30 12:41:36 ok-Default-string gsd-media-keys[1248]: Failed to grab accelerator for keybinding settings:hibernate
+May 30 12:41:40 ok-Default-string sshd[1570]: error: kex_exchange_identification: read: Connection reset by peer
+May 30 12:41:45 ok-Default-string systemd[942]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+May 30 12:41:46 ok-Default-string nautilus[1208]: Could not delete '.meta.isrunning': No such file or directory
+May 30 12:41:53 ok-Default-string sshd[1613]: error: kex_exchange_identification: Connection closed by remote host
+May 30 12:41:55 ok-Default-string gnome-shell[1069]: ATK Bridge is disabled but a11y has already been enabled.
+May 30 12:41:56 ok-Default-string kernel: warning: `agv_ui_node' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+May 30 12:41:58 ok-Default-string pulseaudio[951]: GetManagedObjects() failed: org.freedesktop.DBus.Error.NoReply: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+
+===== current kernel suspicious =====
+[Sat May 30 12:41:25 2026] ACPI: SSDT 0x000000009AE05000 001B67 (v02 ALASKA UsbCTabl 00001000 INTL 20160527)
+[Sat May 30 12:41:25 2026] CPU0: Thermal monitoring enabled (TM1)
+[Sat May 30 12:41:25 2026] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.
+[Sat May 30 12:41:25 2026] Transient Scheduler Attacks: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+[Sat May 30 12:41:25 2026] thermal_sys: Registered thermal governor 'fair_share'
+[Sat May 30 12:41:25 2026] thermal_sys: Registered thermal governor 'bang_bang'
+[Sat May 30 12:41:25 2026] thermal_sys: Registered thermal governor 'step_wise'
+[Sat May 30 12:41:25 2026] thermal_sys: Registered thermal governor 'user_space'
+[Sat May 30 12:41:25 2026] thermal_sys: Registered thermal governor 'power_allocator'
+[Sat May 30 12:41:25 2026] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+[Sat May 30 12:41:25 2026] ACPI: \_SB_.PCI0.XDCI.USBC: New power resource
+[Sat May 30 12:41:25 2026] ACPI: bus type USB registered
+[Sat May 30 12:41:25 2026] usbcore: registered new interface driver usbfs
+[Sat May 30 12:41:25 2026] usbcore: registered new interface driver hub
+[Sat May 30 12:41:25 2026] usbcore: registered new device driver usb
+[Sat May 30 12:41:25 2026] pcieport 0000:00:1c.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+[Sat May 30 12:41:25 2026] pcieport 0000:00:1c.7: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+[Sat May 30 12:41:25 2026] pcieport 0000:00:1d.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+[Sat May 30 12:41:25 2026] thermal LNXTHERM:00: registered as thermal_zone0
+[Sat May 30 12:41:25 2026] ACPI: thermal: Thermal Zone [TZ00] (28 C)
+[Sat May 30 12:41:25 2026] ACPI: bus type drm_connector registered
+[Sat May 30 12:41:25 2026] [drm] Initialized simpledrm 1.0.0 20200625 for simple-framebuffer.0 on minor 0
+[Sat May 30 12:41:25 2026] simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
+[Sat May 30 12:41:26 2026] RAS: Correctable Errors collector initialized.
+[Sat May 30 12:41:26 2026] xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 1
+[Sat May 30 12:41:26 2026] xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 2
+[Sat May 30 12:41:26 2026] xhci_hcd 0000:00:14.0: Host supports USB 3.1 Enhanced SuperSpeed
+[Sat May 30 12:41:26 2026] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.08
+[Sat May 30 12:41:26 2026] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[Sat May 30 12:41:26 2026] usb usb1: Product: xHCI Host Controller
+[Sat May 30 12:41:26 2026] usb usb1: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+[Sat May 30 12:41:26 2026] usb usb1: SerialNumber: 0000:00:14.0
+[Sat May 30 12:41:26 2026] hub 1-0:1.0: USB hub found
+[Sat May 30 12:41:26 2026] r8169 0000:01:00.0 eth0: RTL8168h/8111h, 32:03:02:44:70:c8, XID 541, IRQ 134
+[Sat May 30 12:41:26 2026] usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 6.08
+[Sat May 30 12:41:26 2026] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[Sat May 30 12:41:26 2026] usb usb2: Product: xHCI Host Controller
+[Sat May 30 12:41:26 2026] usb usb2: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+[Sat May 30 12:41:26 2026] usb usb2: SerialNumber: 0000:00:14.0
+[Sat May 30 12:41:26 2026] hub 2-0:1.0: USB hub found
+[Sat May 30 12:41:26 2026] r8169 0000:03:00.0 eth1: RTL8168h/8111h, 32:03:02:44:70:c9, XID 541, IRQ 135
+[Sat May 30 12:41:26 2026] usb 1-2: new full-speed USB device number 2 using xhci_hcd
+[Sat May 30 12:41:26 2026] usb 1-2: New USB device found, idVendor=0573, idProduct=1573, bcdDevice=80.07
+[Sat May 30 12:41:26 2026] usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[Sat May 30 12:41:26 2026] usb 1-2: Product: USB Audio and HID
+[Sat May 30 12:41:26 2026] usb 1-2: Manufacturer: CSCTEK
+[Sat May 30 12:41:26 2026] usb 1-2: SerialNumber: A34004801402
+[Sat May 30 12:41:26 2026] usb 1-9: new full-speed USB device number 3 using xhci_hcd
+[Sat May 30 12:41:26 2026] usb 1-9: device descriptor read/64, error -71
+[Sat May 30 12:41:27 2026] usb 1-9: device descriptor read/64, error -71
+[Sat May 30 12:41:27 2026] usb 1-9: new full-speed USB device number 4 using xhci_hcd
+[Sat May 30 12:41:27 2026] usb 1-9: device descriptor read/64, error -71
+[Sat May 30 12:41:27 2026] usb 1-9: device descriptor read/64, error -71
+[Sat May 30 12:41:27 2026] usb usb1-port9: attempt power cycle
+[Sat May 30 12:41:28 2026] usb 1-9: new full-speed USB device number 5 using xhci_hcd
+[Sat May 30 12:41:28 2026] usb 1-9: Device not responding to setup address.
+[Sat May 30 12:41:28 2026] usb 1-9: Device not responding to setup address.
+[Sat May 30 12:41:28 2026] usb 1-9: device not accepting address 5, error -71
+[Sat May 30 12:41:28 2026] usb 1-9: WARN: invalid context state for evaluate context command.
+[Sat May 30 12:41:28 2026] usb 1-9: new full-speed USB device number 6 using xhci_hcd
+[Sat May 30 12:41:28 2026] usb 1-9: Device not responding to setup address.
+[Sat May 30 12:41:28 2026] usb 1-9: Device not responding to setup address.
+[Sat May 30 12:41:29 2026] usb 1-9: device not accepting address 6, error -71
+[Sat May 30 12:41:29 2026] usb 1-9: WARN: invalid context state for evaluate context command.
+[Sat May 30 12:41:29 2026] usb usb1-port9: unable to enumerate USB device
+[Sat May 30 12:41:29 2026] usb 1-10: new full-speed USB device number 7 using xhci_hcd
+[Sat May 30 12:41:29 2026] usb 1-10: New USB device found, idVendor=260d, idProduct=1074, bcdDevice=13.32
+[Sat May 30 12:41:29 2026] usb 1-10: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+[Sat May 30 12:41:29 2026] usb 1-10: Product: 2.4G Wireless Receiver
+[Sat May 30 12:41:29 2026] usb 1-10: Manufacturer: Compx
+[Sat May 30 12:41:29 2026] usbhid 1-2:1.3: couldn't find an input interrupt endpoint
+[Sat May 30 12:41:29 2026] usbcore: registered new interface driver usbhid
+[Sat May 30 12:41:29 2026] usbhid: USB HID core driver
+[Sat May 30 12:41:29 2026] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.0/0003:260D:1074.0001/input/input3
+[Sat May 30 12:41:29 2026] hid-generic 0003:260D:1074.0001: input,hidraw0: USB HID v1.10 Mouse [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input0
+[Sat May 30 12:41:29 2026] input: Compx 2.4G Wireless Receiver Keyboard as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input4
+[Sat May 30 12:41:29 2026] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input5
+[Sat May 30 12:41:29 2026] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input6
+[Sat May 30 12:41:29 2026] hid-generic 0003:260D:1074.0002: input,hiddev0,hidraw1: USB HID v1.10 Keyboard [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input1
+[Sat May 30 12:41:29 2026] EXT4-fs (sda2): mounted filesystem 101c4657-49dd-4c07-82c1-5fc5ebc15610 ro with ordered data mode. Quota mode: none.
+[Sat May 30 12:41:29 2026] systemd[1]: Mounting Kernel Debug File System...
+[Sat May 30 12:41:29 2026] systemd[1]: Starting Load Kernel Module drm...
+[Sat May 30 12:41:29 2026] systemd[1]: Mounted Kernel Debug File System.
+[Sat May 30 12:41:29 2026] systemd[1]: modprobe@drm.service: Deactivated successfully.
+[Sat May 30 12:41:29 2026] systemd[1]: Finished Load Kernel Module drm.
+[Sat May 30 12:41:29 2026] EXT4-fs (sda2): re-mounted 101c4657-49dd-4c07-82c1-5fc5ebc15610 r/w.
+[Sat May 30 12:41:30 2026] intel_pch_thermal 0000:00:12.0: enabling device (0000 -> 0002)
+[Sat May 30 12:41:30 2026] Intel(R) Wireless WiFi driver for Linux
+[Sat May 30 12:41:30 2026] RAPL PMU: hw unit of domain pp1-gpu 2^-14 Joules
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: enabling device (0000 -> 0002)
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: Detected crf-id 0xa5a5a5a1, cnv-id 0xa5a5a5a1 wfpm id 0xa5a5a5a1
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: PCI dev 422b/1101, rev=0x74, rfid=0xd55555d5
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-6.ucode failed with error -2
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-5.ucode failed with error -2
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: loaded firmware version 9.221.4.1 build 25532 6000-4.ucode op_mode iwldvm
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUG disabled
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUGFS enabled
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEVICE_TRACING enabled
+[Sat May 30 12:41:30 2026] iwlwifi 0000:02:00.0: Detected Intel(R) Centrino(R) Ultimate-N 6300 AGN, REV=0x74
+[Sat May 30 12:41:30 2026] i915 0000:00:02.0: vgaarb: deactivate vga console
+[Sat May 30 12:41:30 2026] i915 0000:00:02.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=io+mem:owns=io+mem
+[Sat May 30 12:41:30 2026] mei_hdcp 0000:00:16.0-b638ab7e-94e2-4ea2-a552-d1c54b627f04: bound 0000:00:02.0 (ops i915_hdcp_ops [i915])
+[Sat May 30 12:41:30 2026] i915 0000:00:02.0: [drm] Finished loading DMC firmware i915/kbl_dmc_ver1_04.bin (v1.4)
+[Sat May 30 12:41:31 2026] usb 1-2: Warning! Unlikely big volume range (=511), cval->res is probably wrong.
+[Sat May 30 12:41:31 2026] usb 1-2: [5] FU [Mic Capture Volume] ch = 1, val = -8192/-1/16
+[Sat May 30 12:41:31 2026] usb 1-2: Warning! Unlikely big volume range (=896), cval->res is probably wrong.
+[Sat May 30 12:41:31 2026] usb 1-2: [6] FU [PCM Playback Volume] ch = 2, val = -16384/-2048/16
+[Sat May 30 12:41:31 2026] usbcore: registered new interface driver snd-usb-audio
+[Sat May 30 12:41:31 2026] iwlwifi 0000:02:00.0 wlp2s0: renamed from wlan0
+[Sat May 30 12:41:31 2026] i915 0000:00:02.0: [drm] [ENCODER:94:DDI A/PHY A] failed to retrieve link info, disabling eDP
+[Sat May 30 12:41:31 2026] i915 0000:00:02.0: [drm] [ENCODER:94:DDI B/PHY B] is disabled/in DSI mode with an ungated DDI clock, gate it
+[Sat May 30 12:41:31 2026] i915 0000:00:02.0: [drm] Reducing the compressed framebuffer size. This may lead to less power savings than a non-reduced-size. Try to increase stolen memory size if available in BIOS.
+[Sat May 30 12:41:31 2026] [drm] Initialized i915 1.6.0 20230929 for 0000:00:02.0 on minor 1
+[Sat May 30 12:41:31 2026] i915 display info: display version: 9
+[Sat May 30 12:41:31 2026] i915 display info: cursor_needs_physical: no
+[Sat May 30 12:41:31 2026] i915 display info: has_cdclk_crawl: no
+[Sat May 30 12:41:31 2026] i915 display info: has_cdclk_squash: no
+[Sat May 30 12:41:31 2026] i915 display info: has_ddi: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_dp_mst: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_dsb: no
+[Sat May 30 12:41:31 2026] i915 display info: has_fpga_dbg: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_gmch: no
+[Sat May 30 12:41:31 2026] i915 display info: has_hotplug: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_hti: no
+[Sat May 30 12:41:31 2026] i915 display info: has_ipc: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_overlay: no
+[Sat May 30 12:41:31 2026] i915 display info: has_psr: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_psr_hw_tracking: yes
+[Sat May 30 12:41:31 2026] i915 display info: overlay_needs_physical: no
+[Sat May 30 12:41:31 2026] i915 display info: supports_tv: no
+[Sat May 30 12:41:31 2026] i915 display info: has_hdcp: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_dmc: yes
+[Sat May 30 12:41:31 2026] i915 display info: has_dsc: no
+[Sat May 30 12:41:31 2026] i915 display info: rawclk rate: 24000 kHz
+[Sat May 30 12:41:31 2026] fbcon: i915drmfb (fb0) is primary device
+[Sat May 30 12:41:31 2026] i915 0000:00:02.0: [drm] fb0: i915drmfb frame buffer device
+[Sat May 30 12:41:31 2026] snd_hda_intel 0000:00:1f.3: bound 0000:00:02.0 (ops i915_audio_component_bind_ops [i915])
+[Sat May 30 12:41:32 2026] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+[Sat May 30 12:41:32 2026] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+[Sat May 30 12:41:55 2026] warning: `agv_ui_node' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+
+===== crash files =====
+total 12K
+drwxrwsrwt  3 root whoopsie 4.0K May 29 18:04 .
+drwxr-xr-x 14 root root     4.0K Feb 23  2023 ..
+drwxr-sr-x  2 ok   ok       4.0K May 29 18:04 agv-archive-20260529
+
+===== coredumps =====
+total 8.0K
+drwxr-xr-x  2 root root 4.0K Feb 23  2023 .
+drwxr-xr-x 12 root root 4.0K Sep 10  2022 ..
+
+===== recent syslog suspicious =====
+--- /var/log/syslog ---
+May 30 12:41:32 ok-Default-string kernel: [    6.327725] i915 display info: has_ipc: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327727] i915 display info: has_overlay: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327733] i915 display info: has_psr: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327734] i915 display info: has_psr_hw_tracking: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327735] i915 display info: overlay_needs_physical: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327736] i915 display info: supports_tv: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327743] i915 display info: has_hdcp: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327744] i915 display info: has_dmc: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327745] i915 display info: has_dsc: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327746] i915 display info: rawclk rate: 24000 kHz
+May 30 12:41:32 ok-Default-string kernel: [    6.356128] fbcon: i915drmfb (fb0) is primary device
+May 30 12:41:32 ok-Default-string kernel: [    6.356212] i915 0000:00:02.0: [drm] fb0: i915drmfb frame buffer device
+May 30 12:41:32 ok-Default-string kernel: [    6.356031] snd_hda_intel 0000:00:1f.3: bound 0000:00:02.0 (ops i915_audio_component_bind_ops [i915])
+May 30 12:41:32 ok-Default-string systemd[1]: Finished GRUB failed boot detection.
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.2862] NetworkManager (version 1.36.6) is starting... (for the first time)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.2900] Read config: /etc/NetworkManager/NetworkManager.conf (lib: 10-dns-resolved.conf, 20-connectivity-ubuntu.conf, no-mac-addr-change.conf) (run: 10-globally-managed-devices.conf) (etc: default-wifi-powersave-on.conf)
+May 30 12:41:32 ok-Default-string systemd[1]: Started Thermal Daemon Service.
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.3001] bus-manager: acquired D-Bus service "org.freedesktop.NetworkManager"
+May 30 12:41:32 ok-Default-string thermald[746]: 22 CPUID levels; family:model:stepping 0x6:8e:c (6:142:12)
+May 30 12:41:32 ok-Default-string thermald[746]: 22 CPUID levels; family:model:stepping 0x6:8e:c (6:142:12)
+May 30 12:41:32 ok-Default-string thermald[746]: sensor id 6 : No temp sysfs for reading raw temp
+May 30 12:41:32 ok-Default-string thermald[746]: message repeated 2 times: [ sensor id 6 : No temp sysfs for reading raw temp]
+May 30 12:41:32 ok-Default-string thermald[746]: Config file /etc/thermald/thermal-conf.xml does not exist
+May 30 12:41:32 ok-Default-string thermald[746]: Config file /etc/thermald/thermal-conf.xml does not exist
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.3210] manager[0x5ed11e59e040]: monitoring kernel firmware directory '/lib/firmware'.
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.3210] monitoring ifupdown state file '/run/network/ifstate'.
+May 30 12:41:32 ok-Default-string dbus-daemon[719]: [system] Activating via systemd: service name='org.freedesktop.hostname1' unit='dbus-org.freedesktop.hostname1.service' requested by ':1.11' (uid=0 pid=720 comm="/usr/sbin/NetworkManager --no-daemon " label="unconfined")
+May 30 12:41:32 ok-Default-string thermald[746]: Config file /etc/thermald/thermal-conf.xml does not exist
+May 30 12:41:32 ok-Default-string thermald[746]: Polling mode is enabled: 4
+May 30 12:41:32 ok-Default-string udisksd[751]: failed to load module mdraid: libbd_mdraid.so.2: cannot open shared object file: No such file or directory
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4160] hostname: hostname: using hostnamed
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4160] hostname: static hostname changed from (none) to "ok-Default-string"
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4195] dns-mgr[0x5ed11e577aa0]: init: dns=systemd-resolved rc-manager=unmanaged (auto), plugin=systemd-resolved
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4220] rfkill0: found Wi-Fi radio killswitch (at /sys/devices/pci0000:00/0000:00:1c.7/0000:02:00.0/ieee80211/phy0/rfkill0) (driver iwlwifi)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4222] manager[0x5ed11e59e040]: rfkill: Wi-Fi hardware radio set enabled
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4223] manager[0x5ed11e59e040]: rfkill: WWAN hardware radio set enabled
+May 30 12:41:32 ok-Default-string udisksd[751]: Failed to load the 'mdraid' libblockdev plugin
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4369] Loaded device plugin: NMWifiFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-wifi.so)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4397] Loaded device plugin: NMAtmManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-adsl.so)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4544] Loaded device plugin: NMWwanFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-wwan.so)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4676] Loaded device plugin: NMBluezManager (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-bluetooth.so)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4772] Loaded device plugin: NMTeamFactory (/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-device-plugin-team.so)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4776] manager: rfkill: Wi-Fi enabled by radio killswitch; enabled by state file
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4777] manager: rfkill: WWAN enabled by radio killswitch; enabled by state file
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4778] manager: Networking is enabled by state file
+May 30 12:41:32 ok-Default-string dbus-daemon[719]: [system] Activating via systemd: service name='org.freedesktop.nm_dispatcher' unit='dbus-org.freedesktop.nm-dispatcher.service' requested by ':1.11' (uid=0 pid=720 comm="/usr/sbin/NetworkManager --no-daemon " label="unconfined")
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4808] settings: Loaded settings plugin: ifupdown ("/usr/lib/x86_64-linux-gnu/NetworkManager/1.36.6/libnm-settings-plugin-ifupdown.so")
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4808] settings: Loaded settings plugin: keyfile (internal)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4808] ifupdown: management mode: unmanaged
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4811] ifupdown: interfaces file /etc/network/interfaces doesn't exist
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4865] dhcp-init: Using DHCP client 'internal'
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4866] device (lo): carrier: link connected
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4868] manager: (lo): new Generic device (/org/freedesktop/NetworkManager/Devices/1)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4877] manager: (enp1s0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/2)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4888] settings: (enp1s0): created default wired connection 'Wired connection 1'
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.4888] device (enp1s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:41:32 ok-Default-string systemd[1]: Finished Remove Stale Online ext4 Metadata Check Snapshots.
+May 30 12:41:32 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.network1.service': Unit dbus-org.freedesktop.network1.service not found.
+May 30 12:41:32 ok-Default-string networkd-dispatcher[940]: WARNING: systemd-networkd is not running, output will be incomplete.
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.6808] manager: (enp3s0): new Ethernet device (/org/freedesktop/NetworkManager/Devices/3)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.6819] settings: (enp3s0): created default wired connection 'Wired connection 2'
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.6819] device (enp3s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:41:32 ok-Default-string networkd-dispatcher[730]: ERROR:Unknown state for interface NetworkctlListState(idx=1, name='lo', type='loopback', operational='n/a', administrative='unmanaged'): n/a
+May 30 12:41:32 ok-Default-string networkd-dispatcher[730]: ERROR:Unknown state for interface NetworkctlListState(idx=2, name='enp1s0', type='ether', operational='n/a', administrative='unmanaged'): n/a
+May 30 12:41:32 ok-Default-string networkd-dispatcher[730]: ERROR:Unknown state for interface NetworkctlListState(idx=3, name='enp3s0', type='ether', operational='n/a', administrative='unmanaged'): n/a
+May 30 12:41:32 ok-Default-string networkd-dispatcher[730]: ERROR:Unknown state for interface NetworkctlListState(idx=4, name='wlp2s0', type='wlan', operational='n/a', administrative='unmanaged'): n/a
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.8714] manager: (wlp2s0): new 802.11 Wi-Fi device (/org/freedesktop/NetworkManager/Devices/4)
+May 30 12:41:32 ok-Default-string NetworkManager[720]: <info>  [1780116092.8718] device (wlp2s0): state change: unmanaged -> unavailable (reason 'managed', sys-iface-state: 'external')
+May 30 12:41:32 ok-Default-string rtkit-daemon[961]: Watchdog thread running.
+May 30 12:41:32 ok-Default-string kernel: [    7.120194] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+May 30 12:41:33 ok-Default-string kernel: [    7.366178] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+May 30 12:41:33 ok-Default-string NetworkManager[720]: <info>  [1780116093.2186] failed to open /run/network/ifstate
+May 30 12:41:33 ok-Default-string wpa_supplicant[752]: dbus: fill_dict_with_properties dbus_interface=fi.w1.wpa_supplicant1.Interface.P2PDevice dbus_property=P2PDeviceConfig getter failed
+May 30 12:41:33 ok-Default-string NetworkManager[720]: <info>  [1780116093.2583] device (wlp2s0): supplicant interface state: internal-starting -> disconnected
+May 30 12:41:33 ok-Default-string NetworkManager[720]: <info>  [1780116093.2583] device (wlp2s0): state change: unavailable -> disconnected (reason 'supplicant-available', sys-iface-state: 'managed')
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dpkcs11-1053.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dpkcs11-1053.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dsecrets-1055.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dsecrets-1055.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dssh-1052.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:33 ok-Default-string systemd[942]: app-gnome-gnome\x2dkeyring\x2dssh-1052.scope: Failed with result 'resources'.
+May 30 12:41:33 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:33 ok-Default-string gnome-session[1038]: gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1059: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1059 does not exist.
+May 30 12:41:33 ok-Default-string gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1059: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1059 does not exist.
+May 30 12:41:33 ok-Default-string gnome-shell[1069]: Added device '/dev/dri/card1' (i915) using atomic mode setting.
+May 30 12:41:34 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.Avahi.service': Unit dbus-org.freedesktop.Avahi.service not found.
+May 30 12:41:34 ok-Default-string geoclue[1135]: Failed to connect to avahi service: Daemon not running
+May 30 12:41:34 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.ModemManager1.service': Unit dbus-org.freedesktop.ModemManager1.service not found.
+May 30 12:41:34 ok-Default-string geoclue[1135]: Failed to connect to ModemManager: Error calling StartServiceByName for org.freedesktop.ModemManager1: Unit dbus-org.freedesktop.ModemManager1.service not found.
+May 30 12:41:35 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'packagekit.service': Unit packagekit.service is masked.
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Error calling StartServiceByName for org.freedesktop.PackageKit: Unit packagekit.service is masked.
+May 30 12:41:35 ok-Default-string systemd[942]: Dependency failed for GNOME XSettings service.
+May 30 12:41:35 ok-Default-string systemd[942]: org.gnome.SettingsDaemon.XSettings.service: Job org.gnome.SettingsDaemon.XSettings.service/start failed with result 'dependency'.
+May 30 12:41:35 ok-Default-string systemd[942]: gnome-session-x11-services-ready.target: Job gnome-session-x11-services-ready.target/verify-active failed with result 'dependency'.
+May 30 12:41:35 ok-Default-string NetworkManager[720]: <info>  [1780116095.3511] agent-manager: agent[b599a7ae92b2ec9b,:1.33/org.gnome.Shell.NetworkAgent/1000]: agent registered
+May 30 12:41:35 ok-Default-string systemd[942]: app-gnome-spice\x2dvdagent-1253.scope: Failed to add PIDs to scope's control group: No such process
+May 30 12:41:35 ok-Default-string systemd[942]: app-gnome-spice\x2dvdagent-1253.scope: Failed with result 'resources'.
+May 30 12:41:35 ok-Default-string systemd[942]: Failed to start Application launched by gnome-session-binary.
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Error looking up permission: GDBus.Error:org.freedesktop.portal.Error.NotFound: No entry for geolocation
+May 30 12:41:35 ok-Default-string at-spi2-registr[1218]: Failed to register client: GDBus.Error:org.gnome.SessionManager.AlreadyRegistered: Unable to register client
+May 30 12:41:35 ok-Default-string gnome-session[1038]: gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1307: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1307 does not exist.
+May 30 12:41:35 ok-Default-string gnome-session-binary[1038]: GnomeDesktop-WARNING: Could not create transient scope for PID 1307: GDBus.Error:org.freedesktop.DBus.Error.UnixProcessIdUnknown: Process with ID 1307 does not exist.
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 39 with keysym 39 (keycode 12).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 38 with keysym 38 (keycode 11).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 36 with keysym 36 (keycode f).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 31 with keysym 31 (keycode a).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 32 with keysym 32 (keycode b).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 34 with keysym 34 (keycode d).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 35 with keysym 35 (keycode e).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 37 with keysym 37 (keycode 10).
+May 30 12:41:35 ok-Default-string gnome-shell[1069]: Window manager warning: Overwriting existing binding of keysym 33 with keysym 33 (keycode c).
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1015] policy: auto-activating connection 'Zhu_5G' (315debda-4a49-49d2-9efd-7a9dab129818)
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1021] device (wlp2s0): Activation: starting connection 'Zhu_5G' (315debda-4a49-49d2-9efd-7a9dab129818)
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1022] device (wlp2s0): state change: disconnected -> prepare (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1024] manager: NetworkManager state is now CONNECTING
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1027] device (wlp2s0): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1030] device (wlp2s0): Activation: (wifi) access point 'Zhu_5G' has security, but secrets are required.
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1031] device (wlp2s0): state change: config -> need-auth (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1032] sup-iface[647e1cd1e095d18a,0,wlp2s0]: wps: type pbc start...
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1041] device (wlp2s0): state change: need-auth -> prepare (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1044] device (wlp2s0): state change: prepare -> config (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1048] device (wlp2s0): Activation: (wifi) connection 'Zhu_5G' has security, and secrets exist.  No new secrets needed.
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'ssid' value 'Zhu_5G'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'scan_ssid' value '1'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'bgscan' value 'simple:30:-70:86400'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'key_mgmt' value 'WPA-PSK WPA-PSK-SHA256 FT-PSK'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'auth_alg' value 'OPEN'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1049] Config: added 'psk' value '<hidden>'
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1417] device (wlp2s0): supplicant interface state: disconnected -> authenticating
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.1427] device (wlp2s0): supplicant interface state: authenticating -> associating
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.2365] device (wlp2s0): supplicant interface state: associating -> completed
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.2365] device (wlp2s0): Activation: (wifi) Stage 2 of 5 (Device Configure) successful. Connected to wireless network "Zhu_5G"
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.2366] device (wlp2s0): state change: config -> ip-config (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:36 ok-Default-string NetworkManager[720]: <info>  [1780116096.2389] dhcp4 (wlp2s0): activation: beginning transaction (timeout in 45 seconds)
+May 30 12:41:36 ok-Default-string gsd-media-keys[1248]: Failed to grab accelerator for keybinding settings:playback-repeat
+May 30 12:41:36 ok-Default-string gsd-media-keys[1248]: Failed to grab accelerator for keybinding settings:hibernate
+May 30 12:41:36 ok-Default-string gnome-shell[1069]: Registering session with GDM
+May 30 12:41:36 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.Avahi.service': Unit dbus-org.freedesktop.Avahi.service not found.
+May 30 12:41:36 ok-Default-string dbus-daemon[719]: [system] Activation via systemd failed for unit 'dbus-org.freedesktop.Avahi.service': Unit dbus-org.freedesktop.Avahi.service not found.
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2769] dhcp4 (wlp2s0): state changed new lease, address=192.168.4.30
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2791] device (wlp2s0): state change: ip-config -> ip-check (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2816] device (wlp2s0): state change: ip-check -> secondaries (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2818] device (wlp2s0): state change: secondaries -> activated (reason 'none', sys-iface-state: 'managed')
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2821] manager: NetworkManager state is now CONNECTED_LOCAL
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2826] manager: NetworkManager state is now CONNECTED_SITE
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2827] policy: set 'Zhu_5G' (wlp2s0) as default for IPv4 routing and DNS
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.2833] device (wlp2s0): Activation: successful, device activated.
+May 30 12:41:38 ok-Default-string NetworkManager[720]: <info>  [1780116098.8704] manager: startup complete
+May 30 12:41:40 ok-Default-string NetworkManager[720]: <info>  [1780116100.7037] manager: NetworkManager state is now CONNECTED_GLOBAL
+May 30 12:41:45 ok-Default-string snapd-desktop-integration.snapd-desktop-integration[952]: error: timeout waiting for snap system profiles to get updated
+May 30 12:41:45 ok-Default-string systemd[942]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Main process exited, code=exited, status=1/FAILURE
+May 30 12:41:45 ok-Default-string systemd[942]: snap.snapd-desktop-integration.snapd-desktop-integration.service: Failed with result 'exit-code'.
+May 30 12:41:50 ok-Default-string systemd[1]: NetworkManager-dispatcher.service: Deactivated successfully.
+May 30 12:41:52 ok-Default-string systemd[1]: Startup finished in 17.889s (firmware) + 6.255s (loader) + 4.596s (kernel) + 22.466s (userspace) = 51.209s.
+May 30 12:41:55 ok-Default-string gnome-shell[1795]: > Warning:          Unsupported maximum keycode 708, clipping.
+May 30 12:41:55 ok-Default-string gnome-shell[1795]: Errors from xkbcomp are not fatal to the X server
+May 30 12:41:56 ok-Default-string kernel: [   30.257677] warning: `agv_ui_node' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+May 30 12:41:58 ok-Default-string pulseaudio[951]: GetManagedObjects() failed: org.freedesktop.DBus.Error.NoReply: Did not receive a reply. Possible causes include: the remote application did not send a reply, the message bus security policy blocked the reply, the reply timeout expired, or the network connection was broken.
+--- /var/log/kern.log ---
+May 30 12:41:32 ok-Default-string kernel: [    0.250717] CPU0: Thermal monitoring enabled (TM1)
+May 30 12:41:32 ok-Default-string kernel: [    0.259008] NMI watchdog: Enabled. Permanently consumes one hw-PMU counter.
+May 30 12:41:32 ok-Default-string kernel: [    0.265148] Transient Scheduler Attacks: MMIO Stale Data CPU bug present and SMT on, data leak possible. See https://www.kernel.org/doc/html/latest/admin-guide/hw-vuln/processor_mmio_stale_data.html for more details.
+May 30 12:41:32 ok-Default-string kernel: [    0.273752] thermal_sys: Registered thermal governor 'fair_share'
+May 30 12:41:32 ok-Default-string kernel: [    0.273755] thermal_sys: Registered thermal governor 'bang_bang'
+May 30 12:41:32 ok-Default-string kernel: [    0.273757] thermal_sys: Registered thermal governor 'step_wise'
+May 30 12:41:32 ok-Default-string kernel: [    0.273759] thermal_sys: Registered thermal governor 'user_space'
+May 30 12:41:32 ok-Default-string kernel: [    0.273761] thermal_sys: Registered thermal governor 'power_allocator'
+May 30 12:41:32 ok-Default-string kernel: [    0.443226] PCI: Using host bridge windows from ACPI; if necessary, use "pci=nocrs" and report a bug
+May 30 12:41:32 ok-Default-string kernel: [    0.472550] ACPI: \_SB_.PCI0.XDCI.USBC: New power resource
+May 30 12:41:32 ok-Default-string kernel: [    0.533960] ACPI: bus type USB registered
+May 30 12:41:32 ok-Default-string kernel: [    0.533960] usbcore: registered new interface driver usbfs
+May 30 12:41:32 ok-Default-string kernel: [    0.533960] usbcore: registered new interface driver hub
+May 30 12:41:32 ok-Default-string kernel: [    0.533960] usbcore: registered new device driver usb
+May 30 12:41:32 ok-Default-string kernel: [    0.655153] pcieport 0000:00:1c.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:41:32 ok-Default-string kernel: [    0.655763] pcieport 0000:00:1c.7: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:41:32 ok-Default-string kernel: [    0.656348] pcieport 0000:00:1d.0: DPC: error containment capabilities: Int Msg #0, RPExt+ PoisonedTLP+ SwTrigger+ RP PIO Log 4, DL_ActiveErr+
+May 30 12:41:32 ok-Default-string kernel: [    0.660002] thermal LNXTHERM:00: registered as thermal_zone0
+May 30 12:41:32 ok-Default-string kernel: [    0.660007] ACPI: thermal: Thermal Zone [TZ00] (28 C)
+May 30 12:41:32 ok-Default-string kernel: [    0.730060] ACPI: bus type drm_connector registered
+May 30 12:41:32 ok-Default-string kernel: [    0.736622] [drm] Initialized simpledrm 1.0.0 20200625 for simple-framebuffer.0 on minor 0
+May 30 12:41:32 ok-Default-string kernel: [    0.739302] simple-framebuffer simple-framebuffer.0: [drm] fb0: simpledrmdrmfb frame buffer device
+May 30 12:41:32 ok-Default-string kernel: [    1.074061] RAS: Correctable Errors collector initialized.
+May 30 12:41:32 ok-Default-string kernel: [    1.192317] xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 1
+May 30 12:41:32 ok-Default-string kernel: [    1.194254] xhci_hcd 0000:00:14.0: new USB bus registered, assigned bus number 2
+May 30 12:41:32 ok-Default-string kernel: [    1.194259] xhci_hcd 0000:00:14.0: Host supports USB 3.1 Enhanced SuperSpeed
+May 30 12:41:32 ok-Default-string kernel: [    1.194325] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.08
+May 30 12:41:32 ok-Default-string kernel: [    1.194329] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+May 30 12:41:32 ok-Default-string kernel: [    1.194331] usb usb1: Product: xHCI Host Controller
+May 30 12:41:32 ok-Default-string kernel: [    1.194334] usb usb1: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+May 30 12:41:32 ok-Default-string kernel: [    1.194335] usb usb1: SerialNumber: 0000:00:14.0
+May 30 12:41:32 ok-Default-string kernel: [    1.199401] hub 1-0:1.0: USB hub found
+May 30 12:41:32 ok-Default-string kernel: [    1.212307] usb usb2: New USB device found, idVendor=1d6b, idProduct=0003, bcdDevice= 6.08
+May 30 12:41:32 ok-Default-string kernel: [    1.212312] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+May 30 12:41:32 ok-Default-string kernel: [    1.212315] usb usb2: Product: xHCI Host Controller
+May 30 12:41:32 ok-Default-string kernel: [    1.212318] usb usb2: Manufacturer: Linux 6.8.0-111-generic xhci-hcd
+May 30 12:41:32 ok-Default-string kernel: [    1.212320] usb usb2: SerialNumber: 0000:00:14.0
+May 30 12:41:32 ok-Default-string kernel: [    1.212559] hub 2-0:1.0: USB hub found
+May 30 12:41:32 ok-Default-string kernel: [    1.452274] usb 1-2: new full-speed USB device number 2 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    1.581322] usb 1-2: New USB device found, idVendor=0573, idProduct=1573, bcdDevice=80.07
+May 30 12:41:32 ok-Default-string kernel: [    1.581327] usb 1-2: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+May 30 12:41:32 ok-Default-string kernel: [    1.581330] usb 1-2: Product: USB Audio and HID
+May 30 12:41:32 ok-Default-string kernel: [    1.581332] usb 1-2: Manufacturer: CSCTEK
+May 30 12:41:32 ok-Default-string kernel: [    1.581333] usb 1-2: SerialNumber: A34004801402
+May 30 12:41:32 ok-Default-string kernel: [    1.696297] usb 1-9: new full-speed USB device number 3 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    1.811401] usb 1-9: device descriptor read/64, error -71
+May 30 12:41:32 ok-Default-string kernel: [    2.028318] usb 1-9: device descriptor read/64, error -71
+May 30 12:41:32 ok-Default-string kernel: [    2.244379] usb 1-9: new full-speed USB device number 4 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    2.359392] usb 1-9: device descriptor read/64, error -71
+May 30 12:41:32 ok-Default-string kernel: [    2.580379] usb 1-9: device descriptor read/64, error -71
+May 30 12:41:32 ok-Default-string kernel: [    2.682489] usb usb1-port9: attempt power cycle
+May 30 12:41:32 ok-Default-string kernel: [    3.062282] usb 1-9: new full-speed USB device number 5 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    3.062477] usb 1-9: Device not responding to setup address.
+May 30 12:41:32 ok-Default-string kernel: [    3.266537] usb 1-9: Device not responding to setup address.
+May 30 12:41:32 ok-Default-string kernel: [    3.474283] usb 1-9: device not accepting address 5, error -71
+May 30 12:41:32 ok-Default-string kernel: [    3.474479] usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:41:32 ok-Default-string kernel: [    3.588246] usb 1-9: new full-speed USB device number 6 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    3.588479] usb 1-9: Device not responding to setup address.
+May 30 12:41:32 ok-Default-string kernel: [    3.794495] usb 1-9: Device not responding to setup address.
+May 30 12:41:32 ok-Default-string kernel: [    4.002296] usb 1-9: device not accepting address 6, error -71
+May 30 12:41:32 ok-Default-string kernel: [    4.002486] usb 1-9: WARN: invalid context state for evaluate context command.
+May 30 12:41:32 ok-Default-string kernel: [    4.002664] usb usb1-port9: unable to enumerate USB device
+May 30 12:41:32 ok-Default-string kernel: [    4.116276] usb 1-10: new full-speed USB device number 7 using xhci_hcd
+May 30 12:41:32 ok-Default-string kernel: [    4.245101] usb 1-10: New USB device found, idVendor=260d, idProduct=1074, bcdDevice=13.32
+May 30 12:41:32 ok-Default-string kernel: [    4.245118] usb 1-10: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+May 30 12:41:32 ok-Default-string kernel: [    4.245124] usb 1-10: Product: 2.4G Wireless Receiver
+May 30 12:41:32 ok-Default-string kernel: [    4.245129] usb 1-10: Manufacturer: Compx
+May 30 12:41:32 ok-Default-string kernel: [    4.264511] usbhid 1-2:1.3: couldn't find an input interrupt endpoint
+May 30 12:41:32 ok-Default-string kernel: [    4.266209] usbcore: registered new interface driver usbhid
+May 30 12:41:32 ok-Default-string kernel: [    4.266211] usbhid: USB HID core driver
+May 30 12:41:32 ok-Default-string kernel: [    4.268152] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.0/0003:260D:1074.0001/input/input3
+May 30 12:41:32 ok-Default-string kernel: [    4.268251] hid-generic 0003:260D:1074.0001: input,hidraw0: USB HID v1.10 Mouse [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input0
+May 30 12:41:32 ok-Default-string kernel: [    4.268519] input: Compx 2.4G Wireless Receiver Keyboard as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input4
+May 30 12:41:32 ok-Default-string kernel: [    4.320656] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input5
+May 30 12:41:32 ok-Default-string kernel: [    4.320966] input: Compx 2.4G Wireless Receiver as /devices/pci0000:00/0000:00:14.0/usb1/1-10/1-10:1.1/0003:260D:1074.0002/input/input6
+May 30 12:41:32 ok-Default-string kernel: [    4.321669] hid-generic 0003:260D:1074.0002: input,hiddev0,hidraw1: USB HID v1.10 Keyboard [Compx 2.4G Wireless Receiver] on usb-0000:00:14.0-10/input1
+May 30 12:41:32 ok-Default-string kernel: [    4.488190] EXT4-fs (sda2): mounted filesystem 101c4657-49dd-4c07-82c1-5fc5ebc15610 ro with ordered data mode. Quota mode: none.
+May 30 12:41:32 ok-Default-string kernel: [    4.884872] EXT4-fs (sda2): re-mounted 101c4657-49dd-4c07-82c1-5fc5ebc15610 r/w.
+May 30 12:41:32 ok-Default-string kernel: [    5.238959] intel_pch_thermal 0000:00:12.0: enabling device (0000 -> 0002)
+May 30 12:41:32 ok-Default-string kernel: [    5.357151] Intel(R) Wireless WiFi driver for Linux
+May 30 12:41:32 ok-Default-string kernel: [    5.358201] iwlwifi 0000:02:00.0: enabling device (0000 -> 0002)
+May 30 12:41:32 ok-Default-string kernel: [    5.373184] iwlwifi 0000:02:00.0: Detected crf-id 0xa5a5a5a1, cnv-id 0xa5a5a5a1 wfpm id 0xa5a5a5a1
+May 30 12:41:32 ok-Default-string kernel: [    5.373209] iwlwifi 0000:02:00.0: PCI dev 422b/1101, rev=0x74, rfid=0xd55555d5
+May 30 12:41:32 ok-Default-string kernel: [    5.376391] iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-6.ucode failed with error -2
+May 30 12:41:32 ok-Default-string kernel: [    5.379804] iwlwifi 0000:02:00.0: Direct firmware load for iwlwifi-6000-5.ucode failed with error -2
+May 30 12:41:32 ok-Default-string kernel: [    5.388816] iwlwifi 0000:02:00.0: loaded firmware version 9.221.4.1 build 25532 6000-4.ucode op_mode iwldvm
+May 30 12:41:32 ok-Default-string kernel: [    5.914509] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUG disabled
+May 30 12:41:32 ok-Default-string kernel: [    5.914515] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEBUGFS enabled
+May 30 12:41:32 ok-Default-string kernel: [    5.914516] iwlwifi 0000:02:00.0: CONFIG_IWLWIFI_DEVICE_TRACING enabled
+May 30 12:41:32 ok-Default-string kernel: [    5.914518] iwlwifi 0000:02:00.0: Detected Intel(R) Centrino(R) Ultimate-N 6300 AGN, REV=0x74
+May 30 12:41:32 ok-Default-string kernel: [    5.927750] i915 0000:00:02.0: vgaarb: deactivate vga console
+May 30 12:41:32 ok-Default-string kernel: [    5.930046] i915 0000:00:02.0: vgaarb: VGA decodes changed: olddecodes=io+mem,decodes=io+mem:owns=io+mem
+May 30 12:41:32 ok-Default-string kernel: [    5.931326] mei_hdcp 0000:00:16.0-b638ab7e-94e2-4ea2-a552-d1c54b627f04: bound 0000:00:02.0 (ops i915_hdcp_ops [i915])
+May 30 12:41:32 ok-Default-string kernel: [    5.936426] i915 0000:00:02.0: [drm] Finished loading DMC firmware i915/kbl_dmc_ver1_04.bin (v1.4)
+May 30 12:41:32 ok-Default-string kernel: [    6.045470] usb 1-2: Warning! Unlikely big volume range (=511), cval->res is probably wrong.
+May 30 12:41:32 ok-Default-string kernel: [    6.045475] usb 1-2: [5] FU [Mic Capture Volume] ch = 1, val = -8192/-1/16
+May 30 12:41:32 ok-Default-string kernel: [    6.047427] usb 1-2: Warning! Unlikely big volume range (=896), cval->res is probably wrong.
+May 30 12:41:32 ok-Default-string kernel: [    6.047431] usb 1-2: [6] FU [PCM Playback Volume] ch = 2, val = -16384/-2048/16
+May 30 12:41:32 ok-Default-string kernel: [    6.047708] usbcore: registered new interface driver snd-usb-audio
+May 30 12:41:32 ok-Default-string kernel: [    6.059252] iwlwifi 0000:02:00.0 wlp2s0: renamed from wlan0
+May 30 12:41:32 ok-Default-string kernel: [    6.286277] i915 0000:00:02.0: [drm] [ENCODER:94:DDI A/PHY A] failed to retrieve link info, disabling eDP
+May 30 12:41:32 ok-Default-string kernel: [    6.286555] i915 0000:00:02.0: [drm] [ENCODER:94:DDI B/PHY B] is disabled/in DSI mode with an ungated DDI clock, gate it
+May 30 12:41:32 ok-Default-string kernel: [    6.306220] i915 0000:00:02.0: [drm] Reducing the compressed framebuffer size. This may lead to less power savings than a non-reduced-size. Try to increase stolen memory size if available in BIOS.
+May 30 12:41:32 ok-Default-string kernel: [    6.324100] [drm] Initialized i915 1.6.0 20230929 for 0000:00:02.0 on minor 1
+May 30 12:41:32 ok-Default-string kernel: [    6.327703] i915 display info: display version: 9
+May 30 12:41:32 ok-Default-string kernel: [    6.327709] i915 display info: cursor_needs_physical: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327711] i915 display info: has_cdclk_crawl: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327712] i915 display info: has_cdclk_squash: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327714] i915 display info: has_ddi: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327715] i915 display info: has_dp_mst: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327718] i915 display info: has_dsb: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327721] i915 display info: has_fpga_dbg: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327722] i915 display info: has_gmch: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327723] i915 display info: has_hotplug: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327724] i915 display info: has_hti: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327725] i915 display info: has_ipc: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327727] i915 display info: has_overlay: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327733] i915 display info: has_psr: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327734] i915 display info: has_psr_hw_tracking: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327735] i915 display info: overlay_needs_physical: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327736] i915 display info: supports_tv: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327743] i915 display info: has_hdcp: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327744] i915 display info: has_dmc: yes
+May 30 12:41:32 ok-Default-string kernel: [    6.327745] i915 display info: has_dsc: no
+May 30 12:41:32 ok-Default-string kernel: [    6.327746] i915 display info: rawclk rate: 24000 kHz
+May 30 12:41:32 ok-Default-string kernel: [    6.356128] fbcon: i915drmfb (fb0) is primary device
+May 30 12:41:32 ok-Default-string kernel: [    6.356212] i915 0000:00:02.0: [drm] fb0: i915drmfb frame buffer device
+May 30 12:41:32 ok-Default-string kernel: [    6.356031] snd_hda_intel 0000:00:1f.3: bound 0000:00:02.0 (ops i915_audio_component_bind_ops [i915])
+May 30 12:41:32 ok-Default-string kernel: [    7.120194] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+May 30 12:41:33 ok-Default-string kernel: [    7.366178] iwlwifi 0000:02:00.0: Radio type=0x0-0x3-0x1
+May 30 12:41:56 ok-Default-string kernel: [   30.257677] warning: `agv_ui_node' uses wireless extensions which will stop working for Wi-Fi 7 hardware; use nl80211
+--- /var/log/auth.log ---
+May 30 10:23:21 ok-Default-string systemd-logind[740]: Failed to start session scope session-c2.scope: Transaction for session-c2.scope/start is destructive (systemd-poweroff.service has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c2.scope/start is destructive (systemd-poweroff.service has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 10:23:21 ok-Default-string systemd-logind[740]: Failed to start session scope session-c3.scope: Transaction for session-c3.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c3.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 10:23:21 ok-Default-string systemd-logind[740]: Failed to start session scope session-c4.scope: Transaction for session-c4.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c4.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 10:23:21 ok-Default-string systemd-logind[740]: Failed to start session scope session-c5.scope: Transaction for session-c5.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:21 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c5.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 10:23:55 ok-Default-string sshd[901]: Server listening on 0.0.0.0 port 22.
+May 30 10:23:55 ok-Default-string sshd[901]: Server listening on :: port 22.
+May 30 10:23:55 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 10:23:55 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 10:23:55 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 10:24:21 ok-Default-string dbus-daemon[711]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 10:26:55 ok-Default-string sshd[1907]: error: kex_exchange_identification: Connection closed by remote host
+May 30 10:26:55 ok-Default-string sshd[1907]: Connection closed by 192.168.4.2 port 57192
+May 30 10:26:55 ok-Default-string sshd[1908]: error: kex_exchange_identification: Connection closed by remote host
+May 30 10:26:55 ok-Default-string sshd[1908]: Connection closed by 192.168.4.2 port 57194
+May 30 10:27:29 ok-Default-string sshd[1909]: Accepted password for ok from 192.168.4.2 port 57201 ssh2
+May 30 10:27:29 ok-Default-string sshd[1909]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 10:27:29 ok-Default-string sudo:       ok : PWD=/home/ok ; USER=root ; COMMAND=/usr/bin/systemctl stop agv-full.service
+May 30 10:27:53 ok-Default-string sudo:       ok : PWD=/home/ok/agv_ws ; USER=root ; COMMAND=/usr/bin/systemctl start agv-full.service
+May 30 10:28:07 ok-Default-string sshd[1909]: pam_unix(sshd:session): session closed for user ok
+May 30 10:28:45 ok-Default-string sshd[2282]: Accepted password for ok from 192.168.4.2 port 57254 ssh2
+May 30 10:28:45 ok-Default-string sshd[2282]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 10:29:04 ok-Default-string sshd[2282]: pam_unix(sshd:session): session closed for user ok
+May 30 10:29:26 ok-Default-string sshd[2380]: Accepted password for ok from 192.168.4.2 port 57276 ssh2
+May 30 10:29:26 ok-Default-string sshd[2380]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 10:29:27 ok-Default-string sshd[2380]: pam_unix(sshd:session): session closed for user ok
+May 30 10:36:56 ok-Default-string sshd[821]: Server listening on 0.0.0.0 port 22.
+May 30 10:36:56 ok-Default-string sshd[821]: Server listening on :: port 22.
+May 30 10:36:56 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 10:36:56 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 10:36:56 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 10:37:22 ok-Default-string dbus-daemon[630]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 11:12:52 ok-Default-string sshd[913]: Server listening on 0.0.0.0 port 22.
+May 30 11:12:52 ok-Default-string sshd[913]: Server listening on :: port 22.
+May 30 11:12:52 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 11:12:52 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:12:52 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 11:13:18 ok-Default-string dbus-daemon[720]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 11:13:29 ok-Default-string sshd[1885]: error: kex_exchange_identification: Connection closed by remote host
+May 30 11:13:29 ok-Default-string sshd[1885]: Connection closed by 192.168.4.2 port 59099
+May 30 11:13:41 ok-Default-string sshd[1886]: Accepted password for ok from 192.168.4.2 port 59108 ssh2
+May 30 11:13:41 ok-Default-string sshd[1886]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:13:41 ok-Default-string sshd[1886]: pam_unix(sshd:session): session closed for user ok
+May 30 11:14:03 ok-Default-string sshd[1894]: Accepted password for ok from 192.168.4.2 port 51198 ssh2
+May 30 11:14:03 ok-Default-string sshd[1894]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:14:03 ok-Default-string sudo:       ok : PWD=/home/ok ; USER=root ; COMMAND=/usr/bin/systemctl stop agv-full.service
+May 30 11:14:07 ok-Default-string sshd[1894]: pam_unix(sshd:session): session closed for user ok
+May 30 11:14:24 ok-Default-string sshd[1915]: Accepted password for ok from 192.168.4.2 port 51209 ssh2
+May 30 11:14:24 ok-Default-string sshd[1915]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:14:26 ok-Default-string sshd[1915]: pam_unix(sshd:session): session closed for user ok
+May 30 11:14:43 ok-Default-string sshd[1922]: Accepted password for ok from 192.168.4.2 port 51214 ssh2
+May 30 11:14:43 ok-Default-string sshd[1922]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:15:01 ok-Default-string sshd[1922]: pam_unix(sshd:session): session closed for user ok
+May 30 11:15:20 ok-Default-string sshd[2002]: Accepted password for ok from 192.168.4.2 port 62000 ssh2
+May 30 11:15:20 ok-Default-string sshd[2002]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:15:21 ok-Default-string sudo:       ok : PWD=/home/ok ; USER=root ; COMMAND=/usr/bin/systemctl start agv-full.service
+May 30 11:15:36 ok-Default-string sshd[2002]: pam_unix(sshd:session): session closed for user ok
+May 30 11:16:00 ok-Default-string sshd[2295]: Accepted password for ok from 192.168.4.2 port 62046 ssh2
+May 30 11:16:00 ok-Default-string sshd[2295]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:16:03 ok-Default-string sshd[2296]: Accepted password for ok from 192.168.4.2 port 62047 ssh2
+May 30 11:16:03 ok-Default-string sshd[2296]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:16:03 ok-Default-string sshd[2295]: pam_unix(sshd:session): session closed for user ok
+May 30 11:16:22 ok-Default-string sshd[2296]: pam_unix(sshd:session): session closed for user ok
+May 30 11:48:09 ok-Default-string sshd[911]: Server listening on 0.0.0.0 port 22.
+May 30 11:48:09 ok-Default-string sshd[911]: Server listening on :: port 22.
+May 30 11:48:09 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 11:48:09 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:48:09 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 11:48:35 ok-Default-string dbus-daemon[724]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 11:49:06 ok-Default-string sshd[1902]: error: kex_exchange_identification: Connection closed by remote host
+May 30 11:49:06 ok-Default-string sshd[1902]: Connection closed by 192.168.4.2 port 55471
+May 30 11:49:21 ok-Default-string sshd[1905]: Accepted password for ok from 192.168.4.2 port 55476 ssh2
+May 30 11:49:21 ok-Default-string sshd[1905]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:49:21 ok-Default-string sshd[1905]: pam_unix(sshd:session): session closed for user ok
+May 30 11:49:45 ok-Default-string sshd[1912]: Accepted password for ok from 192.168.4.2 port 55520 ssh2
+May 30 11:49:45 ok-Default-string sshd[1912]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:49:46 ok-Default-string sudo:       ok : PWD=/home/ok ; USER=root ; COMMAND=/usr/bin/systemctl stop agv-full.service
+May 30 11:49:53 ok-Default-string sshd[1912]: pam_unix(sshd:session): session closed for user ok
+May 30 11:50:07 ok-Default-string sshd[1936]: Accepted password for ok from 192.168.4.2 port 55601 ssh2
+May 30 11:50:07 ok-Default-string sshd[1936]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:50:34 ok-Default-string sshd[1936]: pam_unix(sshd:session): session closed for user ok
+May 30 11:50:55 ok-Default-string sshd[2022]: Accepted password for ok from 192.168.4.2 port 55623 ssh2
+May 30 11:50:55 ok-Default-string sshd[2022]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:50:55 ok-Default-string sudo:       ok : PWD=/home/ok ; USER=root ; COMMAND=/usr/bin/systemctl start agv-full.service
+May 30 11:51:14 ok-Default-string sshd[2022]: pam_unix(sshd:session): session closed for user ok
+May 30 11:58:30 ok-Default-string sshd[816]: Server listening on 0.0.0.0 port 22.
+May 30 11:58:30 ok-Default-string sshd[816]: Server listening on :: port 22.
+May 30 11:58:30 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 11:58:30 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 11:58:30 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 11:58:56 ok-Default-string dbus-daemon[627]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start user service 'user@128.service', ignoring: Transaction for user@128.service/start is destructive (veritysetup.target has 'stop' job queued, but 'start' is included in transaction).
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c1.scope: Transaction for session-c1.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c1.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c2.scope: Transaction for session-c2.scope/start is destructive (shutdown.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c2.scope/start is destructive (shutdown.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c3.scope: Transaction for session-c3.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c3.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c4.scope: Transaction for session-c4.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c4.scope/start is destructive (user.slice has 'stop' job queued, but 'start' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c5.scope: Transaction for session-c5.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c5.scope/start is destructive (poweroff.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session opened for user gdm(uid=128) by (uid=0)
+May 30 12:12:15 ok-Default-string systemd-logind[643]: Failed to start session scope session-c6.scope: Transaction for session-c6.scope/start is destructive (shutdown.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_systemd(gdm-launch-environment:session): Failed to create session: Transaction for session-c6.scope/start is destructive (shutdown.target has 'start' job queued, but 'stop' is included in transaction).
+May 30 12:12:15 ok-Default-string gdm-launch-environment]: pam_unix(gdm-launch-environment:session): session closed for user gdm
+May 30 12:12:51 ok-Default-string sshd[811]: Server listening on 0.0.0.0 port 22.
+May 30 12:12:51 ok-Default-string sshd[811]: Server listening on :: port 22.
+May 30 12:12:51 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 12:12:51 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 12:12:51 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 12:13:17 ok-Default-string dbus-daemon[617]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 12:22:33 ok-Default-string sshd[901]: Server listening on 0.0.0.0 port 22.
+May 30 12:22:33 ok-Default-string sshd[901]: Server listening on :: port 22.
+May 30 12:22:33 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 12:22:33 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 12:22:33 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 12:22:59 ok-Default-string dbus-daemon[712]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 12:37:23 ok-Default-string sshd[912]: Server listening on 0.0.0.0 port 22.
+May 30 12:37:23 ok-Default-string sshd[912]: Server listening on :: port 22.
+May 30 12:37:23 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 12:37:23 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 12:37:23 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 12:37:40 ok-Default-string sshd[1579]: error: kex_exchange_identification: Connection closed by remote host
+May 30 12:37:40 ok-Default-string sshd[1579]: Connection closed by 192.168.4.2 port 50948
+May 30 12:37:49 ok-Default-string dbus-daemon[720]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 12:41:32 ok-Default-string sshd[911]: Server listening on 0.0.0.0 port 22.
+May 30 12:41:32 ok-Default-string sshd[911]: Server listening on :: port 22.
+May 30 12:41:32 ok-Default-string gdm-autologin]: gkr-pam: no password is available for user
+May 30 12:41:32 ok-Default-string gdm-autologin]: pam_unix(gdm-autologin:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 12:41:32 ok-Default-string gdm-autologin]: gkr-pam: gnome-keyring-daemon started properly
+May 30 12:41:40 ok-Default-string sshd[1570]: error: kex_exchange_identification: read: Connection reset by peer
+May 30 12:41:40 ok-Default-string sshd[1570]: Connection reset by 192.168.4.2 port 51158
+May 30 12:41:40 ok-Default-string sshd[1571]: Accepted password for ok from 192.168.4.2 port 51159 ssh2
+May 30 12:41:40 ok-Default-string sshd[1571]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+May 30 12:41:40 ok-Default-string sshd[1571]: pam_unix(sshd:session): session closed for user ok
+May 30 12:41:53 ok-Default-string sshd[1613]: error: kex_exchange_identification: Connection closed by remote host
+May 30 12:41:53 ok-Default-string sshd[1613]: Connection closed by 192.168.4.2 port 64699
+May 30 12:41:58 ok-Default-string dbus-daemon[719]: [system] Failed to activate service 'org.bluez': timed out (service_start_timeout=25000ms)
+May 30 12:42:22 ok-Default-string sshd[1913]: Accepted password for ok from 192.168.4.2 port 65238 ssh2
+May 30 12:42:22 ok-Default-string sshd[1913]: pam_unix(sshd:session): session opened for user ok(uid=1000) by (uid=0)
+
+===== STDERR =====
+
+EXIT 0

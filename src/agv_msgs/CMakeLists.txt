@@ -27,8 +27,11 @@ set(srv_files
     srv/SaveMap.srv
     srv/LoadMap.srv
     srv/ListTasks.srv
+    srv/ContinueTask.srv
     srv/SetNavSpeed.srv
+    srv/PlanRoute.srv
     srv/McuRpc.srv
+    srv/SetDockAlignmentMode.srv
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

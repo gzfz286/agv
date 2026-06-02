@@ -7,6 +7,7 @@ from rclpy.node import Node
 
 from .cabin_state import CabinStateStore
 from .http_server import ApiContext, ApiHttpServer
+from .mqtt_bridge_node import MqttBridgeRuntime
 from .task_store import TaskStore
 
 
@@ -35,6 +36,11 @@ class AgvApiNode(Node):
         self.declare_parameter("vehicle_id", "AGV-01")
         self.declare_parameter("map_id", "MAP_A")
         self.declare_parameter("bearer_token", "dev-token")
+        self.declare_parameter("mqtt_enabled", False)
+        self.declare_parameter("mqtt_broker_host", "127.0.0.1")
+        self.declare_parameter("mqtt_broker_port", 1883)
+        self.declare_parameter("mqtt_username", "")
+        self.declare_parameter("mqtt_password", "")
 
         cabins = CabinStateStore()
         vehicle_id = str(self.get_parameter("vehicle_id").value)
@@ -60,6 +66,19 @@ class AgvApiNode(Node):
         self._server.start()
         self.get_logger().info(f"AGV API listening on {host}:{port}")
 
+        self._mqtt_runtime = None
+        if _param_bool(self.get_parameter("mqtt_enabled").value):
+            self._mqtt_runtime = MqttBridgeRuntime(
+                ctx=self._ctx,
+                vehicle_id=vehicle_id,
+                broker_host=str(self.get_parameter("mqtt_broker_host").value),
+                broker_port=int(self.get_parameter("mqtt_broker_port").value),
+                username=str(self.get_parameter("mqtt_username").value),
+                password=str(self.get_parameter("mqtt_password").value),
+                logger=self.get_logger(),
+            )
+            self._mqtt_runtime.start()
+
     def _on_pose(self, msg: Pose2D) -> None:
         self._ctx.position = {
             "x": float(msg.x),
@@ -73,10 +92,19 @@ class AgvApiNode(Node):
     def destroy_node(self):
         try:
             server = getattr(self, "_server", None)
+            runtime = getattr(self, "_mqtt_runtime", None)
+            if runtime is not None:
+                runtime.stop()
             if server is not None:
                 server.stop()
         finally:
             super().destroy_node()
+
+
+def _param_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def main(args=None):

@@ -13,9 +13,13 @@ uint8_t actionTypeFromString(const std::string& s) {
     if (s == "close_door")  return A::TYPE_CLOSE_DOOR;
     if (s == "push_out" || s == "push") return A::TYPE_PUSH_OUT;
     if (s == "retract")     return A::TYPE_RETRACT;
+    if (s == "aux_push")   return A::TYPE_AUX_PUSH;
+    if (s == "aux_in")     return A::TYPE_AUX_IN;
     if (s == "rotate")      return A::TYPE_ROTATE;
     if (s == "wait_signal") return A::TYPE_WAIT_SIGNAL;
     if (s == "sound_cue")   return A::TYPE_SOUND_CUE;
+    if (s == "move_relative") return A::TYPE_MOVE_RELATIVE;
+    if (s == "wait_confirm") return A::TYPE_WAIT_CONFIRM;
     return A::TYPE_CUSTOM;
 }
 
@@ -76,6 +80,11 @@ std::vector<agv_msgs::msg::Task> TaskLoader::loadFromYaml(const std::string& pat
         for (const auto& wn : tn["waypoints"]) {
             agv_msgs::msg::Waypoint wp;
             wp.name = wn["name"] ? wn["name"].as<std::string>() : "";
+            const std::string semantic_node_id =
+                wn["semantic_node_id"] ? wn["semantic_node_id"].as<std::string>()
+                : wn["route_node_id"] ? wn["route_node_id"].as<std::string>()
+                : "";
+            if (!semantic_node_id.empty()) wp.name = semantic_node_id;
             if (wn["x"]) wp.pose.x = wn["x"].as<double>();
             if (wn["y"]) wp.pose.y = wn["y"].as<double>();
             if (wn["theta"]) wp.pose.theta = wn["theta"].as<double>();

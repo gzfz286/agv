@@ -1,4 +1,5 @@
 <RCC>
     <qresource prefix="/">
+        <file alias="assets/agv-t300-logistics.png">../assets/agv-t300-logistics.png</file>
     </qresource>
 </RCC>

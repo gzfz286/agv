@@ -26,8 +26,12 @@
 #include "agv_msgs/srv/save_map.hpp"
 #include "agv_msgs/srv/load_map.hpp"
 #include "agv_msgs/srv/list_tasks.hpp"
+#include "agv_msgs/srv/continue_task.hpp"
 #include "agv_msgs/srv/set_nav_speed.hpp"
 #include "agv_msgs/srv/mcu_rpc.hpp"
+#include "agv_msgs/srv/set_dock_alignment_mode.hpp"
+#include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/string.hpp"
 #include "std_srvs/srv/trigger.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 
@@ -50,6 +54,7 @@ public slots:
     void startTaskById(const QString& task_id);
     void startTask(const agv_msgs::msg::Task& task);
     void cancelTask(const QString& task_id);
+    void continueTask(const QString& task_id);
     void requestEStop();
     void requestClearEStop();
     void requestReturnHome();
@@ -62,8 +67,14 @@ public slots:
     void requestStartNavigation();
     void requestStopNavigation();
     void requestNavigationSpeedProfile(const QString& profile);
+    void requestReloadSemanticMap();
+    void setDiagnosticsDebug(bool enabled);
+    void setTofCollisionEnabled(bool enabled);
+    void setPhoneRemoteEnabled(bool enabled);
+    void setDockAlignmentMode(const QString& mode);
     void requestMcuRpc(const QString& request_json);
-    void sendDensoRpc(const QString& device, const QString& op, int id = 0, const QJsonObject& params = {});
+    void sendDensoRpc(const QString& device, const QString& op, int id = 0,
+                      const QJsonObject& params = {});
     bool publishNavGoal(double world_x, double world_y, double yaw_rad = 0.0);
     void refreshTaskList();
     // Best-effort call to the wheel driver's /wheel_set_enable SetBool
@@ -73,7 +84,17 @@ public slots:
 
 signals:
     void notification(const QString& level, const QString& message);
+    void mappingStartResult(bool success, const QString& message);
+    void mappingStopResult(bool success, const QString& message);
     void navigationStartResult(bool success, const QString& message);
+    void diagnosticsModeChanged(const QString& mode);
+    void diagnosticsModeSetResult(bool success, const QString& message);
+    void tofCollisionEnabledChanged(bool enabled);
+    void tofCollisionSetResult(bool success, const QString& message);
+    void phoneRemoteEnabledChanged(bool enabled);
+    void phoneRemoteSetResult(bool success, const QString& message);
+    void dockAlignmentModeChanged(const QString& mode);
+    void dockAlignmentModeSetResult(bool success, const QString& message);
     void mcuRpcResult(bool success, const QString& response_json, const QString& detail);
 
 private:
@@ -92,6 +113,10 @@ private:
     rclcpp::Subscription<agv_msgs::msg::RobotMode>::SharedPtr        sub_mode_;
     rclcpp::Subscription<agv_msgs::msg::TaskStatus>::SharedPtr       sub_task_;
     rclcpp::Subscription<geometry_msgs::msg::Pose2D>::SharedPtr      sub_pose_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_diagnostics_mode_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_dock_alignment_mode_;
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_tof_collision_enabled_;
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_phone_remote_enabled_;
 
     // Publishers
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr          pub_cmdvel_;
@@ -103,6 +128,7 @@ private:
     rclcpp::Client<agv_msgs::srv::StartTask>::SharedPtr              cli_start_task_;
     rclcpp::Client<agv_msgs::srv::CancelTask>::SharedPtr             cli_cancel_task_;
     rclcpp::Client<agv_msgs::srv::ListTasks>::SharedPtr              cli_list_tasks_;
+    rclcpp::Client<agv_msgs::srv::ContinueTask>::SharedPtr           cli_continue_task_;
     rclcpp::Client<agv_msgs::srv::SaveMap>::SharedPtr                cli_save_map_;
     rclcpp::Client<agv_msgs::srv::LoadMap>::SharedPtr                cli_load_map_;
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_estop_;
@@ -112,8 +138,13 @@ private:
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_start_nav_;
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_stop_nav_;
     rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_wheel_estop_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr                cli_reload_semantic_map_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_wheel_enable_;
     rclcpp::Client<agv_msgs::srv::SetNavSpeed>::SharedPtr            cli_set_nav_speed_;
+    rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_diagnostics_debug_;
+    rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_tof_collision_enabled_;
+    rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_phone_remote_enabled_;
+    rclcpp::Client<agv_msgs::srv::SetDockAlignmentMode>::SharedPtr   cli_set_dock_alignment_mode_;
     rclcpp::Client<agv_msgs::srv::McuRpc>::SharedPtr                 cli_mcu_rpc_;
 
     // TF lookup for map -> base_link (map-frame pose for UI). Comes online

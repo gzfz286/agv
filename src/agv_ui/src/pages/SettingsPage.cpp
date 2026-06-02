@@ -1,22 +1,25 @@
 #include "agv_ui/pages/SettingsPage.h"
-#include "agv_ui/widgets/TouchButton.h"
-#include "agv_ui/widgets/ConfirmDialog.h"
-#include "agv_ui/Theme.h"
+
 #include "agv_ui/RosBridge.h"
+#include "agv_ui/Theme.h"
+#include "agv_ui/pages/HardwareConfigPage.h"
+#include "agv_ui/pages/MapEditorPage.h"
+#include "agv_ui/pages/NewMapPage.h"
+#include "agv_ui/pages/TaskEditorPage.h"
+#include "agv_ui/widgets/ConfirmDialog.h"
+#include "agv_ui/widgets/TouchButton.h"
 
 #include <QApplication>
-#include <QCheckBox>
 #include <QFile>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHostInfo>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QLabel>
 #include <QNetworkInterface>
-#include <QSpinBox>
+#include <QScrollArea>
+#include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace agv::ui {
@@ -29,9 +32,9 @@ QString readVersion() {
     if (!f.open(QFile::ReadOnly)) {
         QFile f2("VERSION");
         if (!f2.open(QFile::ReadOnly)) return "P1.0";
-        return QString::fromUtf8(f2.readAll().left(64));
+        return QString::fromUtf8(f2.readAll().left(64)).trimmed();
     }
-    return QString::fromUtf8(f.readAll().left(64));
+    return QString::fromUtf8(f.readAll().left(64)).trimmed();
 }
 
 QString primaryIp() {
@@ -40,137 +43,188 @@ QString primaryIp() {
             return a.toString();
         }
     }
-    return "无";
+    return QString::fromUtf8("无");
 }
 
 QFrame* makeRowCard(const QString& key, const QString& val) {
     auto* card = new QFrame;
-    card->setStyleSheet(QString("background:%1; border-radius:10px;")
-        .arg(QColor("#f1f5f9").name()));
+    card->setStyleSheet("background:#f8fafc; border-radius:8px;");
     auto* lay = new QHBoxLayout(card);
-    lay->setContentsMargins(14, 12, 14, 12);
+    lay->setContentsMargins(10, 8, 10, 8);
     auto* k = new QLabel(key);
-    k->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
     auto* v = new QLabel(val);
+    k->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
     v->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
     v->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     lay->addWidget(k);
     lay->addWidget(v, 1);
     return card;
 }
-
-QSpinBox* makeSpin(int min, int max, int value) {
-    auto* spin = new QSpinBox;
-    spin->setRange(min, max);
-    spin->setValue(value);
-    spin->setMinimumHeight(38);
-    spin->setButtonSymbols(QAbstractSpinBox::PlusMinus);
-    spin->setStyleSheet(QString("QSpinBox { background:#ffffff; border:1px solid %1; border-radius:6px; padding:4px; }")
-        .arg(kBorder.name()));
-    return spin;
-}
-
-QCheckBox* makeCheck(const QString& text, bool checked = false) {
-    auto* check = new QCheckBox(text);
-    check->setChecked(checked);
-    check->setMinimumHeight(32);
-    return check;
-}
-
-int maskFromChecks(const std::array<QCheckBox*, 4>& checks) {
-    int mask = 0;
-    for (int i = 0; i < static_cast<int>(checks.size()); ++i) {
-        if (checks[i] && checks[i]->isChecked()) {
-            mask |= (1 << i);
-        }
-    }
-    return mask;
-}
-
-void setChecksFromMask(const std::array<QCheckBox*, 4>& checks, int mask) {
-    for (int i = 0; i < static_cast<int>(checks.size()); ++i) {
-        if (checks[i]) {
-            checks[i]->setChecked((mask & (1 << i)) != 0);
-        }
-    }
-}
 } // namespace
 
 SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
     : QWidget(parent), bridge_(bridge) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(20, 20, 20, 20);
-    root->setSpacing(kCardGap);
+    root->setContentsMargins(16, 14, 16, 14);
+    root->setSpacing(10);
+
+    auto* header = new QHBoxLayout;
+    header->setSpacing(12);
+    auto* btnBack = new TouchButton(QString::fromUtf8("返回主界面"), TouchButton::Ghost);
+    btnBack->setIconText(QString::fromUtf8("←"));
+    btnBack->setMinimumWidth(156);
+    btnBack->setMinimumHeight(48);
+    auto* title = new QLabel(QString::fromUtf8("设置"));
+    title->setFont(fontTitle());
+    title->setStyleSheet(QString("color:%1;").arg(kText.name()));
+    header->addWidget(btnBack);
+    header->addWidget(title, 1);
+    root->addLayout(header);
+
+    auto* tabs = new QTabWidget;
+    tabs->setDocumentMode(true);
+    tabs->setStyleSheet(QString(
+        "QTabWidget::pane { border:0; background:transparent; }"
+        "QTabBar::tab { min-width:132px; min-height:48px; padding:0 14px;"
+        " color:%1; background:#e2e8f0; border-radius:8px; margin-right:6px;"
+        " font-size:17px; font-weight:600; }"
+        "QTabBar::tab:selected { color:white; background:%2; }")
+        .arg(kText.name(), kAccent.name()));
+
+    hardware_page_ = new HardwareConfigPage(bridge_);
+    map_editor_ = new MapEditorPage(bridge_);
+    new_map_page_ = new NewMapPage(bridge_);
+    task_editor_ = new TaskEditorPage(bridge_);
+    tabs->addTab(buildSystemTab(), QString::fromUtf8("⚙ 系统"));
+    tabs->addTab(hardware_page_, QString::fromUtf8("⚙ 硬件配置"));
+    tabs->addTab(map_editor_, QString::fromUtf8("▧ 地图编辑"));
+    tabs->addTab(new_map_page_, QString::fromUtf8("＋ 新建地图"));
+    tabs->addTab(task_editor_, QString::fromUtf8("☑ 任务项"));
+    root->addWidget(tabs, 1);
+
+    connect(new_map_page_, &NewMapPage::mapSaved,
+            map_editor_, &MapEditorPage::reloadMaps);
+    connect(new_map_page_, &NewMapPage::mapSaved, this, [this]() {
+        QTimer::singleShot(1500, map_editor_, &MapEditorPage::reloadMaps);
+    });
+    connect(tabs, &QTabWidget::currentChanged, this, [this, tabs](int index) {
+        if (index == tabs->indexOf(map_editor_)) map_editor_->reloadMaps();
+    });
+    if (bridge_) {
+        connect(bridge_, &RosBridge::diagnosticsModeChanged,
+                this, &SettingsPage::updateDiagnosticsMode);
+        connect(bridge_, &RosBridge::diagnosticsModeSetResult,
+                this, &SettingsPage::onDiagnosticsModeSetResult);
+        connect(bridge_, &RosBridge::dockAlignmentModeChanged,
+                this, &SettingsPage::updateDockAlignmentMode);
+        connect(bridge_, &RosBridge::dockAlignmentModeSetResult,
+                this, &SettingsPage::onDockAlignmentModeSetResult);
+        connect(bridge_, &RosBridge::tofCollisionEnabledChanged,
+                this, &SettingsPage::updateTofCollisionEnabled);
+        connect(bridge_, &RosBridge::tofCollisionSetResult,
+                this, &SettingsPage::onTofCollisionSetResult);
+        connect(bridge_, &RosBridge::phoneRemoteEnabledChanged,
+                this, &SettingsPage::updatePhoneRemoteEnabled);
+        connect(bridge_, &RosBridge::phoneRemoteSetResult,
+                this, &SettingsPage::onPhoneRemoteSetResult);
+    }
+    connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
+}
+
+QWidget* SettingsPage::buildSystemTab() {
+    auto* page = new QWidget;
+    auto* root = new QVBoxLayout(page);
+    root->setContentsMargins(0, 8, 0, 0);
+    root->setSpacing(0);
+
+    auto* scroll = new QScrollArea;
+    scroll->setObjectName("systemSettingsScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setStyleSheet("QScrollArea#systemSettingsScroll { background:transparent; border:0; }");
+
+    auto* content = new QWidget;
+    content->setStyleSheet("background:transparent;");
+    auto* grid = new QGridLayout(content);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(10);
+    grid->setVerticalSpacing(0);
+    auto* leftColumn = new QVBoxLayout;
+    auto* rightColumn = new QVBoxLayout;
+    leftColumn->setSpacing(8);
+    rightColumn->setSpacing(8);
+    leftColumn->setContentsMargins(0, 0, 0, 0);
+    rightColumn->setContentsMargins(0, 0, 0, 0);
+    grid->addLayout(leftColumn, 0, 0);
+    grid->addLayout(rightColumn, 0, 1);
+    grid->setColumnStretch(0, 1);
+    grid->setColumnStretch(1, 1);
+    scroll->setWidget(content);
+    root->addWidget(scroll, 1);
 
     auto* infoCard = new QFrame;
     infoCard->setStyleSheet(qssCard());
     auto* infoLay = new QVBoxLayout(infoCard);
-    infoLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
-    infoLay->setSpacing(10);
-    auto* hd = new QLabel("系统信息");
+    infoLay->setContentsMargins(12, 10, 12, 10);
+    infoLay->setSpacing(6);
+    auto* hd = new QLabel(QString::fromUtf8("系统信息"));
     hd->setFont(fontHeadline());
     infoLay->addWidget(hd);
-    infoLay->addWidget(makeRowCard("软件版本", readVersion().split('\n').first()));
-    infoLay->addWidget(makeRowCard("主机名", QHostInfo::localHostName()));
-    infoLay->addWidget(makeRowCard("IP 地址", primaryIp()));
-    infoLay->addWidget(makeRowCard("ROS 命名空间", "/"));
-    root->addWidget(infoCard);
+    infoLay->addWidget(makeRowCard(QString::fromUtf8("软件版本"), readVersion().split('\n').first()));
+    infoLay->addWidget(makeRowCard(QString::fromUtf8("主机名"), QHostInfo::localHostName()));
+    infoLay->addWidget(makeRowCard(QString::fromUtf8("IP 地址"), primaryIp()));
+    infoLay->addWidget(makeRowCard(QString::fromUtf8("ROS 命名空间"), "/"));
+    leftColumn->addWidget(infoCard);
 
     auto* speedCard = new QFrame;
     speedCard->setStyleSheet(qssCard());
     auto* speedLay = new QVBoxLayout(speedCard);
-    speedLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
-    speedLay->setSpacing(10);
-    auto* speedHd = new QLabel("导航速度");
+    speedLay->setContentsMargins(12, 10, 12, 10);
+    speedLay->setSpacing(8);
+    auto* speedHd = new QLabel(QString::fromUtf8("导航速度"));
     speedHd->setFont(fontHeadline());
     speedLay->addWidget(speedHd);
     auto* speedRow = new QHBoxLayout;
-    speedRow->setSpacing(10);
-    auto* btnSlow = new TouchButton("低速", TouchButton::Ghost);
-    auto* btnStandard = new TouchButton("标准", TouchButton::Primary);
-    auto* btnFast = new TouchButton("快速", TouchButton::Ghost);
-    btnSlow->setMinimumHeight(kButtonHBig);
-    btnStandard->setMinimumHeight(kButtonHBig);
-    btnFast->setMinimumHeight(kButtonHBig);
+    auto* btnSlow = new TouchButton(QString::fromUtf8("低速"), TouchButton::Ghost);
+    auto* btnStandard = new TouchButton(QString::fromUtf8("标准"), TouchButton::Primary);
+    auto* btnFast = new TouchButton(QString::fromUtf8("快速"), TouchButton::Ghost);
+    btnSlow->setIconText(QString::fromUtf8("−"));
+    btnStandard->setIconText(QString::fromUtf8("●"));
+    btnFast->setIconText(QString::fromUtf8("+"));
+    for (auto* btn : {btnSlow, btnStandard, btnFast}) btn->setMinimumHeight(kButtonHBig);
     speedRow->addWidget(btnSlow, 1);
     speedRow->addWidget(btnStandard, 1);
     speedRow->addWidget(btnFast, 1);
     speedLay->addLayout(speedRow);
-    speedLay->addWidget(makeRowCard("当前默认", "标准: 0.38 m/s"));
-    root->addWidget(speedCard);
-
-    root->addWidget(makeHardwareConfigCard());
+    leftColumn->addWidget(speedCard);
+    rightColumn->addWidget(buildDockAlignmentModeCard());
+    rightColumn->addWidget(buildPhoneRemoteCard());
+    rightColumn->addWidget(buildTofCollisionCard());
+    rightColumn->addWidget(buildDiagnosticsModeCard());
 
     auto* sysCard = new QFrame;
     sysCard->setStyleSheet(qssCard());
     auto* sysLay = new QVBoxLayout(sysCard);
-    sysLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
-    sysLay->setSpacing(10);
-    auto* hd2 = new QLabel("系统操作");
-    hd2->setFont(fontHeadline());
-    sysLay->addWidget(hd2);
+    sysLay->setContentsMargins(12, 10, 12, 10);
+    sysLay->setSpacing(8);
+    auto* sysHd = new QLabel(QString::fromUtf8("系统操作"));
+    sysHd->setFont(fontHeadline());
+    sysLay->addWidget(sysHd);
     auto* row = new QHBoxLayout;
-    row->setSpacing(10);
-    auto* btnRestart = new TouchButton("重启 UI", TouchButton::Ghost);
-    auto* btnExit = new TouchButton("退出程序", TouchButton::Danger);
+    auto* btnRestart = new TouchButton(QString::fromUtf8("重启 UI"), TouchButton::Ghost);
+    auto* btnExit = new TouchButton(QString::fromUtf8("退出程序"), TouchButton::Danger);
+    btnRestart->setIconText(QString::fromUtf8("↻"));
+    btnExit->setIconText(QString::fromUtf8("⏻"));
     btnRestart->setMinimumHeight(kButtonHBig);
     btnExit->setMinimumHeight(kButtonHBig);
     row->addWidget(btnRestart, 1);
     row->addWidget(btnExit, 1);
     sysLay->addLayout(row);
-    root->addWidget(sysCard);
-    root->addStretch(1);
+    leftColumn->addWidget(sysCard);
+    leftColumn->addStretch(1);
+    rightColumn->addStretch(1);
 
-    connect(btnRestart, &TouchButton::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "重启", "确认重启 UI 程序?")) {
-            qApp->exit(42);
-        }
-    });
-    connect(btnExit, &TouchButton::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "退出", "确认退出程序?")) {
-            qApp->quit();
-        }
-    });
     connect(btnSlow, &TouchButton::clicked, this, [this]() {
         if (bridge_) bridge_->requestNavigationSpeedProfile("slow");
     });
@@ -180,257 +234,305 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
     connect(btnFast, &TouchButton::clicked, this, [this]() {
         if (bridge_) bridge_->requestNavigationSpeedProfile("fast");
     });
-    if (bridge_) {
-        connect(bridge_, &RosBridge::mcuRpcResult,
-                this, &SettingsPage::onMcuRpcResult);
-    }
-    loadHardwareDefaults();
+    connect(btnRestart, &TouchButton::clicked, this, []() {
+        if (ConfirmDialog::ask(nullptr, QString::fromUtf8("重启"), QString::fromUtf8("确认重启 UI 程序?"))) {
+            qApp->exit(42);
+        }
+    });
+    connect(btnExit, &TouchButton::clicked, this, []() {
+        if (ConfirmDialog::ask(nullptr, QString::fromUtf8("退出"), QString::fromUtf8("确认退出程序?"))) {
+            qApp->quit();
+        }
+    });
+    return page;
 }
 
-QFrame* SettingsPage::makeHardwareConfigCard() {
+QWidget* SettingsPage::buildDockAlignmentModeCard() {
     auto* card = new QFrame;
     card->setStyleSheet(qssCard());
-    auto* outer = new QVBoxLayout(card);
-    outer->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
-    outer->setSpacing(10);
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
 
-    auto* hd = new QLabel("电装箱体配置");
+    auto* hd = new QLabel(QString::fromUtf8("对接模式"));
     hd->setFont(fontHeadline());
-    outer->addWidget(hd);
+    lay->addWidget(hd);
 
-    auto* grid = new QGridLayout;
-    grid->setHorizontalSpacing(12);
-    grid->setVerticalSpacing(8);
-    auto addSpinRow = [grid](int row, int col, const QString& label, QSpinBox*& spin,
-                             int min, int max, int value) {
-        auto* name = new QLabel(label);
-        name->setStyleSheet(QString("color:%1; font-weight:600;").arg(kTextDim.name()));
-        spin = makeSpin(min, max, value);
-        grid->addWidget(name, row, col * 2);
-        grid->addWidget(spin, row, col * 2 + 1);
-    };
+    dock_alignment_mode_label_ = new QLabel(QString::fromUtf8("测距 + 反光"));
+    dock_alignment_mode_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    lay->addWidget(dock_alignment_mode_label_);
 
-    addSpinRow(0, 0, "RS485_1", denso_.rs485_drive_uart, 1, 5, 1);
-    addSpinRow(0, 1, "RS485_2", denso_.rs485_tof_uart, 1, 5, 2);
-    addSpinRow(1, 0, "上门地址", denso_.door_upper_addr, 1, 247, 1);
-    addSpinRow(1, 1, "下门地址", denso_.door_lower_addr, 1, 247, 2);
-    addSpinRow(2, 0, "X 地址", denso_.xyz_x_addr, 1, 247, 11);
-    addSpinRow(2, 1, "Y 地址", denso_.xyz_y_addr, 1, 247, 12);
-    addSpinRow(3, 0, "Z1 地址", denso_.xyz_z1_addr, 1, 247, 13);
-    addSpinRow(3, 1, "Z2 地址", denso_.xyz_z2_addr, 1, 247, 14);
-    addSpinRow(4, 0, "箱体末端 TOF 地址", denso_.tof_cabin_end_addr, 1, 247, 31);
-    addSpinRow(4, 1, "公共无刷速度", denso_.bldc_speed_mv, 0, 60000, 1200);
-    addSpinRow(5, 0, "TOF有料 mm", denso_.tof_present_mm, 0, 5000, 180);
-    addSpinRow(5, 1, "TOF完全到位 mm", denso_.tof_full_mm, 0, 5000, 80);
-    addSpinRow(6, 0, "TOF清空 mm", denso_.tof_clear_mm, 0, 5000, 350);
-    addSpinRow(6, 1, "稳定采样", denso_.stable_samples, 1, 100, 3);
-    outer->addLayout(grid);
-
-    auto* polarityGrid = new QGridLayout;
-    polarityGrid->setHorizontalSpacing(12);
-    polarityGrid->setVerticalSpacing(6);
-    const QStringList homeLabels = {"X原点", "Y原点", "Z1原点", "Z2原点"};
-    const QStringList dirLabels = {"X方向反转", "Y方向反转", "Z1方向反转", "Z2方向反转"};
-    for (int i = 0; i < 4; ++i) {
-        denso_.home_polarity[i] = makeCheck(homeLabels[i], false);
-        denso_.roller_dir_invert[i] = makeCheck(dirLabels[i], false);
-        polarityGrid->addWidget(denso_.home_polarity[i], i / 2, (i % 2) * 2);
-        polarityGrid->addWidget(denso_.roller_dir_invert[i], i / 2, (i % 2) * 2 + 1);
+    auto* row = new QHBoxLayout;
+    dock_alignment_laser_btn_ = new TouchButton(QString::fromUtf8("激光测距"), TouchButton::Ghost);
+    dock_alignment_reflector_btn_ = new TouchButton(QString::fromUtf8("反光板"), TouchButton::Ghost);
+    dock_alignment_hybrid_btn_ = new TouchButton(QString::fromUtf8("测距 + 反光"), TouchButton::Primary);
+    dock_alignment_laser_btn_->setIconText(QString::fromUtf8("L"));
+    dock_alignment_reflector_btn_->setIconText(QString::fromUtf8("R"));
+    dock_alignment_hybrid_btn_->setIconText(QString::fromUtf8("H"));
+    for (auto* btn : {dock_alignment_laser_btn_, dock_alignment_reflector_btn_, dock_alignment_hybrid_btn_}) {
+        btn->setMinimumHeight(kButtonHBig);
     }
-    outer->addLayout(polarityGrid);
+    row->addWidget(dock_alignment_laser_btn_, 1);
+    row->addWidget(dock_alignment_reflector_btn_, 1);
+    row->addWidget(dock_alignment_hybrid_btn_, 1);
+    lay->addLayout(row);
 
-    auto* tofRow = new QHBoxLayout;
-    tofRow->setSpacing(10);
-    auto* btnReadTof = new TouchButton("读取 TOF", TouchButton::Ghost);
-    btnReadTof->setMinimumHeight(kButtonHBig);
-    tofRow->addWidget(btnReadTof);
-    tofRow->addWidget(new QLabel("箱体末端 TOF"));
-    tof_distance_labels_[0] = new QLabel("--");
-    tof_distance_labels_[0]->setMinimumHeight(30);
-    tof_distance_labels_[0]->setStyleSheet(QString("color:%1; background:#f8fafc; border:1px solid %2; border-radius:6px; padding:4px 8px;")
-        .arg(kText.name(), kBorder.name()));
-    tofRow->addWidget(tof_distance_labels_[0]);
-    tofRow->addStretch(1);
-    outer->addLayout(tofRow);
+    auto* hint = new QLabel(QString::fromUtf8("对接充电桩、物流柜和取放料台时使用；测距 + 反光模式由反光板识别目标，再用左右测距做末端平行和距离闭环。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
 
-    auto* buttons = new QHBoxLayout;
-    buttons->setSpacing(10);
-    auto* btnRead = new TouchButton("读取下位机配置", TouchButton::Ghost);
-    auto* btnSave = new TouchButton("保存到下位机 Flash", TouchButton::Primary);
-    auto* btnDefaults = new TouchButton("恢复默认", TouchButton::Warning);
-    auto* btnReset = new TouchButton("重启下位机", TouchButton::Danger);
-    buttons->addWidget(btnRead, 1);
-    buttons->addWidget(btnSave, 1);
-    buttons->addWidget(btnDefaults, 1);
-    buttons->addWidget(btnReset, 1);
-    outer->addLayout(buttons);
-
-    connect(btnRead, &TouchButton::clicked, this, &SettingsPage::requestHardwareConfig);
-    connect(btnSave, &TouchButton::clicked, this, &SettingsPage::saveHardwareConfig);
-    connect(btnDefaults, &TouchButton::clicked, this, &SettingsPage::restoreHardwareDefaults);
-    connect(btnReset, &TouchButton::clicked, this, &SettingsPage::restartLowerComputer);
-    connect(btnReadTof, &TouchButton::clicked, this, &SettingsPage::requestTofSnapshot);
-
+    connect(dock_alignment_laser_btn_, &TouchButton::clicked, this, [this]() {
+        setDockAlignmentMode("laser_range");
+    });
+    connect(dock_alignment_reflector_btn_, &TouchButton::clicked, this, [this]() {
+        setDockAlignmentMode("reflector");
+    });
+    connect(dock_alignment_hybrid_btn_, &TouchButton::clicked, this, [this]() {
+        setDockAlignmentMode("hybrid");
+    });
+    updateDockAlignmentMode("hybrid");
     return card;
 }
 
-void SettingsPage::loadHardwareDefaults() {
-    if (denso_.rs485_drive_uart) denso_.rs485_drive_uart->setValue(1);
-    if (denso_.rs485_tof_uart) denso_.rs485_tof_uart->setValue(2);
-    if (denso_.door_upper_addr) denso_.door_upper_addr->setValue(1);
-    if (denso_.door_lower_addr) denso_.door_lower_addr->setValue(2);
-    if (denso_.xyz_x_addr) denso_.xyz_x_addr->setValue(11);
-    if (denso_.xyz_y_addr) denso_.xyz_y_addr->setValue(12);
-    if (denso_.xyz_z1_addr) denso_.xyz_z1_addr->setValue(13);
-    if (denso_.xyz_z2_addr) denso_.xyz_z2_addr->setValue(14);
-    if (denso_.tof_cabin_end_addr) denso_.tof_cabin_end_addr->setValue(31);
-    if (denso_.bldc_speed_mv) denso_.bldc_speed_mv->setValue(1200);
-    if (denso_.tof_present_mm) denso_.tof_present_mm->setValue(180);
-    if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(80);
-    if (denso_.tof_clear_mm) denso_.tof_clear_mm->setValue(350);
-    if (denso_.stable_samples) denso_.stable_samples->setValue(3);
-    setChecksFromMask(denso_.home_polarity, 0);
-    setChecksFromMask(denso_.roller_dir_invert, 0);
-    for (auto* label : tof_distance_labels_) {
-        if (label) label->setText("--");
+QWidget* SettingsPage::buildPhoneRemoteCard() {
+    auto* card = new QFrame;
+    card->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
+
+    auto* hd = new QLabel(QString::fromUtf8("手机 WiFi 遥控"));
+    hd->setFont(fontHeadline());
+    lay->addWidget(hd);
+
+    auto* row = new QHBoxLayout;
+    phone_remote_label_ = new QLabel(QString::fromUtf8("已关闭"));
+    phone_remote_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    phone_remote_toggle_btn_ = new TouchButton(QString::fromUtf8("开启遥控"), TouchButton::Ghost);
+    phone_remote_toggle_btn_->setIconText(QString::fromUtf8("W"));
+    phone_remote_toggle_btn_->setMinimumHeight(kButtonHBig);
+    phone_remote_toggle_btn_->setMinimumWidth(168);
+    row->addWidget(phone_remote_label_, 1);
+    row->addWidget(phone_remote_toggle_btn_);
+    lay->addLayout(row);
+
+    auto* url = new QLabel(QString("http://%1:8088").arg(primaryIp()));
+    url->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kAccent.name()));
+    lay->addWidget(url);
+
+    auto* hint = new QLabel(QString::fromUtf8("用手机连接同一 WiFi 后打开上方地址；关闭后手机页面不能控制车辆。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
+
+    connect(phone_remote_toggle_btn_, &TouchButton::clicked,
+            this, &SettingsPage::togglePhoneRemote);
+    updatePhoneRemoteEnabled(false);
+    return card;
+}
+
+QWidget* SettingsPage::buildTofCollisionCard() {
+    auto* card = new QFrame;
+    card->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
+
+    auto* hd = new QLabel(QString::fromUtf8("底盘 TOF 防撞"));
+    hd->setFont(fontHeadline());
+    lay->addWidget(hd);
+
+    auto* row = new QHBoxLayout;
+    tof_collision_label_ = new QLabel(QString::fromUtf8("已开启"));
+    tof_collision_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    tof_collision_toggle_btn_ = new TouchButton(QString::fromUtf8("关闭防撞"), TouchButton::Ghost);
+    tof_collision_toggle_btn_->setIconText(QString::fromUtf8("T"));
+    tof_collision_toggle_btn_->setMinimumHeight(kButtonHBig);
+    tof_collision_toggle_btn_->setMinimumWidth(168);
+    row->addWidget(tof_collision_label_, 1);
+    row->addWidget(tof_collision_toggle_btn_);
+    lay->addLayout(row);
+
+    auto* hint = new QLabel(QString::fromUtf8("仅用于底盘 TOF 现场调试；关闭后急停、硬件急停和硬件健康停车仍然生效。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
+
+    connect(tof_collision_toggle_btn_, &TouchButton::clicked,
+            this, &SettingsPage::toggleTofCollision);
+    updateTofCollisionEnabled(true);
+    return card;
+}
+
+void SettingsPage::updateDockAlignmentMode(const QString& mode) {
+    const QString normalized = mode.trimmed().toLower();
+    dock_alignment_mode_ = (normalized == "laser_range" || normalized == "reflector" || normalized == "hybrid")
+        ? normalized
+        : QString::fromUtf8("hybrid");
+    const bool laser = dock_alignment_mode_ == "laser_range";
+    const bool reflector = dock_alignment_mode_ == "reflector";
+    const bool hybrid = dock_alignment_mode_ == "hybrid";
+    if (dock_alignment_mode_label_) {
+        QString label = QString::fromUtf8("测距 + 反光");
+        if (laser) label = QString::fromUtf8("激光测距");
+        if (reflector) label = QString::fromUtf8("反光板");
+        dock_alignment_mode_label_->setText(label);
+    }
+    if (dock_alignment_laser_btn_) {
+        dock_alignment_laser_btn_->setVariant(laser ? TouchButton::Primary : TouchButton::Ghost);
+        dock_alignment_laser_btn_->setEnabled(true);
+    }
+    if (dock_alignment_reflector_btn_) {
+        dock_alignment_reflector_btn_->setVariant(reflector ? TouchButton::Primary : TouchButton::Ghost);
+        dock_alignment_reflector_btn_->setEnabled(true);
+    }
+    if (dock_alignment_hybrid_btn_) {
+        dock_alignment_hybrid_btn_->setVariant(hybrid ? TouchButton::Primary : TouchButton::Ghost);
+        dock_alignment_hybrid_btn_->setEnabled(true);
     }
 }
 
-void SettingsPage::requestHardwareConfig() {
-    if (!bridge_) return;
-    if (!beginMcuRpcAction("get")) return;
-    bridge_->sendDensoRpc("config", "get");
-}
-
-void SettingsPage::saveHardwareConfig() {
-    if (!bridge_ || !denso_.rs485_drive_uart) return;
-    if (!beginMcuRpcAction("save_denso_config")) return;
-    QJsonObject root;
-    root["cmd"] = "rpc";
-    root["device"] = "config";
-    root["op"] = "set";
-    root["rs485_drive_uart"] = denso_.rs485_drive_uart->value();
-    root["rs485_tof_uart"] = denso_.rs485_tof_uart->value();
-    root["door_upper_addr"] = denso_.door_upper_addr->value();
-    root["door_lower_addr"] = denso_.door_lower_addr->value();
-    root["xyz_x_addr"] = denso_.xyz_x_addr->value();
-    root["xyz_y_addr"] = denso_.xyz_y_addr->value();
-    root["xyz_z1_addr"] = denso_.xyz_z1_addr->value();
-    root["xyz_z2_addr"] = denso_.xyz_z2_addr->value();
-    QJsonArray xyz_addr;
-    xyz_addr.append(denso_.xyz_x_addr->value());
-    xyz_addr.append(denso_.xyz_y_addr->value());
-    xyz_addr.append(denso_.xyz_z1_addr->value());
-    xyz_addr.append(denso_.xyz_z2_addr->value());
-    root["xyz_addr"] = xyz_addr;
-    root["tof_cabin_end_addr"] = denso_.tof_cabin_end_addr->value();
-    root["bldc_speed_mv"] = denso_.bldc_speed_mv->value();
-    root["tof_present_mm"] = denso_.tof_present_mm->value();
-    root["tof_full_mm"] = denso_.tof_full_mm->value();
-    root["tof_clear_mm"] = denso_.tof_clear_mm->value();
-    root["stable_samples"] = denso_.stable_samples->value();
-    root["home_polarity_mask"] = maskFromChecks(denso_.home_polarity);
-    root["roller_dir_invert_mask"] = maskFromChecks(denso_.roller_dir_invert);
-    bridge_->requestMcuRpc(QString::fromUtf8(
-        QJsonDocument(root).toJson(QJsonDocument::Compact)));
-}
-
-void SettingsPage::restoreHardwareDefaults() {
-    loadHardwareDefaults();
-    if (!bridge_) return;
-    if (!beginMcuRpcAction("defaults")) return;
-    bridge_->sendDensoRpc("config", "defaults");
-}
-
-void SettingsPage::restartLowerComputer() {
-    if (!bridge_) return;
-    if (!ConfirmDialog::ask(this, "重启下位机", "确认重启下位机控制板?")) return;
-    if (!beginMcuRpcAction("reset")) return;
-    bridge_->sendDensoRpc("system", "reset");
-}
-
-void SettingsPage::requestTofSnapshot() {
-    if (!bridge_) return;
-    if (!beginMcuRpcAction("tof_snapshot")) return;
-    const int id = denso_.tof_cabin_end_addr ? denso_.tof_cabin_end_addr->value() : 0;
-    bridge_->sendDensoRpc("sensor", "tof_read", id);
-}
-
-bool SettingsPage::beginMcuRpcAction(const QString& action) {
-    if (!pending_rpc_action_.isEmpty()) {
-        if (bridge_) {
-            emit bridge_->notification("warn", "下位机配置请求处理中，请稍后再试");
-        }
-        return false;
+void SettingsPage::setDockAlignmentMode(const QString& mode) {
+    if (dock_alignment_laser_btn_) dock_alignment_laser_btn_->setEnabled(false);
+    if (dock_alignment_reflector_btn_) dock_alignment_reflector_btn_->setEnabled(false);
+    if (dock_alignment_hybrid_btn_) dock_alignment_hybrid_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setDockAlignmentMode(mode);
+    } else {
+        updateDockAlignmentMode(dock_alignment_mode_);
     }
-    pending_rpc_action_ = action;
-    return true;
 }
 
-void SettingsPage::updateTofDistanceLabels(const QJsonObject& obj) {
-    int distance = obj.value("distance_mm").toInt(
-        obj.value("tof_mm").toInt(obj.value("mm").toInt(obj.value("value").toInt(0))));
-    if (distance <= 0) {
-        distance = obj.value("fl").toInt(0);
-    }
-    setTofDistanceLabel(0, distance, obj.value("stale").toBool(false));
-}
-
-void SettingsPage::setTofDistanceLabel(int index, int distance_mm, bool stale) {
-    if (index < 0 || index >= static_cast<int>(tof_distance_labels_.size())) return;
-    auto* label = tof_distance_labels_[index];
-    if (!label) return;
-    if (stale || distance_mm <= 0) {
-        label->setText("--");
+void SettingsPage::onDockAlignmentModeSetResult(bool success, const QString& /*message*/) {
+    if (!success) {
+        updateDockAlignmentMode(dock_alignment_mode_);
         return;
     }
-    label->setText(QString("%1 mm").arg(distance_mm));
+    if (dock_alignment_laser_btn_) dock_alignment_laser_btn_->setEnabled(true);
+    if (dock_alignment_reflector_btn_) dock_alignment_reflector_btn_->setEnabled(true);
+    if (dock_alignment_hybrid_btn_) dock_alignment_hybrid_btn_->setEnabled(true);
 }
 
-void SettingsPage::onMcuRpcResult(bool success, const QString& response_json, const QString& /*detail*/) {
-    const QString action = pending_rpc_action_;
-    pending_rpc_action_.clear();
-    if (!success) return;
-    if (action == "save_denso_config") {
-        if (bridge_) {
-            emit bridge_->notification("info", "电装箱体配置已写入下位机 Flash，重启下位机后生效");
-        }
-        return;
+void SettingsPage::updatePhoneRemoteEnabled(bool enabled) {
+    phone_remote_enabled_ = enabled;
+    if (phone_remote_label_) {
+        phone_remote_label_->setText(phone_remote_enabled_
+            ? QString::fromUtf8("已开启")
+            : QString::fromUtf8("已关闭"));
     }
-    if (action == "tof_snapshot") {
-        const auto doc = QJsonDocument::fromJson(response_json.toUtf8());
-        if (doc.isObject()) updateTofDistanceLabels(doc.object());
-        return;
+    if (phone_remote_toggle_btn_) {
+        phone_remote_toggle_btn_->setText(phone_remote_enabled_
+            ? QString::fromUtf8("关闭遥控")
+            : QString::fromUtf8("开启遥控"));
+        phone_remote_toggle_btn_->setEnabled(true);
     }
-    if (action != "get") return;
+}
 
-    const auto doc = QJsonDocument::fromJson(response_json.toUtf8());
-    if (!doc.isObject()) return;
-    const auto obj = doc.object();
-    const auto cfg = obj.value("config").isObject() ? obj.value("config").toObject() : obj;
-    if (denso_.rs485_drive_uart) denso_.rs485_drive_uart->setValue(cfg.value("rs485_drive_uart").toInt(1));
-    if (denso_.rs485_tof_uart) denso_.rs485_tof_uart->setValue(cfg.value("rs485_tof_uart").toInt(2));
-    if (denso_.door_upper_addr) denso_.door_upper_addr->setValue(cfg.value("door_upper_addr").toInt(1));
-    if (denso_.door_lower_addr) denso_.door_lower_addr->setValue(cfg.value("door_lower_addr").toInt(2));
-    if (denso_.xyz_x_addr) denso_.xyz_x_addr->setValue(cfg.value("xyz_x_addr").toInt(11));
-    if (denso_.xyz_y_addr) denso_.xyz_y_addr->setValue(cfg.value("xyz_y_addr").toInt(12));
-    if (denso_.xyz_z1_addr) denso_.xyz_z1_addr->setValue(cfg.value("xyz_z1_addr").toInt(13));
-    if (denso_.xyz_z2_addr) denso_.xyz_z2_addr->setValue(cfg.value("xyz_z2_addr").toInt(14));
-    const auto xyz = cfg.value("xyz_addr").toArray();
-    if (xyz.size() >= 4) {
-        denso_.xyz_x_addr->setValue(xyz[0].toInt(11));
-        denso_.xyz_y_addr->setValue(xyz[1].toInt(12));
-        denso_.xyz_z1_addr->setValue(xyz[2].toInt(13));
-        denso_.xyz_z2_addr->setValue(xyz[3].toInt(14));
+void SettingsPage::togglePhoneRemote() {
+    if (phone_remote_toggle_btn_) phone_remote_toggle_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setPhoneRemoteEnabled(!phone_remote_enabled_);
+    } else if (phone_remote_toggle_btn_) {
+        phone_remote_toggle_btn_->setEnabled(true);
     }
-    if (denso_.tof_cabin_end_addr) denso_.tof_cabin_end_addr->setValue(cfg.value("tof_cabin_end_addr").toInt(31));
-    if (denso_.bldc_speed_mv) denso_.bldc_speed_mv->setValue(cfg.value("bldc_speed_mv").toInt(1200));
-    if (denso_.tof_present_mm) denso_.tof_present_mm->setValue(cfg.value("tof_present_mm").toInt(180));
-    if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(cfg.value("tof_full_mm").toInt(80));
-    if (denso_.tof_clear_mm) denso_.tof_clear_mm->setValue(cfg.value("tof_clear_mm").toInt(350));
-    if (denso_.stable_samples) denso_.stable_samples->setValue(cfg.value("stable_samples").toInt(3));
-    setChecksFromMask(denso_.home_polarity, cfg.value("home_polarity_mask").toInt(0));
-    setChecksFromMask(denso_.roller_dir_invert, cfg.value("roller_dir_invert_mask").toInt(0));
+}
+
+void SettingsPage::onPhoneRemoteSetResult(bool success, const QString& /*message*/) {
+    if (phone_remote_toggle_btn_) phone_remote_toggle_btn_->setEnabled(true);
+    if (!success) updatePhoneRemoteEnabled(phone_remote_enabled_);
+}
+
+QWidget* SettingsPage::buildDiagnosticsModeCard() {
+    auto* card = new QFrame;
+    card->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
+
+    auto* hd = new QLabel(QString::fromUtf8("运行诊断模式"));
+    hd->setFont(fontHeadline());
+    lay->addWidget(hd);
+
+    auto* row = new QHBoxLayout;
+    diagnostics_mode_label_ = new QLabel(QString::fromUtf8("生产模式"));
+    diagnostics_mode_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    diagnostics_toggle_btn_ = new TouchButton(QString::fromUtf8("开启调试模式"), TouchButton::Ghost);
+    diagnostics_toggle_btn_->setIconText(QString::fromUtf8("i"));
+    diagnostics_toggle_btn_->setMinimumHeight(kButtonHBig);
+    diagnostics_toggle_btn_->setMinimumWidth(168);
+    row->addWidget(diagnostics_mode_label_, 1);
+    row->addWidget(diagnostics_toggle_btn_);
+    lay->addLayout(row);
+
+    auto* hint = new QLabel(QString::fromUtf8("生产模式关闭导航调试采集，调试模式打开 TF、里程计、IMU 与日志采集。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
+
+    connect(diagnostics_toggle_btn_, &TouchButton::clicked,
+            this, &SettingsPage::toggleDiagnosticsMode);
+    updateDiagnosticsMode(QString::fromUtf8("production"));
+    return card;
+}
+
+void SettingsPage::updateTofCollisionEnabled(bool enabled) {
+    tof_collision_enabled_ = enabled;
+    if (tof_collision_label_) {
+        tof_collision_label_->setText(tof_collision_enabled_
+            ? QString::fromUtf8("已开启")
+            : QString::fromUtf8("已关闭"));
+    }
+    if (tof_collision_toggle_btn_) {
+        tof_collision_toggle_btn_->setText(tof_collision_enabled_
+            ? QString::fromUtf8("关闭防撞")
+            : QString::fromUtf8("开启防撞"));
+        tof_collision_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::toggleTofCollision() {
+    if (tof_collision_toggle_btn_) tof_collision_toggle_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setTofCollisionEnabled(!tof_collision_enabled_);
+    } else if (tof_collision_toggle_btn_) {
+        tof_collision_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::onTofCollisionSetResult(bool success, const QString& /*message*/) {
+    if (tof_collision_toggle_btn_) tof_collision_toggle_btn_->setEnabled(true);
+    if (!success) updateTofCollisionEnabled(tof_collision_enabled_);
+}
+
+void SettingsPage::updateDiagnosticsMode(const QString& mode) {
+    const QString normalized = mode.trimmed().toLower();
+    diagnostics_debug_enabled_ = normalized == QString::fromUtf8("debug");
+    if (diagnostics_mode_label_) {
+        diagnostics_mode_label_->setText(diagnostics_debug_enabled_
+            ? QString::fromUtf8("调试模式")
+            : QString::fromUtf8("生产模式"));
+    }
+    if (diagnostics_toggle_btn_) {
+        diagnostics_toggle_btn_->setText(diagnostics_debug_enabled_
+            ? QString::fromUtf8("切换生产模式")
+            : QString::fromUtf8("开启调试模式"));
+        diagnostics_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::toggleDiagnosticsMode() {
+    if (diagnostics_toggle_btn_) diagnostics_toggle_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setDiagnosticsDebug(!diagnostics_debug_enabled_);
+    } else if (diagnostics_toggle_btn_) {
+        diagnostics_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::onDiagnosticsModeSetResult(bool success, const QString& /*message*/) {
+    if (diagnostics_toggle_btn_) diagnostics_toggle_btn_->setEnabled(true);
+    if (!success) updateDiagnosticsMode(diagnostics_debug_enabled_ ? QString::fromUtf8("debug") : QString::fromUtf8("production"));
 }
 
 } // namespace agv::ui

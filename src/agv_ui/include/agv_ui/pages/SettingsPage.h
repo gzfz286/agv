@@ -1,58 +1,64 @@
 #pragma once
 
 #include <QWidget>
-#include <array>
 
-class QCheckBox;
-class QFrame;
-class QJsonObject;
 class QLabel;
-class QSpinBox;
+class QString;
 
 namespace agv::ui {
+class HardwareConfigPage;
+class MapEditorPage;
+class NewMapPage;
 class RosBridge;
+class TaskEditorPage;
+class TouchButton;
 
 class SettingsPage : public QWidget {
     Q_OBJECT
 public:
     explicit SettingsPage(RosBridge* bridge, QWidget* parent = nullptr);
 
-private:
-    struct DensoCabinEditors {
-        QSpinBox* rs485_drive_uart{nullptr};
-        QSpinBox* rs485_tof_uart{nullptr};
-        QSpinBox* door_upper_addr{nullptr};
-        QSpinBox* door_lower_addr{nullptr};
-        QSpinBox* xyz_x_addr{nullptr};
-        QSpinBox* xyz_y_addr{nullptr};
-        QSpinBox* xyz_z1_addr{nullptr};
-        QSpinBox* xyz_z2_addr{nullptr};
-        QSpinBox* tof_cabin_end_addr{nullptr};
-        QSpinBox* bldc_speed_mv{nullptr};
-        QSpinBox* tof_present_mm{nullptr};
-        QSpinBox* tof_full_mm{nullptr};
-        QSpinBox* tof_clear_mm{nullptr};
-        QSpinBox* stable_samples{nullptr};
-        std::array<QCheckBox*, 4> home_polarity{};
-        std::array<QCheckBox*, 4> roller_dir_invert{};
-    };
+signals:
+    void backRequested();
 
-    QFrame* makeHardwareConfigCard();
-    void loadHardwareDefaults();
-    void requestHardwareConfig();
-    void saveHardwareConfig();
-    void restoreHardwareDefaults();
-    void restartLowerComputer();
-    void requestTofSnapshot();
-    bool beginMcuRpcAction(const QString& action);
-    void updateTofDistanceLabels(const QJsonObject& obj);
-    void setTofDistanceLabel(int index, int distance_mm, bool stale);
-    void onMcuRpcResult(bool success, const QString& response_json, const QString& detail);
+private:
+    QWidget* buildSystemTab();
+    QWidget* buildDockAlignmentModeCard();
+    QWidget* buildPhoneRemoteCard();
+    QWidget* buildTofCollisionCard();
+    QWidget* buildDiagnosticsModeCard();
+    void updateDockAlignmentMode(const QString& mode);
+    void setDockAlignmentMode(const QString& mode);
+    void onDockAlignmentModeSetResult(bool success, const QString& message);
+    void updatePhoneRemoteEnabled(bool enabled);
+    void togglePhoneRemote();
+    void onPhoneRemoteSetResult(bool success, const QString& message);
+    void updateTofCollisionEnabled(bool enabled);
+    void toggleTofCollision();
+    void onTofCollisionSetResult(bool success, const QString& message);
+    void updateDiagnosticsMode(const QString& mode);
+    void toggleDiagnosticsMode();
+    void onDiagnosticsModeSetResult(bool success, const QString& message);
 
     RosBridge* bridge_;
-    DensoCabinEditors denso_;
-    std::array<QLabel*, 4> tof_distance_labels_{};
-    QString pending_rpc_action_;
+    HardwareConfigPage* hardware_page_{nullptr};
+    MapEditorPage* map_editor_{nullptr};
+    NewMapPage* new_map_page_{nullptr};
+    TaskEditorPage* task_editor_{nullptr};
+    QLabel* dock_alignment_mode_label_{nullptr};
+    TouchButton* dock_alignment_laser_btn_{nullptr};
+    TouchButton* dock_alignment_reflector_btn_{nullptr};
+    TouchButton* dock_alignment_hybrid_btn_{nullptr};
+    QLabel* phone_remote_label_{nullptr};
+    TouchButton* phone_remote_toggle_btn_{nullptr};
+    QLabel* tof_collision_label_{nullptr};
+    TouchButton* tof_collision_toggle_btn_{nullptr};
+    QLabel* diagnostics_mode_label_{nullptr};
+    TouchButton* diagnostics_toggle_btn_{nullptr};
+    QString dock_alignment_mode_{"hybrid"};
+    bool phone_remote_enabled_{false};
+    bool tof_collision_enabled_{true};
+    bool diagnostics_debug_enabled_{false};
 };
 
 } // namespace agv::ui

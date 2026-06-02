@@ -63,11 +63,6 @@ TopBar::TopBar(QWidget* parent) : QFrame(parent) {
 
     lay->addStretch(1);
 
-    lbl_ros_ = new QLabel("● ROS 未连接");
-    lbl_ros_->setFont(fontCaption());
-    lbl_ros_->setStyleSheet(QString("color:%1; background:transparent;").arg(kDanger.name()));
-    lay->addWidget(lbl_ros_);
-
     lbl_battery_ = new QLabel("电量 —");
     lbl_battery_->setFont(fontBody());
     lbl_battery_->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
@@ -79,7 +74,6 @@ TopBar::TopBar(QWidget* parent) : QFrame(parent) {
     lay->addWidget(lbl_clock_);
 
     connect(&AppState::instance(), &AppState::changed, this, &TopBar::refresh);
-    connect(&AppState::instance(), &AppState::rosLinkChanged, this, &TopBar::refresh);
 
     clock_timer_ = new QTimer(this);
     connect(clock_timer_, &QTimer::timeout, this, &TopBar::tickClock);
@@ -97,11 +91,6 @@ void TopBar::refresh() {
     auto m = s.mode().mode;
     lbl_mode_->setText(QString("● %1").arg(modeText(m)));
     lbl_mode_->setStyleSheet(QString("color:%1; background:transparent;").arg(modeColor(m).name()));
-
-    bool ok = s.rosConnected();
-    lbl_ros_->setText(ok ? "● ROS 已连接" : "● ROS 未连接");
-    lbl_ros_->setStyleSheet(QString("color:%1; background:transparent;")
-                            .arg(ok ? kSuccess.name() : kDanger.name()));
 
     auto bat = s.battery();
     if (bat.stamp.sec == 0 && bat.stamp.nanosec == 0) {

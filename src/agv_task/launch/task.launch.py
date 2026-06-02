@@ -12,6 +12,11 @@ def generate_launch_description():
             executable='task_manager',
             name='task_manager',
             output='screen',
-            parameters=[{'tasks_yaml': cfg}],
+            parameters=[{
+                'tasks_yaml': cfg,
+                'semantic_routes_enabled': True,
+                'semantic_routes_required': False,
+                'semantic_route_service_timeout_sec': 1.0,
+            }],
         ),
     ])

@@ -47,9 +47,25 @@ QLabel* sectionTitle(const QString& s) {
 ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
     : QWidget(parent), bridge_(bridge) {
 
-    auto* root = new QHBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(20, 20, 20, 20);
-    root->setSpacing(kCardGap);
+    root->setSpacing(12);
+
+    auto* header = new QHBoxLayout;
+    header->setSpacing(12);
+    auto* btnBack = new TouchButton(QString::fromUtf8("返回主界面"), TouchButton::Ghost);
+    btnBack->setIconText(QString::fromUtf8("←"));
+    btnBack->setMinimumWidth(180);
+    btnBack->setMinimumHeight(56);
+    auto* title = new QLabel(QString::fromUtf8("手动控制"));
+    title->setFont(fontTitle());
+    title->setStyleSheet(QString("color:%1;").arg(kText.name()));
+    header->addWidget(btnBack);
+    header->addWidget(title, 1);
+    root->addLayout(header);
+
+    auto* content = new QHBoxLayout;
+    content->setSpacing(kCardGap);
 
     // ===== Left: direction pad + speed selector =====
     auto* leftCard = card();
@@ -67,7 +83,7 @@ ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
                                 .arg(kTextDim.name()));
     leftLay->addWidget(lbl_status_);
 
-    root->addWidget(leftCard, 2);
+    content->addWidget(leftCard, 2);
 
     // ===== Right: Denso cabin manual test panel =====
     auto* rightCard = card();
@@ -82,13 +98,15 @@ ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
     densoScroll->viewport()->setStyleSheet("background:transparent;");
     densoScroll->setWidget(buildDensoPanel());
     rightLay->addWidget(densoScroll, 1);
-    root->addWidget(rightCard, 3);
+    content->addWidget(rightCard, 3);
+    root->addLayout(content, 1);
 
     // Periodic re-publisher (10 Hz). cmd_vel is rate-limited at the wheel
     // driver, so we keep sending while a button is held to act as deadman.
     repeat_timer_ = new QTimer(this);
     repeat_timer_->setInterval(100);
     connect(repeat_timer_, &QTimer::timeout, this, &ManualPage::publishTwistTick);
+    connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
 }
 
 void ManualPage::showEvent(QShowEvent* e) {

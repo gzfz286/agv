@@ -17,6 +17,15 @@ geometry_msgs::msg::Pose2D  AppState::pose()    const  { LOCK; return pose_; }
 sensor_msgs::msg::LaserScan AppState::lastScan() const { LOCK; return scan_; }
 nav_msgs::msg::OccupancyGrid AppState::lastMap()  const { LOCK; return map_; }
 std::vector<agv_msgs::msg::Task> AppState::tasks() const { LOCK; return tasks_; }
+std::optional<MapLibraryEntry> AppState::currentMapEntry() const {
+    LOCK;
+    return current_map_entry_;
+}
+std::optional<MapNavigationData> AppState::currentNavigationData() const {
+    LOCK;
+    return current_navigation_data_;
+}
+bool    AppState::lightRunMode() const { LOCK; return light_run_mode_; }
 bool    AppState::rosConnected() const { LOCK; return ros_connected_; }
 QString AppState::rosNamespace() const { LOCK; return ros_namespace_; }
 
@@ -41,8 +50,38 @@ void AppState::setScan(const sensor_msgs::msg::LaserScan& v) {
 void AppState::setMap(const nav_msgs::msg::OccupancyGrid& v) {
     { LOCK; map_ = v; } emit mapUpdated();
 }
+void AppState::clearMap() {
+    { LOCK; map_ = nav_msgs::msg::OccupancyGrid{}; } emit mapUpdated();
+}
 void AppState::setTasks(const std::vector<agv_msgs::msg::Task>& t) {
     { LOCK; tasks_ = t; } emit taskListUpdated();
+}
+void AppState::setCurrentMap(const MapLibraryEntry& entry, const MapNavigationData& data) {
+    {
+        LOCK;
+        current_map_entry_ = entry;
+        current_navigation_data_ = data;
+    }
+    emit navigationMapChanged();
+    emit changed();
+}
+void AppState::clearCurrentMap() {
+    {
+        LOCK;
+        current_map_entry_.reset();
+        current_navigation_data_.reset();
+    }
+    emit navigationMapChanged();
+    emit changed();
+}
+void AppState::setLightRunMode(bool enabled) {
+    {
+        LOCK;
+        if (light_run_mode_ == enabled) return;
+        light_run_mode_ = enabled;
+    }
+    emit lightRunModeChanged(enabled);
+    emit changed();
 }
 void AppState::setRosConnected(bool c) {
     { LOCK; ros_connected_ = c; } emit rosLinkChanged(c);

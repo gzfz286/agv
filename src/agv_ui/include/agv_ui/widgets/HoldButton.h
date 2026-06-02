@@ -17,12 +17,15 @@ public:
     void setBigIcon(const QString& iconChar);   // unicode glyph centered above text
 
 protected:
+    bool event(QEvent* event) override;
     void mousePressEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
     void leaveEvent(QEvent*) override;
 
 private:
     void applyStyle();
+    void beginHold();
+    void endHold();
     Variant var_{Primary};
     bool    pressed_{false};
 };

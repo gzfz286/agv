@@ -1,0 +1,1 @@
+"""Shared gateway protocol helpers."""

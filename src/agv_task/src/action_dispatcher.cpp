@@ -9,7 +9,7 @@ namespace agv::task {
 
 ActionDispatcher::ActionDispatcher(rclcpp::Node* node) : node_(node) {
     pub_mcu_ = node_->create_publisher<agv_msgs::msg::McuCommand>("mcu_command", 10);
-    pub_cmdvel_ = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
+    pub_cmdvel_ = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel_nav", 10);
     sub_resp_ = node_->create_subscription<agv_msgs::msg::McuResponse>(
         "mcu_response", 10,
         [this](agv_msgs::msg::McuResponse::SharedPtr m) { onMcuResponse(*m); });
@@ -18,8 +18,18 @@ ActionDispatcher::ActionDispatcher(rclcpp::Node* node) : node_(node) {
 void ActionDispatcher::cancel() {
     pending_seq_ = 0;
     pending_cb_  = nullptr;
+    waiting_confirm_ = false;
+    wait_confirm_cb_ = nullptr;
     if (timeout_timer_) timeout_timer_->cancel();
     if (action_timer_)  action_timer_->cancel();
+}
+
+bool ActionDispatcher::confirmWait() {
+    if (!waiting_confirm_ || !wait_confirm_cb_) return false;
+    waiting_confirm_ = false;
+    auto cb = std::move(wait_confirm_cb_);
+    if (cb) cb(true, "confirmed");
+    return true;
 }
 
 void ActionDispatcher::sendMcu(uint8_t cmd, int param_int, DoneCb cb, int timeout_ms) {
@@ -67,9 +77,7 @@ double extractNumber(const std::string& json, const std::string& key, double def
 std::string extractString(const std::string& json, const std::string& key, const std::string& def) {
     std::regex re("\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
     std::smatch m;
-    if (std::regex_search(json, m, re)) {
-        return m[1].str();
-    }
+    if (std::regex_search(json, m, re)) return m[1].str();
     return def;
 }
 
@@ -77,7 +85,7 @@ int extractDensoSlot(const std::string& json) {
     double slot = extractNumber(json, "slot", -1);
     if (slot < 0) slot = extractNumber(json, "targetCabin", -1);
     if (slot < 0) slot = extractNumber(json, "sourceCabin", 1);
-    return (int)slot;
+    return static_cast<int>(slot);
 }
 
 std::string compactDensoRpcJson(
@@ -89,12 +97,8 @@ std::string compactDensoRpcJson(
     std::ostringstream out;
     // Denso sequence custom actions emit {"cmd":"rpc","device":"sequence",...}
     out << R"({"cmd":"rpc","device":")" << device << R"(","op":")" << op << "\"";
-    if (!id_key.empty()) {
-        out << ",\"" << id_key << "\":" << id;
-    }
-    if (!direction.empty()) {
-        out << ",\"direction\":\"" << direction << "\"";
-    }
+    if (!id_key.empty()) out << ",\"" << id_key << "\":" << id;
+    if (!direction.empty()) out << ",\"direction\":\"" << direction << "\"";
     out << "}\n";
     return out.str();
 }
@@ -157,6 +161,16 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
                     (int)extractNumber(a.params_json, "pusher_id", 1),
                     std::move(cb), a.timeout_ms);
             break;
+        case A::TYPE_AUX_PUSH:
+            sendMcu(C::CMD_AUX_PUSH,
+                    (int)extractNumber(a.params_json, "pusher_id", 1),
+                    std::move(cb), a.timeout_ms);
+            break;
+        case A::TYPE_AUX_IN:
+            sendMcu(C::CMD_AUX_IN,
+                    (int)extractNumber(a.params_json, "pusher_id", 1),
+                    std::move(cb), a.timeout_ms);
+            break;
         case A::TYPE_ROTATE: {
             // rotate in place: send omega for the right duration (open-loop)
             double angle_deg = extractNumber(a.params_json, "angle_deg", 90.0);
@@ -177,6 +191,29 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
                 });
             break;
         }
+        case A::TYPE_MOVE_RELATIVE: {
+            double distance_m = extractNumber(a.params_json, "distance_m", 0.10);
+            double speed_mps = std::abs(extractNumber(a.params_json, "speed_mps", 0.05));
+            if (speed_mps < 0.01) speed_mps = 0.05;
+            const int ms = (int)(std::abs(distance_m) / speed_mps * 1000.0);
+            geometry_msgs::msg::Twist t;
+            t.linear.x = distance_m >= 0.0 ? speed_mps : -speed_mps;
+            pub_cmdvel_->publish(t);
+
+            if (action_timer_) action_timer_->cancel();
+            action_timer_ = node_->create_wall_timer(
+                std::chrono::milliseconds(std::max(ms, 50)),
+                [this, cb]() {
+                    geometry_msgs::msg::Twist stop;
+                    pub_cmdvel_->publish(stop);
+                    if (cb) cb(true, "move_relative done");
+                });
+            break;
+        }
+        case A::TYPE_WAIT_CONFIRM:
+            waiting_confirm_ = true;
+            wait_confirm_cb_ = std::move(cb);
+            break;
         case A::TYPE_WAIT_SIGNAL:
             // Stub: succeed after timeout/2 - real impl would subscribe a topic
             if (action_timer_) action_timer_->cancel();
@@ -194,19 +231,23 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
 
             std::string json_line;
             if (custom_action == "denso.sequence.pickup") {
-                json_line = compactDensoRpcJson("sequence", "pickup", extractDensoSlot(a.params_json), "slot");
+                json_line = compactDensoRpcJson(
+                    "sequence", "pickup", extractDensoSlot(a.params_json), "slot");
             } else if (custom_action == "denso.sequence.unload") {
-                json_line = compactDensoRpcJson("sequence", "unload", extractDensoSlot(a.params_json), "slot");
+                json_line = compactDensoRpcJson(
+                    "sequence", "unload", extractDensoSlot(a.params_json), "slot");
             } else if (custom_action == "denso.slot.roll") {
                 json_line = compactDensoRpcJson(
                     "slot", "roll", extractDensoSlot(a.params_json), "id",
                     extractString(a.params_json, "direction", "in"));
             } else if (custom_action == "denso.slot.stop") {
-                json_line = compactDensoRpcJson("slot", "stop", extractDensoSlot(a.params_json), "id");
+                json_line = compactDensoRpcJson(
+                    "slot", "stop", extractDensoSlot(a.params_json), "id");
             } else if (custom_action == "denso.xyz.home") {
                 json_line = compactDensoRpcJson("xyz", "home", 0, "");
             } else if (custom_action == "denso.xyz.move_slot") {
-                json_line = compactDensoRpcJson("xyz", "move_slot", extractDensoSlot(a.params_json), "slot");
+                json_line = compactDensoRpcJson(
+                    "xyz", "move_slot", extractDensoSlot(a.params_json), "slot");
             }
 
             if (!json_line.empty()) {

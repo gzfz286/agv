@@ -51,7 +51,7 @@ def test_navigation_wheel_motion_ramp_is_soft_for_fast_straights():
     )
 
     assert _param(text, "accel_time_ms") == 1200
-    assert _param(text, "decel_time_ms") == 900
+    assert _param(text, "decel_time_ms") == 1200
 
 
 def test_wheel_motion_limits_can_be_updated_at_runtime():

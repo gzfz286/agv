@@ -45,6 +45,29 @@ UI 直接发 `/goal_pose` 用于"单次去某点"的手动调试场景。两条�
 | obstacle/raytrace range | 30 m | 与 `scan_merger.yaml output_range_max` 对齐 |
 | global_costmap layers | static + obstacle + inflation | static_layer 订 `/map`；map_subscribe_transient_local=true |
 
+## 兜底防撞链路
+
+近场兜底防撞不接入 Nav2 costmap，而是作为速度链路保护层：
+
+```text
+Nav2 controller -> /cmd_vel_nav
+  -> depth_nav_avoidance_node
+  -> /cmd_vel_depth_avoid
+  -> motion_policy_node
+  -> /cmd_vel_motion_policy
+  -> tof_safety_guard_node
+  -> /cmd_vel_tof_guard
+  -> safety_velocity_arbiter_node
+  -> /cmd_vel_safe
+  -> velocity_smoother
+  -> /cmd_vel
+```
+
+`tof_safety_guard_node` 订阅 `/tof_safety_state`。前方低于
+`stop_distance_m` 时先输出零速度；如果后方 TOF 数据新鲜且距离大于
+`release_distance_m`，会以 `reverse_speed_mps` 低速后退
+`reverse_duration_s`，随后释放给 Nav2 继续按当前目标重规划。
+
 ## 地图目录
 
 `~/agv_ws/maps/` 由 `agv_slam` orchestrator 创建。`save_map`/`load_map` 服务读写

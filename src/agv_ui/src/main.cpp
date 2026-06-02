@@ -19,6 +19,13 @@
 
 #include <vector>
 
+namespace {
+void showDefaultFullscreen(agv::ui::MainWindow& w) {
+    w.setWindowFlags(Qt::FramelessWindowHint);
+    w.showFullScreen();
+}
+} // namespace
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("AGV UI");
@@ -60,8 +67,7 @@ int main(int argc, char* argv[]) {
     agv::ui::MainWindow w(bridge);
 
     if (cli.isSet(optKiosk)) {
-        w.setWindowFlags(Qt::FramelessWindowHint);
-        w.showFullScreen();
+        showDefaultFullscreen(w);
     } else if (cli.isSet(optGeom)) {
         // parse WxH+X+Y
         auto g = cli.value(optGeom);
@@ -74,7 +80,7 @@ int main(int argc, char* argv[]) {
         w.resize(1280, 800);
         w.show();
     } else {
-        w.showFullScreen();
+        showDefaultFullscreen(w);
     }
 
     int rc = app.exec();

@@ -1,0 +1,23 @@
+hardware_health:
+  ros__parameters:
+    enabled: true
+    update_hz: 2.0
+    last_seen_min_interval_s: 0.10
+
+    wheel_required: true
+    imu_required: true
+    lidar_required: true
+    mcu_required: true
+    tof_required: false
+    battery_required: false
+
+    wheel_timeout_s: 0.70
+    imu_timeout_s: 0.70
+    lidar_timeout_s: 1.00
+    mcu_timeout_s: 0.70
+    tof_timeout_s: 0.50
+    battery_timeout_s: 3.00
+
+    tof_stale_io_mask: 64
+    battery_warning_voltage: 23.0
+    battery_stop_voltage: 21.5

@@ -14,6 +14,7 @@
 #include "tf2_ros/transform_broadcaster.h"
 #include "tf2/LinearMath/Quaternion.h"
 #include "agv_msgs/msg/battery_state.hpp"
+#include "agv_msgs/msg/safety_state.hpp"
 
 #include "agv_wheel_zlac8015/zlac_driver.h"
 
@@ -71,6 +72,12 @@ public:
                 v_cmd_     = m->linear.x;
                 omega_cmd_ = m->angular.z;
                 last_cmd_t_ = now();
+            });
+        sub_safety_ = create_subscription<agv_msgs::msg::SafetyState>(
+            "safety_state", 10,
+            [this](agv_msgs::msg::SafetyState::SharedPtr m) {
+                bool tof_stale = (m->io_bitmap & 0x40u) != 0u;
+                safety_stop_ = m->emergency_stop || m->bumper || tof_stale;
             });
 
         // Publish under the topic chosen in yaml. The default `odom` is
@@ -243,8 +250,9 @@ private:
         auto t = now();
         bool stale = (t - last_cmd_t_) > rclcpp::Duration::from_nanoseconds(
             static_cast<int64_t>(cmd_timeout_ms_) * 1'000'000LL);
-        double v = stale ? 0.0 : v_cmd_;
-        double w = stale ? 0.0 : omega_cmd_;
+        bool safety = safety_stop_;
+        double v = (stale || safety) ? 0.0 : v_cmd_;
+        double w = (stale || safety) ? 0.0 : omega_cmd_;
         if (driver_ && driver_->isConnected()) {
             driver_->setCmdVel(v, w);
         }
@@ -370,6 +378,7 @@ private:
     }
 
     rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr sub_cmd_;
+    rclcpp::Subscription<agv_msgs::msg::SafetyState>::SharedPtr sub_safety_;
     rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr      pub_odom_;
     rclcpp::Publisher<geometry_msgs::msg::Pose2D>::SharedPtr   pub_pose_;
     rclcpp::Publisher<agv_msgs::msg::BatteryState>::SharedPtr  pub_bat_;
@@ -384,6 +393,7 @@ private:
     bool   enabled_{true};
     bool   start_disabled_{true};
     bool   manual_push_position_odom_{true};
+    bool   safety_stop_{false};
     double v_cmd_{0}, omega_cmd_{0};
     rclcpp::Time last_cmd_t_{0, 0, RCL_ROS_TIME};
     rclcpp::Time last_poll_t_{0, 0, RCL_ROS_TIME};

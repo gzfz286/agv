@@ -2,10 +2,9 @@
 zlac_wheel:
   ros__parameters:
     # Serial / Modbus
-    # ZLAC8015D enumerates as a CH343 USB-Serial (1a86:55d3) on this rig,
-    # which appears as /dev/ttyACM0. Other rigs may use FT232 -> /dev/ttyUSB*
-    # or the udev symlink /dev/agv_wheel from scripts/99-agv-serial.rules.
-    device: /dev/ttyACM0
+    # ZLAC8015D adapters vary by rig (FT232 / CH340 / QinHeng USB Single
+    # Serial, etc.), so use the stable udev symlink whenever possible.
+    device: /dev/agv_wheel
     baud: 115200
     slave_address: 1
     read_timeout_ms: 80
@@ -63,10 +62,10 @@ zlac_wheel:
     # working baseline, with 2026-05-13 navigation speed bumps. max_rpm 44
     # at wheel_radius 0.0698 gives a hard straight-line ceiling of ~0.32 m/s.
     # max_v_mps stays just above that so max_rpm remains the binding
-    # constraint. Longer accel/decel ramps keep fast straight starts from
-    # kicking the chassis into a yaw.
+    # constraint. Longer accel/decel ramps keep fast straight starts and
+    # loaded turns from kicking the chassis into a yaw.
     accel_time_ms: 1200
-    decel_time_ms: 900
+    decel_time_ms: 1200
     max_rpm: 44
     max_v_mps: 0.33
     max_omega_rps: 1.5

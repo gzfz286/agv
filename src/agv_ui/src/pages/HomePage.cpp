@@ -1,157 +1,127 @@
 #include "agv_ui/pages/HomePage.h"
-#include "agv_ui/widgets/StatusCard.h"
-#include "agv_ui/widgets/ActionCard.h"
-#include "agv_ui/widgets/ConfirmDialog.h"
-#include "agv_ui/Theme.h"
+
 #include "agv_ui/AppState.h"
 #include "agv_ui/RosBridge.h"
+#include "agv_ui/Theme.h"
+#include "agv_ui/widgets/TouchButton.h"
 
-#include "agv_msgs/msg/task_status.hpp"
-
-#include <QVBoxLayout>
-#include <QHBoxLayout>
+#include <QFrame>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
-#include <cmath>
+#include <QPixmap>
+#include <QSize>
+#include <QVBoxLayout>
 
 namespace agv::ui {
 
 using namespace theme;
 
-HomePage::HomePage(RosBridge* bridge, QWidget* parent)
-    : QWidget(parent), bridge_(bridge) {
-
-    auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(20, 20, 20, 20);
-    root->setSpacing(kCardGap);
-
-    // ---- Top row: 4 status cards ----
-    auto* topRow = new QHBoxLayout;
-    topRow->setSpacing(kCardGap);
-
-    card_battery_ = new StatusCard("电量");
-    card_battery_->setAccent(kSuccess);
-    topRow->addWidget(card_battery_, 1);
-
-    card_pose_ = new StatusCard("位置");
-    card_pose_->setAccent(kInfo);
-    topRow->addWidget(card_pose_, 1);
-
-    card_speed_ = new StatusCard("速度");
-    card_speed_->setAccent(kAccent);
-    topRow->addWidget(card_speed_, 1);
-
-    card_task_ = new StatusCard("当前任务");
-    card_task_->setAccent(kWarning);
-    topRow->addWidget(card_task_, 1);
-
-    root->addLayout(topRow);
-
-    // ---- Bottom: quick actions (large grid of cards) ----
-    auto* gridFrame = new QFrame;
-    gridFrame->setStyleSheet(qssCard());
-    auto* gridLay = new QVBoxLayout(gridFrame);
-    gridLay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
-    gridLay->setSpacing(12);
-
-    auto* lblHead = new QLabel("快捷操作");
-    lblHead->setFont(fontHeadline());
-    lblHead->setStyleSheet(QString("color:%1;").arg(kText.name()));
-    gridLay->addWidget(lblHead);
-
-    auto* grid = new QGridLayout;
-    grid->setSpacing(kCardGap);
-
-    auto* a1 = new ActionCard("开始配送", "选择任务列表中已选中的任务",
-                              "▶", ActionCard::Success);
-    auto* a2 = new ActionCard("巡航模式", "按预设路线循环", "↻", ActionCard::Primary);
-    auto* a3 = new ActionCard("返回充电", "回到充电桩", "⌂", ActionCard::Warning);
-    auto* a4 = new ActionCard("开始建图", "进入 SLAM 建图模式", "✚", ActionCard::Neutral);
-    auto* a5 = new ActionCard("停止任务", "中止当前正在执行的任务", "■", ActionCard::Neutral);
-    auto* a6 = new ActionCard("打开仓门", "向下位机发送开门命令", "⛀", ActionCard::Neutral);
-
-    grid->addWidget(a1, 0, 0);
-    grid->addWidget(a2, 0, 1);
-    grid->addWidget(a3, 0, 2);
-    grid->addWidget(a4, 1, 0);
-    grid->addWidget(a5, 1, 1);
-    grid->addWidget(a6, 1, 2);
-    gridLay->addLayout(grid);
-    gridLay->addStretch(1);
-
-    root->addWidget(gridFrame, 1);
-
-    // Wire actions
-    connect(a1, &ActionCard::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "开始配送", "确认开始配送任务？")) {
-            auto tasks = AppState::instance().tasks();
-            if (!tasks.empty()) bridge_->startTask(tasks.front());
-        }
-    });
-    connect(a2, &ActionCard::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "巡航模式", "切换到巡航模式？"))
-            bridge_->startTaskById("cruise_default");
-    });
-    connect(a3, &ActionCard::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "返回充电", "确认返回充电桩？"))
-            bridge_->requestReturnHome();
-    });
-    connect(a4, &ActionCard::clicked, this, [this]() {
-        if (ConfirmDialog::ask(this, "开始建图", "进入建图模式？请确保环境安全。"))
-            bridge_->requestStartMapping();
-    });
-    connect(a5, &ActionCard::clicked, this, [this]() {
-        bridge_->cancelTask("");
-    });
-    connect(a6, &ActionCard::clicked, this, [this]() {
-        // P3: dispatch via /mcu_command topic
-    });
-
-    connect(&AppState::instance(), &AppState::changed, this, &HomePage::refresh);
-    refresh();
+namespace {
+QFrame* makePanel(QWidget* child) {
+    auto* frame = new QFrame;
+    frame->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(frame);
+    lay->setContentsMargins(kCardPad, kCardPad, kCardPad, kCardPad);
+    lay->addWidget(child);
+    return frame;
 }
 
-void HomePage::refresh() {
-    auto& s = AppState::instance();
+TouchButton* makeModeButton(
+    const QString& icon,
+    const QString& title,
+    const QString& subtitle,
+    TouchButton::Variant variant) {
+    auto* btn = new TouchButton(title + "\n" + subtitle, variant);
+    btn->setIconText(icon);
+    btn->setMinimumHeight(138);
+    btn->setMinimumWidth(316);
+    btn->setStyleSheet(btn->styleSheet() + QString(
+        "QPushButton { text-align:left; padding-left:26px; font-size:20px; }"));
+    return btn;
+}
+} // namespace
 
-    auto bat = s.battery();
-    if (bat.stamp.sec == 0 && bat.stamp.nanosec == 0) {
-        card_battery_->setValue("—", "");
-        card_battery_->setSubtext("等待 /battery_state");
-        card_battery_->setAccent(kTextMute);
+HomePage::HomePage(RosBridge* bridge, QWidget* parent)
+    : QWidget(parent), bridge_(bridge) {
+    auto* root = new QHBoxLayout(this);
+    root->setContentsMargins(28, 22, 28, 22);
+    root->setSpacing(24);
+
+    auto* leftPanel = new QFrame;
+    leftPanel->setStyleSheet(QString(
+        "background:%1; border-radius:8px;").arg(kBgSurface.name()));
+    auto* left = new QVBoxLayout(leftPanel);
+    left->setContentsMargins(28, 26, 28, 26);
+    left->setSpacing(18);
+
+    auto* title = new QLabel(QString::fromUtf8("AGV 任务主界面"));
+    title->setFont(fontTitle());
+    title->setStyleSheet(QString("color:%1;").arg(kText.name()));
+    left->addWidget(title);
+
+    const auto map = AppState::instance().currentMapEntry();
+    const QString mapName = map ? map->display_name : QString::fromUtf8("等待地图");
+    auto* sub = new QLabel(QString::fromUtf8("当前导航地图: %1").arg(mapName));
+    sub->setFont(fontBody());
+    sub->setStyleSheet(QString("color:%1;").arg(kTextDim.name()));
+    left->addWidget(sub);
+
+    auto* robot = new QLabel;
+    robot->setAlignment(Qt::AlignCenter);
+    robot->setMinimumHeight(320);
+    robot->setStyleSheet(QString(
+        "background:#f8fafc; color:%1; border-radius:8px; border:1px solid %2;")
+        .arg(kAccent.name(), kBorderSoft.name()));
+    const QPixmap robotPixmap(":/assets/agv-t300-logistics.png");
+    if (!robotPixmap.isNull()) {
+        robot->setPixmap(robotPixmap.scaled(
+            QSize(340, 360), Qt::KeepAspectRatio, Qt::SmoothTransformation));
     } else {
-        card_battery_->setValue(QString::number(bat.soc, 'f', 0), "%");
-        card_battery_->setSubtext(QString("%1V  %2°C  %3").arg(bat.voltage, 0, 'f', 2)
-            .arg(bat.temperature, 0, 'f', 1)
-            .arg(bat.charging ? "充电中" : "放电"));
-        card_battery_->setAccent(bat.soc > 30 ? kBatteryOk
-                                   : bat.soc > 15 ? kBatteryLow : kBatteryCrit);
+        robot->setText(QString::fromUtf8("AGV T300"));
+        robot->setFont(fontTitle());
     }
+    left->addWidget(robot, 1);
 
-    auto p = s.pose();
-    card_pose_->setValue(QString("%1, %2").arg(p.x, 0, 'f', 1).arg(p.y, 0, 'f', 1), "m");
-    card_pose_->setSubtext(QString("航向 %1°").arg(p.theta * 180.0 / M_PI, 0, 'f', 0));
+    auto* hint = new QLabel(QString::fromUtf8("预览界面时可进入各页面查看布局；未启动后台时不会执行导航或建图。"));
+    hint->setWordWrap(true);
+    hint->setFont(fontCaption());
+    hint->setStyleSheet(QString("color:%1;").arg(kTextDim.name()));
+    left->addWidget(hint);
+    root->addWidget(leftPanel, 3);
 
-    // Speed - placeholder until /odom integrated
-    card_speed_->setValue("0.00", "m/s");
-    card_speed_->setSubtext("线速度 / 角速度");
+    auto* gridWidget = new QWidget;
+    auto* grid = new QGridLayout(gridWidget);
+    grid->setSpacing(18);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setColumnStretch(0, 0);
+    grid->setColumnStretch(1, 1);
+    grid->setColumnStretch(2, 0);
 
-    auto ts = s.taskStatus();
-    using TS = agv_msgs::msg::TaskStatus;
-    QString stateText;
-    switch (ts.state) {
-        case TS::STATE_IDLE:      stateText = "无任务"; break;
-        case TS::STATE_RUNNING:   stateText = "运行中"; break;
-        case TS::STATE_PAUSED:    stateText = "暂停";   break;
-        case TS::STATE_SUCCEEDED: stateText = "已完成"; break;
-        case TS::STATE_FAILED:    stateText = "失败";   break;
-        case TS::STATE_CANCELLED: stateText = "已取消"; break;
-        default: stateText = "未知";
-    }
-    card_task_->setValue(stateText);
-    card_task_->setSubtext(ts.task_id.empty() ? "等待任务"
-                          : QString("ID %1, 路径点 %2").arg(QString::fromStdString(ts.task_id))
-                              .arg(ts.current_waypoint_index));
+    auto* btnCruise = makeModeButton(QString::fromUtf8("↺"), QString::fromUtf8("巡航"),
+                                     QString::fromUtf8("路线巡检"), TouchButton::Primary);
+    auto* btnDelivery = makeModeButton(QString::fromUtf8("▣"), QString::fromUtf8("配送"),
+                                       QString::fromUtf8("选择目标点"), TouchButton::Success);
+    auto* btnManual = makeModeButton(QString::fromUtf8("✋"), QString::fromUtf8("手动"),
+                                     QString::fromUtf8("保留原页面"), TouchButton::Ghost);
+    auto* btnHistory = makeModeButton(QString::fromUtf8("◷"), QString::fromUtf8("历史"),
+                                      QString::fromUtf8("查看记录"), TouchButton::Ghost);
+    auto* btnSettings = makeModeButton(QString::fromUtf8("⚙"), QString::fromUtf8("设置"),
+                                       QString::fromUtf8("地图与任务"), TouchButton::Ghost);
+
+    grid->addWidget(btnCruise, 0, 0);
+    grid->addWidget(btnDelivery, 1, 0);
+    grid->addWidget(btnManual, 0, 2, Qt::AlignRight);
+    grid->addWidget(btnHistory, 1, 2, Qt::AlignRight);
+    grid->addWidget(btnSettings, 2, 2, Qt::AlignRight);
+
+    root->addWidget(makePanel(gridWidget), 4);
+
+    connect(btnDelivery, &TouchButton::clicked, this, [this]() { emit deliveryRequested(); });
+    connect(btnCruise, &TouchButton::clicked, this, [this]() { emit cruiseRequested(); });
+    connect(btnManual, &TouchButton::clicked, this, [this]() { emit manualRequested(); });
+    connect(btnHistory, &TouchButton::clicked, this, [this]() { emit historyRequested(); });
+    connect(btnSettings, &TouchButton::clicked, this, [this]() { emit settingsRequested(); });
 }
 
 } // namespace agv::ui

@@ -35,7 +35,7 @@ ros2 launch agv_bringup agv_full.launch.py \
 | `agv_camera_orbbec` | 🔄 launch 包装 | OrbbecSDK_ROS2 单独安装 |
 | `agv_bringup`      | ✅ | 顶层 launch 含 use_real_hw 开关 |
 | `agv_canopen_wheel`| 🔄 占位 | 弃用（改用 RS485） |
-| `agv_mcu_bridge`   | 🔄 占位 | 等下位机协议 |
+| `agv_mcu_bridge`   | ✅ | AMKN8638 JSON 串口桥（仓门舵机 + 推杆电机） |
 | `agv_slam`         | ✅ | slam_toolbox（async mapping + localization 服务式切换） |
 | `agv_nav`          | ✅ | Nav2 编排（NavigateToPose action 接入 task_manager） |
 
@@ -118,7 +118,7 @@ UI 上电量卡片现在会显示**真实电池电压**（来自驱动器母线�
 ## 后续路线
 
 - **P2.1** — 接入真实雷达 ✅（已替换为双 Slamtec S3，对角安装）
-- **P3** — 接入 AMKN8638 串口（等旧串口协议代码）
+- **P3** — 接入 AMKN8638 串口 ✅（JSON 行协议，仓门/推杆动作）
 - **P4** — slam_toolbox 建图 ✅（mapping + localization 服务式切换）
 - **P5** — Nav2 导航 ✅（task_manager 接 NavigateToPose；详见 [agv_nav/README.md](src/agv_nav/README.md)）
 - **P6** — 真实硬件全联调

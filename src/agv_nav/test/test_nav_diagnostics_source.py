@@ -28,6 +28,8 @@ def test_diagnostics_config_contains_industrial_thresholds():
     config = _text(CONFIG)
 
     required = [
+        "debug_enabled: false",
+        'mode_file: "/home/ok/agv_ws/config/diagnostics_mode.json"',
         "baseline_hz: 1.0",
         "navigation_hz: 10.0",
         "rotate_loop_min_duration_s: 5.0",
@@ -50,6 +52,8 @@ def test_diagnostics_source_records_required_topics_and_flags():
         "/goal_pose",
         "/plan",
         "/cmd_vel_nav",
+        "/cmd_vel_motion_policy",
+        "/cmd_vel_safe",
         "/cmd_vel",
         "/odom",
         "/odom/wheel",
@@ -75,6 +79,24 @@ def test_diagnostics_source_records_required_topics_and_flags():
     ]
     for flag in flags:
         assert flag in source
+
+
+def test_diagnostics_defaults_to_production_and_switches_debug_collection():
+    source = _text(SOURCE)
+
+    assert "from std_srvs.srv import SetBool" in source
+    assert "from std_msgs.msg import String" in source
+    assert '"set_diagnostics_debug"' in source
+    assert '"nav_diagnostics/mode"' in source
+    assert "create_service(SetBool" in source
+    assert "create_publisher(String" in source
+    assert "def _start_debug_diagnostics" in source
+    assert "def _stop_debug_diagnostics" in source
+    assert "def _persist_mode" in source
+    assert "def _load_persisted_mode" in source
+    assert "if self.debug_enabled:" in source
+    assert "self._start_debug_diagnostics()" in source
+    assert "self._stop_debug_diagnostics()" in source
 
 
 def test_diagnostics_source_writes_jsonl_and_latest_summary():
@@ -128,11 +150,9 @@ def test_localization_jump_flag_is_not_sticky():
 def test_diagnostics_node_is_read_only():
     source = _text(SOURCE)
     forbidden = [
-        "create_publisher",
         "create_client",
         "call_async",
         "send_goal",
-        "publish(",
     ]
     for token in forbidden:
         assert token not in source
@@ -140,5 +160,5 @@ def test_diagnostics_node_is_read_only():
 
 def test_package_declares_runtime_dependencies():
     package = _text(PACKAGE)
-    for dep in ["action_msgs", "sensor_msgs", "diagnostic_msgs", "tf2_ros"]:
+    for dep in ["action_msgs", "sensor_msgs", "diagnostic_msgs", "tf2_ros", "std_msgs"]:
         assert f"<exec_depend>{dep}</exec_depend>" in package

@@ -36,7 +36,7 @@ public:
                 resp->message = "stub: e-stop cleared";
             });
 
-        timer_ = create_wall_timer(std::chrono::milliseconds(1000),
+        timer_ = create_wall_timer(std::chrono::milliseconds(200),
             std::bind(&StubMcu::tick, this));
         RCLCPP_INFO(get_logger(),
             "stub_mcu: publishing battery + safety, accepting /mcu_command");
@@ -69,6 +69,8 @@ private:
             case C::CMD_CLOSE_DOOR: tag = "CloseDoor"; break;
             case C::CMD_PUSH:       tag = "Push";  delay_ms = 1500; break;
             case C::CMD_RETRACT:    tag = "Retract"; delay_ms = 1500; break;
+            case C::CMD_AUX_IN:     tag = "AuxIn"; delay_ms = 800; break;
+            case C::CMD_AUX_PUSH:   tag = "AuxPush"; delay_ms = 800; break;
             case C::CMD_QUERY_BAT:  tag = "QueryBat"; delay_ms = 50;  break;
             case C::CMD_RESET:      tag = "Reset"; break;
             default: tag = "Custom"; break;

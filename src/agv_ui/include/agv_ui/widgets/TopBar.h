@@ -18,7 +18,6 @@ private slots:
 private:
     QLabel* lbl_title_{nullptr};
     QLabel* lbl_mode_{nullptr};
-    QLabel* lbl_ros_{nullptr};
     QLabel* lbl_battery_{nullptr};
     QLabel* lbl_clock_{nullptr};
     QTimer* clock_timer_{nullptr};

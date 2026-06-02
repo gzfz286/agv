@@ -2,8 +2,11 @@
 
 #include <QObject>
 #include <mutex>
+#include <optional>
 #include <vector>
 
+#include "agv_ui/MapLibrary.h"
+#include "agv_ui/NavigationData.h"
 #include "agv_msgs/msg/battery_state.hpp"
 #include "agv_msgs/msg/safety_state.hpp"
 #include "agv_msgs/msg/robot_mode.hpp"
@@ -31,6 +34,9 @@ public:
     sensor_msgs::msg::LaserScan lastScan() const;
     nav_msgs::msg::OccupancyGrid lastMap() const;
     std::vector<agv_msgs::msg::Task> tasks() const;
+    std::optional<MapLibraryEntry> currentMapEntry() const;
+    std::optional<MapNavigationData> currentNavigationData() const;
+    bool        lightRunMode() const;
     bool        rosConnected() const;
     QString     rosNamespace() const;
 
@@ -42,7 +48,11 @@ public:
     void setPose   (const geometry_msgs::msg::Pose2D& v);
     void setScan   (const sensor_msgs::msg::LaserScan& v);
     void setMap    (const nav_msgs::msg::OccupancyGrid& v);
+    void clearMap();
     void setTasks  (const std::vector<agv_msgs::msg::Task>& t);
+    void setCurrentMap(const MapLibraryEntry& entry, const MapNavigationData& data);
+    void clearCurrentMap();
+    void setLightRunMode(bool enabled);
     void setRosConnected(bool c);
 
 signals:
@@ -50,6 +60,8 @@ signals:
     void scanUpdated();     // scan data new
     void mapUpdated();      // occupancy grid received (slam_toolbox)
     void taskListUpdated(); // task list refreshed
+    void navigationMapChanged();
+    void lightRunModeChanged(bool enabled);
     void rosLinkChanged(bool connected);
 
 private:
@@ -64,6 +76,9 @@ private:
     sensor_msgs::msg::LaserScan scan_;
     nav_msgs::msg::OccupancyGrid map_;
     std::vector<agv_msgs::msg::Task> tasks_;
+    std::optional<MapLibraryEntry> current_map_entry_;
+    std::optional<MapNavigationData> current_navigation_data_;
+    bool light_run_mode_{false};
     bool ros_connected_{false};
     QString ros_namespace_{"/"};
 

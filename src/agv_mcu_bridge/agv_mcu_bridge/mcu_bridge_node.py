@@ -25,7 +25,9 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.exceptions import ParameterUninitializedException
 from rclpy.node import Node
-from std_srvs.srv import Trigger
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import Bool
+from std_srvs.srv import SetBool, Trigger
 
 from agv_msgs.msg import (
     BatteryState,
@@ -105,6 +107,9 @@ class McuBridgeNode(Node):
         self._tof_rear_stop = False
         self._tof_stale = True
         self._tof_stale_mask = 0
+        self._tof_collision_enabled = bool(
+            self.declare_parameter("tof_collision_enabled", True).value
+        )
         self._denso_origin_switch_ok = False
         self._denso_tof_mm = 0
         self._denso_active_slot = 0
@@ -122,16 +127,22 @@ class McuBridgeNode(Node):
         self._pub_safety = self.create_publisher(SafetyState, "safety_state", 10)
         self._pub_tof = self.create_publisher(TofSafetyState, "tof_safety_state", 10)
         self._pub_denso = self.create_publisher(DensoCabinState, "denso_cabin_state", 10)
+        latched_qos = QoSProfile(depth=1)
+        latched_qos.reliability = ReliabilityPolicy.RELIABLE
+        latched_qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
+        self._pub_tof_collision_enabled = self.create_publisher(Bool, "tof_collision_enabled", latched_qos)
 
         self._srv_estop = self.create_service(
             Trigger, "emergency_stop", self._on_estop)
         self._srv_clear = self.create_service(
             Trigger, "clear_emergency_stop", self._on_clear_estop)
         self._srv_rpc = self.create_service(McuRpc, "mcu_rpc", self._on_mcu_rpc)
+        self._srv_tof_collision = self.create_service(SetBool, "set_tof_collision_enabled", self._on_set_tof_collision_enabled)
 
         self._timer = self.create_timer(1.0 / status_rate, self._publish_status)
         self._thread = threading.Thread(target=self._read_loop, daemon=True)
         self._thread.start()
+        self._publish_tof_collision_enabled()
         self.get_logger().info(
             f"MCU bridge starting (port={self.port}, baud={self.baudrate})"
         )
@@ -176,6 +187,9 @@ class McuBridgeNode(Node):
                 self.get_logger().info(f"MCU bridge connected on {self.port}")
                 buffer.clear()
                 while self._running:
+                    with self._serial_lock:
+                        if self._serial is not serial_port:
+                            break
                     data = serial_port.read(64)
                     if data:
                         self._handle_serial_text(data)
@@ -232,6 +246,8 @@ class McuBridgeNode(Node):
         if denso_event is not None:
             self._publish_denso_status_event(denso_event)
             return
+        if payload.get("type") == "event":
+            return
         with self._rpc_condition:
             self._rpc_responses.append(payload)
             self._rpc_condition.notify_all()
@@ -244,7 +260,7 @@ class McuBridgeNode(Node):
 
         msg = TofSafetyState()
         msg.stamp = self.get_clock().now().to_msg()
-        msg.enabled = True
+        msg.enabled = self._tof_collision_enabled
         msg.front_stop = self._tof_front_stop
         msg.rear_stop = self._tof_rear_stop
         msg.stale = self._tof_stale
@@ -310,6 +326,29 @@ class McuBridgeNode(Node):
                 self._online = False
                 return False
 
+    def _send_rpc_bytes(self, frame: bytes) -> bool:
+        with self._serial_lock:
+            serial_port = self._serial
+            if serial_port is None:
+                return False
+            try:
+                self._line_buffer.clear()
+                serial_port.reset_input_buffer()
+                time.sleep(0.05)
+                serial_port.reset_input_buffer()
+                serial_port.write(frame)
+                serial_port.flush()
+                return True
+            except Exception as exc:
+                self.get_logger().warning(f"MCU bridge RPC write failed: {exc}")
+                try:
+                    serial_port.close()
+                except Exception:
+                    pass
+                self._serial = None
+                self._online = False
+                return False
+
     def _send_steps(self, steps) -> bool:
         for step in steps:
             if not self._send_bytes(step.command):
@@ -320,16 +359,17 @@ class McuBridgeNode(Node):
 
     def _send_rpc_json(self, payload: dict, timeout_sec: float = 1.0) -> tuple[bool, dict | None, str]:
         line = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("ascii") + b"\n"
-        with self._rpc_condition:
-            self._rpc_responses.clear()
-        if not self._send_bytes(line):
-            return False, None, "serial offline"
-        response = self._wait_for_rpc_response(timeout_sec)
-        if response is None:
-            return False, None, "timeout waiting for MCU response"
-        ok = bool(response.get("ok", False))
-        detail = str(response.get("detail", "ok" if ok else "failed"))
-        return ok, response, detail
+        for _attempt in range(3):
+            with self._rpc_condition:
+                self._rpc_responses.clear()
+            if not self._send_rpc_bytes(line):
+                return False, None, "serial offline"
+            response = self._wait_for_rpc_response(timeout_sec)
+            if response is not None:
+                ok = bool(response.get("ok", False))
+                detail = str(response.get("detail", "ok" if ok else "failed"))
+                return ok, response, detail
+        return False, None, "timeout waiting for MCU response"
 
     def _wait_for_rpc_response(self, timeout_sec: float = 1.0) -> dict | None:
         deadline = time.monotonic() + timeout_sec
@@ -421,6 +461,18 @@ class McuBridgeNode(Node):
             if payload is not None else ""
         )
         response.detail = detail
+        return response
+
+    def _on_set_tof_collision_enabled(self, request, response):
+        self._tof_collision_enabled = bool(request.data)
+        self._publish_tof_collision_enabled()
+        self._publish_status()
+        response.success = True
+        response.message = (
+            "tof collision enabled"
+            if self._tof_collision_enabled
+            else "tof collision disabled"
+        )
         return response
 
     def _read_hardware_config(self):
@@ -539,22 +591,31 @@ class McuBridgeNode(Node):
         battery.charging = False
         self._pub_battery.publish(battery)
 
+    def _publish_tof_collision_enabled(self) -> None:
+        msg = Bool()
+        msg.data = bool(self._tof_collision_enabled)
+        self._pub_tof_collision_enabled.publish(msg)
+
     def _publish_status(self) -> None:
         self._publish_battery_now()
+        tof_blocked = self._tof_collision_enabled and (
+            self._tof_front_stop or self._tof_rear_stop
+        )
         safety = SafetyState()
         safety.stamp = self.get_clock().now().to_msg()
         safety.emergency_stop = self._estop
-        safety.bumper = self._tof_front_stop or self._tof_rear_stop
+        safety.bumper = tof_blocked
         safety.charge_dock_detected = False
         safety.io_bitmap = 0
         if self._online:
             safety.io_bitmap |= 0x01
-        if self._tof_front_stop:
-            safety.io_bitmap |= 0x10
-        if self._tof_rear_stop:
-            safety.io_bitmap |= 0x20
-        if self._tof_stale:
-            safety.io_bitmap |= 0x40
+        if self._tof_collision_enabled:
+            if self._tof_front_stop:
+                safety.io_bitmap |= 0x10
+            if self._tof_rear_stop:
+                safety.io_bitmap |= 0x20
+            if self._tof_stale:
+                safety.io_bitmap |= 0x40
         self._pub_safety.publish(safety)
 
 

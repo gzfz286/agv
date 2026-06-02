@@ -58,10 +58,11 @@ Nav2 controller -> /cmd_vel_nav -> depth_nav_avoidance_node
   -> /cmd_vel_depth_avoid -> velocity_smoother -> /cmd_vel
 ```
 
-Depth data is not connected to Nav2 `local_costmap` or `global_costmap` in this
-phase. If the camera is absent or depth frames go stale, the avoidance node
-passes navigation velocity through so the existing laser navigation behavior is
-preserved.
+Depth point clouds are connected to Nav2 `local_costmap` as a near-field
+obstacle source. `global_costmap` stays laser/map based so transient camera
+noise does not reshape the global route. If depth frames go stale, the velocity
+guard passes navigation velocity through so the existing laser navigation
+behavior is preserved.
 
 ## Topics published (typical Orbbec setup)
 

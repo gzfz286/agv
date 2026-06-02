@@ -127,16 +127,23 @@ class SlamOrchestratorNode(Node):
 
     def _on_start_mapping(self, _request, response):
         with self._lock:
-            if self._is_running():
+            if self._is_running() and self._mode == "mapping":
                 response.success = False
                 response.message = (
-                    f"SLAM already running in {self._mode} mode; "
+                    "SLAM already running in mapping mode; "
                     "call stop_mapping first."
                 )
                 return response
             # Mapping is a manual-push workflow. Stop Nav2 first so its wheel
             # keepalive cannot re-enable the servo after we release it below.
             nav_stop_ok = self._call_trigger("/stop_navigation")
+
+            # A loaded navigation map leaves slam_toolbox running in
+            # localization mode. Starting a new map must replace that process
+            # with async mapping, otherwise the UI reports "start mapping" but
+            # /map keeps coming from the old localization session.
+            if self._is_running():
+                self._kill_running(timeout=4.0)
 
             # Zero both wheel odom and the EKF state before spawning
             # slam_toolbox. The UI now reads map -> base_link from TF, so

@@ -31,6 +31,7 @@ def generate_launch_description():
     use_real_mcu    = LaunchConfiguration('use_real_mcu')
     use_real_camera = LaunchConfiguration('use_real_camera')
     headless        = LaunchConfiguration('headless')
+    realtime_priority = LaunchConfiguration('realtime_priority')
 
     def _eff(name):
         cfg = LaunchConfiguration(name)
@@ -54,6 +55,8 @@ def generate_launch_description():
         DeclareLaunchArgument('use_real_camera', default_value='auto'),
         DeclareLaunchArgument('headless',        default_value='false',
             description='Skip the UI node'),
+        DeclareLaunchArgument('realtime_priority', default_value='true',
+            description='Use chrt/nice launch prefixes for wheel/EKF where permitted'),
 
         # Pre-clean removed: pkill -f matched and SIGKILL'd the freshly-spawned
         # children. If you have stale processes from a previous run, kill them
@@ -74,6 +77,7 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('agv_wheel_zlac8015'), 'launch', 'zlac_wheel.launch.py'])),
+            launch_arguments={'realtime_priority': realtime_priority}.items(),
             condition=IfCondition(real_wheel_eff),
         ),
 
@@ -95,6 +99,7 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('agv_mcu_bridge'), 'launch', 'mcu_bridge.launch.py'])),
+            launch_arguments={'realtime_priority': realtime_priority}.items(),
             condition=IfCondition(real_mcu_eff),
         ),
 
@@ -109,7 +114,8 @@ def generate_launch_description():
         # ---------- Always-on: SLAM orchestrator + static TFs + EKF ----------
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
-                FindPackageShare('agv_slam'), 'launch', 'slam.launch.py']))
+                FindPackageShare('agv_slam'), 'launch', 'slam.launch.py'])),
+            launch_arguments={'realtime_priority': realtime_priority}.items(),
         ),
 
         # ---------- Always-on: Nav orchestrator (Nav2 stack on demand) ----------

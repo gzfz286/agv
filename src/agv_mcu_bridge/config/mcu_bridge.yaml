@@ -11,3 +11,7 @@ mcu_bridge:
       - /dev/ttySTM32
     baudrate: 115200
     status_publish_rate_hz: 1.0
+
+    # Hardware mapping and motion parameters are stored in AMKN8638 Flash.
+    # The UI edits them through the mcu_rpc service; changes take effect after
+    # lower-computer restart.

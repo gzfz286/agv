@@ -19,7 +19,37 @@ def test_load_map_request_reports_service_result_to_operator():
     source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(encoding="utf-8")
     body = _function_body(source, "requestLoadMap")
 
+    assert "service_is_ready()" in body
     assert "async_send_request(req," in body
+    assert "r->success" in body
+    assert "notification" in body
+
+
+def test_mapping_services_report_unavailable_before_sending_requests():
+    source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(encoding="utf-8")
+
+    for name in ("requestStartMapping", "requestStopMapping"):
+        body = _function_body(source, name)
+        assert "wait_for_service(std::chrono::seconds(3))" in body
+        assert "notification" in body
+
+    body = _function_body(source, "requestSaveMap")
+    assert "service_is_ready()" in body
+    assert "notification" in body
+
+
+def test_semantic_map_reload_service_reports_result_to_operator():
+    header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(encoding="utf-8")
+    body = _function_body(source, "requestReloadSemanticMap")
+
+    assert "void requestReloadSemanticMap();" in header
+    assert "cli_reload_semantic_map_" in header
+    assert 'create_client<std_srvs::srv::Trigger>("reload_semantic_map")' in source
+    assert "service_is_ready()" in body
+    assert "async_send_request" in body
     assert "r->success" in body
     assert "notification" in body
 

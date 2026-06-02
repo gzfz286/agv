@@ -18,6 +18,8 @@ from nav_msgs.msg import Odometry, Path as NavPath
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Imu
+from std_msgs.msg import String
+from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
 
 
@@ -56,9 +58,30 @@ class NavDiagnosticsNode(Node):
         self._declare_params()
         self._load_params()
 
-        self.tf_buffer = Buffer()
-        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.tf_buffer: Buffer | None = None
+        self.tf_listener: TransformListener | None = None
+        self.debug_subscriptions: list[Any] = []
+        self.timer: Any | None = None
+        self.log_fh: Any | None = None
+        self.debug_active = False
 
+        self._reset_state()
+
+        mode_qos = QoSProfile(depth=1)
+        mode_qos.reliability = ReliabilityPolicy.RELIABLE
+        mode_qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
+        self.mode_pub = self.create_publisher(String, "nav_diagnostics/mode", mode_qos)
+        self.mode_service = self.create_service(SetBool, "set_diagnostics_debug", self._on_set_diagnostics_debug)
+        self.mode_timer = self.create_timer(1.0, self._publish_mode)
+
+        self.debug_enabled = self._load_persisted_mode(bool(self.debug_enabled))
+        if self.debug_enabled:
+            self._start_debug_diagnostics()
+        else:
+            self.get_logger().info("nav diagnostics production mode: debug collection disabled")
+        self._publish_mode()
+
+    def _reset_state(self) -> None:
         self.goal: Timed | None = None
         self.goal_id = 0
         self.goal_key: tuple[float, float, float] | None = None
@@ -68,6 +91,8 @@ class NavDiagnosticsNode(Node):
         self.goal_flag_counts: Counter[str] = Counter()
         self.plan: Timed | None = None
         self.cmd_vel_nav: Timed | None = None
+        self.cmd_vel_motion_policy: Timed | None = None
+        self.cmd_vel_safe: Timed | None = None
         self.cmd_vel: Timed | None = None
         self.odom: Timed | None = None
         self.odom_wheel: Timed | None = None
@@ -94,13 +119,10 @@ class NavDiagnosticsNode(Node):
         self.last_graph_t = 0.0
         self._last_sample_t = 0.0
 
-        self._open_logs()
-        self._subscribe()
-        self.timer = self.create_timer(1.0 / max(float(self.navigation_hz), 1.0), self._tick)
-        self.get_logger().info(f"nav diagnostics logging to {self.session_jsonl}")
-
     def _declare_params(self) -> None:
         defaults: dict[str, Any] = {
+            "debug_enabled": False,
+            "mode_file": "/home/ok/agv_ws/config/diagnostics_mode.json",
             "baseline_hz": 1.0,
             "navigation_hz": 10.0,
             "summary_period_s": 2.0,
@@ -137,8 +159,110 @@ class NavDiagnosticsNode(Node):
         for name in self._parameters:
             setattr(self, name, self.get_parameter(name).value)
         self.output_dir = str(Path(str(self.output_dir)).expanduser())
+        self.mode_file = str(Path(str(self.mode_file)).expanduser())
         self.localization_jump_yaw_rad = math.radians(float(self.localization_jump_yaw_deg))
         self.localization_jump_odom_yaw_max_rad = math.radians(float(self.localization_jump_odom_yaw_max_deg))
+
+    def _load_persisted_mode(self, default_debug: bool) -> bool:
+        path = Path(str(self.mode_file))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return default_debug
+        if isinstance(data, dict):
+            if "debug_enabled" in data:
+                return bool(data["debug_enabled"])
+            return str(data.get("mode", "")).strip().lower() == "debug"
+        return default_debug
+
+    def _persist_mode(self) -> None:
+        path = Path(str(self.mode_file))
+        body = {
+            "mode": "debug" if self.debug_enabled else "production",
+            "debug_enabled": bool(self.debug_enabled),
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(body, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+            shutil.move(str(tmp), str(path))
+        except OSError as exc:
+            self.get_logger().warning(f"failed to persist diagnostics mode: {exc}")
+
+    def _on_set_diagnostics_debug(self, request: SetBool.Request, response: SetBool.Response) -> SetBool.Response:
+        try:
+            self._set_debug_enabled(bool(request.data), persist=True)
+        except Exception as exc:
+            response.success = False
+            response.message = f"failed to switch diagnostics mode: {exc}"
+            return response
+        response.success = True
+        response.message = f"diagnostics mode: {'debug' if self.debug_enabled else 'production'}"
+        return response
+
+    def _set_debug_enabled(self, enabled: bool, persist: bool) -> None:
+        if bool(enabled) == bool(self.debug_enabled):
+            if persist:
+                self._persist_mode()
+            self._publish_mode()
+            return
+        self.debug_enabled = bool(enabled)
+        if self.debug_enabled:
+            self._start_debug_diagnostics()
+        else:
+            self._stop_debug_diagnostics()
+        if persist:
+            self._persist_mode()
+        self._publish_mode()
+
+    def _publish_mode(self) -> None:
+        msg = String()
+        msg.data = "debug" if self.debug_enabled else "production"
+        self.mode_pub.publish(msg)
+
+    def _start_debug_diagnostics(self) -> None:
+        if self.debug_active:
+            return
+        self._reset_state()
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self._open_logs()
+        self._subscribe()
+        self.timer = self.create_timer(1.0 / max(float(self.navigation_hz), 1.0), self._tick)
+        self.debug_active = True
+        self.get_logger().info(f"nav diagnostics debug logging to {self.session_jsonl}")
+
+    def _stop_debug_diagnostics(self) -> None:
+        if not self.debug_active:
+            return
+        if self.timer is not None:
+            self.destroy_timer(self.timer)
+            self.timer = None
+        for sub in self.debug_subscriptions:
+            try:
+                self.destroy_subscription(sub)
+            except Exception:
+                pass
+        self.debug_subscriptions.clear()
+        if self.tf_listener is not None:
+            unregister = getattr(self.tf_listener, "unregister", None)
+            if callable(unregister):
+                unregister()
+        self.tf_listener = None
+        self.tf_buffer = None
+        try:
+            self.write_summary({"t": self._now(), "mode": "production", "graph": self.graph_snapshot})
+        except Exception:
+            pass
+        if self.log_fh is not None:
+            try:
+                self.log_fh.close()
+            except OSError:
+                pass
+        self.log_fh = None
+        self.debug_active = False
+        self.get_logger().info("nav diagnostics production mode: debug collection disabled")
 
     def _open_logs(self) -> None:
         out = Path(str(self.output_dir))
@@ -170,17 +294,21 @@ class NavDiagnosticsNode(Node):
         sensor = QoSProfile(history=HistoryPolicy.KEEP_LAST, depth=5)
         sensor.reliability = ReliabilityPolicy.BEST_EFFORT
 
-        self.create_subscription(PoseStamped, "/goal_pose", self._on_goal, latched)
-        self.create_subscription(NavPath, "/plan", self._on_plan, 10)
-        self.create_subscription(Twist, "/cmd_vel_nav", self._cb("cmd_vel_nav"), 10)
-        self.create_subscription(Twist, "/cmd_vel", self._cb("cmd_vel"), 10)
-        self.create_subscription(Odometry, "/odom", self._cb("odom"), 20)
-        self.create_subscription(Odometry, "/odom/wheel", self._cb("odom_wheel"), 20)
-        self.create_subscription(Imu, "/imu/data", self._cb("imu"), sensor)
-        self.create_subscription(GoalStatusArray, "/navigate_to_pose/_action/status", self._cb("nav_status"), 10)
-        self.create_subscription(DiagnosticArray, "/diagnostics_zlac", self._cb("diag_zlac"), 10)
-        self.create_subscription(Costmap, "/local_costmap/costmap_raw", self._cb("local_costmap"), sensor)
-        self.create_subscription(Costmap, "/global_costmap/costmap_raw", self._cb("global_costmap"), sensor)
+        self.debug_subscriptions = [
+            self.create_subscription(PoseStamped, "/goal_pose", self._on_goal, latched),
+            self.create_subscription(NavPath, "/plan", self._on_plan, 10),
+            self.create_subscription(Twist, "/cmd_vel_nav", self._cb("cmd_vel_nav"), 10),
+            self.create_subscription(Twist, "/cmd_vel_motion_policy", self._cb("cmd_vel_motion_policy"), 10),
+            self.create_subscription(Twist, "/cmd_vel_safe", self._cb("cmd_vel_safe"), 10),
+            self.create_subscription(Twist, "/cmd_vel", self._cb("cmd_vel"), 10),
+            self.create_subscription(Odometry, "/odom", self._cb("odom"), 20),
+            self.create_subscription(Odometry, "/odom/wheel", self._cb("odom_wheel"), 20),
+            self.create_subscription(Imu, "/imu/data", self._cb("imu"), sensor),
+            self.create_subscription(GoalStatusArray, "/navigate_to_pose/_action/status", self._cb("nav_status"), 10),
+            self.create_subscription(DiagnosticArray, "/diagnostics_zlac", self._cb("diag_zlac"), 10),
+            self.create_subscription(Costmap, "/local_costmap/costmap_raw", self._cb("local_costmap"), sensor),
+            self.create_subscription(Costmap, "/global_costmap/costmap_raw", self._cb("global_costmap"), sensor),
+        ]
 
     def _cb(self, name: str) -> Callable[[Any], None]:
         def inner(msg: Any) -> None:
@@ -243,6 +371,8 @@ class NavDiagnosticsNode(Node):
         return False
 
     def _lookup_pose(self, target: str, source: str) -> dict[str, Any]:
+        if self.tf_buffer is None:
+            return {"ok": False, "error": "debug diagnostics disabled"}
         try:
             tfm = self.tf_buffer.lookup_transform(target, source, rclpy.time.Time())
             return self._tf_to_pose(tfm, True)
@@ -275,6 +405,8 @@ class NavDiagnosticsNode(Node):
             sample["goal_elapsed_s"] = max(0.0, now - self.goal_started_t)
         self._add_cached(sample, "goal", self.goal, self._goal_dict, now)
         self._add_cached(sample, "cmd_vel_nav", self.cmd_vel_nav, self._twist_dict, now)
+        self._add_cached(sample, "cmd_vel_motion_policy", self.cmd_vel_motion_policy, self._twist_dict, now)
+        self._add_cached(sample, "cmd_vel_safe", self.cmd_vel_safe, self._twist_dict, now)
         self._add_cached(sample, "cmd_vel", self.cmd_vel, self._twist_dict, now)
         self._add_cached(sample, "odom", self.odom, self._odom_dict, now)
         self._add_cached(sample, "odom_wheel", self.odom_wheel, self._odom_dict, now)
@@ -514,12 +646,16 @@ class NavDiagnosticsNode(Node):
 
     def _write_event(self, event: dict[str, Any]) -> None:
         self.recent_events.append(event)
+        if self.log_fh is None:
+            return
         try:
             self.log_fh.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
         except OSError as exc:
             self.get_logger().warning(f"failed to write nav diagnostics log: {exc}")
 
     def write_summary(self, latest: dict[str, Any]) -> None:
+        if not hasattr(self, "session_summary") or not hasattr(self, "latest_summary"):
+            return
         avg_mismatch = sum(self.mismatch_samples) / max(1, len(self.mismatch_samples))
         max_mismatch = max(self.mismatch_samples) if self.mismatch_samples else 0.0
         lines = [
@@ -555,11 +691,12 @@ class NavDiagnosticsNode(Node):
             self.get_logger().warning(f"failed to write nav diagnostics summary: {exc}")
 
     def destroy_node(self) -> bool:
-        try:
-            self.write_summary({"t": self._now(), "mode": "shutdown", "graph": self.graph_snapshot})
-            self.log_fh.close()
-        except Exception:
-            pass
+        if self.debug_active:
+            try:
+                self.write_summary({"t": self._now(), "mode": "shutdown", "graph": self.graph_snapshot})
+            except Exception:
+                pass
+            self._stop_debug_diagnostics()
         return super().destroy_node()
 
 

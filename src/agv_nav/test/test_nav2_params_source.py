@@ -3,6 +3,12 @@ import re
 
 
 PARAMS = Path(__file__).resolve().parents[1] / "config" / "nav2_params.yaml"
+SCAN_MERGER = (
+    Path(__file__).resolve().parents[2]
+    / "agv_lidar_s3"
+    / "config"
+    / "scan_merger.yaml"
+)
 
 
 def _string_param(text: str, name: str) -> str:
@@ -15,6 +21,12 @@ def _numeric_param(text: str, name: str) -> float:
     match = re.search(rf"^\s*{name}:\s*([0-9.]+)", text, re.M)
     assert match, f"missing {name}"
     return float(match.group(1))
+
+
+def _numeric_params(text: str, name: str) -> list[float]:
+    matches = re.findall(rf"^\s*{name}:\s*([0-9.]+)", text, re.M)
+    assert matches, f"missing {name}"
+    return [float(value) for value in matches]
 
 
 def _numeric_array_param(text: str, name: str) -> list[float]:
@@ -49,21 +61,21 @@ def test_click_navigation_is_position_first_with_gentle_rotation():
     assert _numeric_param(text, "xy_goal_tolerance") <= 0.20
     assert _numeric_param(text, "yaw_goal_tolerance") >= 3.0
     assert _numeric_param(text, "rotate_to_heading_min_angle") >= 1.0
-    assert _numeric_param(text, "rotate_to_heading_angular_vel") <= 0.60
-    assert _numeric_param(text, "max_angular_accel") <= 1.0
+    assert _numeric_param(text, "rotate_to_heading_angular_vel") <= 0.42
+    assert _numeric_param(text, "max_angular_accel") <= 0.50
 
     max_velocity = _numeric_array_param(text, "max_velocity")
     min_velocity = _numeric_array_param(text, "min_velocity")
     max_accel = _numeric_array_param(text, "max_accel")
     max_decel = _numeric_array_param(text, "max_decel")
 
-    assert max_velocity[2] <= 0.90
-    assert min_velocity[2] >= -0.90
-    assert max_accel[2] <= 1.0
-    assert max_decel[2] >= -1.0
+    assert max_velocity[2] <= 0.50
+    assert min_velocity[2] >= -0.50
+    assert max_accel[2] <= 0.50
+    assert max_decel[2] >= -0.50
 
 
-def test_straight_navigation_speed_is_moderately_faster():
+def test_default_navigation_speed_matches_wheel_stable_limit():
     text = PARAMS.read_text(encoding="utf-8")
 
     max_velocity = _numeric_array_param(text, "max_velocity")
@@ -71,8 +83,43 @@ def test_straight_navigation_speed_is_moderately_faster():
     max_accel = _numeric_array_param(text, "max_accel")
     max_decel = _numeric_array_param(text, "max_decel")
 
-    assert 0.37 <= _numeric_param(text, "desired_linear_vel") <= 0.39
-    assert 0.44 <= max_velocity[0] <= 0.46
-    assert -0.46 <= min_velocity[0] <= -0.44
+    assert 0.30 <= _numeric_param(text, "desired_linear_vel") <= 0.32
+    assert 0.32 <= max_velocity[0] <= 0.34
+    assert -0.34 <= min_velocity[0] <= -0.32
     assert 0.25 <= max_accel[0] <= 0.35
     assert -0.45 <= max_decel[0] <= -0.35
+
+
+def test_costmap_obstacle_ranges_match_merged_scan_range():
+    nav_text = PARAMS.read_text(encoding="utf-8")
+    scan_text = SCAN_MERGER.read_text(encoding="utf-8")
+    scan_max = _numeric_param(scan_text, "output_range_max")
+
+    assert scan_max <= 12.0
+    assert all(value <= scan_max for value in _numeric_params(nav_text, "raytrace_max_range"))
+    assert all(
+        value <= scan_max - 0.4
+        for value in _numeric_params(nav_text, "obstacle_max_range")
+    )
+
+
+def test_depth_point_cloud_is_local_costmap_observation_source_only():
+    text = PARAMS.read_text(encoding="utf-8")
+    local_costmap = text[text.index("local_costmap:") : text.index("global_costmap:")]
+    global_costmap = text[text.index("global_costmap:") : text.index("planner_server:")]
+
+    assert "observation_sources: scan camera_points" in local_costmap
+    assert "camera_points:" in local_costmap
+    assert "topic: /camera/depth/points" in local_costmap
+    assert 'data_type: "PointCloud2"' in local_costmap
+    assert "clearing: true" in local_costmap
+    assert "marking: true" in local_costmap
+    assert "observation_persistence: 0.2" in local_costmap
+    assert "min_obstacle_height: 0.05" in local_costmap
+    assert "max_obstacle_height: 1.20" in local_costmap
+    assert "obstacle_min_range: 0.20" in local_costmap
+    assert "obstacle_max_range: 2.00" in local_costmap
+    assert "raytrace_min_range: 0.20" in local_costmap
+    assert "raytrace_max_range: 2.50" in local_costmap
+    assert "/camera/depth/points" not in global_costmap
+    assert "camera_points:" not in global_costmap

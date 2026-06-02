@@ -23,6 +23,7 @@ setup(
     entry_points={
         "console_scripts": [
             "api_node = agv_api.api_node:main",
+            "mqtt_bridge_node = agv_api.mqtt_bridge_node:main",
         ],
     },
 )

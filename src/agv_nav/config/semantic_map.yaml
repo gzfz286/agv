@@ -1,0 +1,100 @@
+version: 1
+map_id: default
+
+route_nodes:
+  - id: home
+    name: Home
+    type: waypoint
+    pose: {x: 0.0, y: 0.0, theta: 0.0}
+    position_tolerance_m: 0.20
+    heading_tolerance_rad: 0.20
+  - id: main_lane_mid
+    name: Main Lane Mid
+    type: waypoint
+    pose: {x: 1.5, y: 0.0, theta: 0.0}
+    position_tolerance_m: 0.20
+    heading_tolerance_rad: 0.20
+  - id: conveyor_dock
+    name: Conveyor Dock
+    type: dock
+    pose: {x: 3.0, y: 0.0, theta: 0.0}
+    position_tolerance_m: 0.08
+    heading_tolerance_rad: 0.08
+  - id: cabin_wait
+    name: Cabin Wait
+    type: wait
+    pose: {x: 1.5, y: 1.2, theta: 1.5708}
+    position_tolerance_m: 0.15
+    heading_tolerance_rad: 0.15
+  - id: cabin_dock
+    name: Cabin Dock
+    type: dock
+    pose: {x: 1.5, y: 2.0, theta: 1.5708}
+    position_tolerance_m: 0.05
+    heading_tolerance_rad: 0.06
+
+route_edges:
+  - id: home_to_main_lane
+    from: home
+    to: main_lane_mid
+    distance_m: 1.5
+    max_speed_mps: 0.30
+    bidirectional: true
+  - id: main_lane_to_conveyor
+    from: main_lane_mid
+    to: conveyor_dock
+    distance_m: 1.5
+    max_speed_mps: 0.18
+    zone_ids: [dock_slow_zone]
+    bidirectional: false
+  - id: main_lane_to_cabin_wait
+    from: main_lane_mid
+    to: cabin_wait
+    distance_m: 1.2
+    max_speed_mps: 0.22
+    zone_ids: [passing_area]
+    bidirectional: true
+  - id: cabin_wait_to_cabin_dock
+    from: cabin_wait
+    to: cabin_dock
+    distance_m: 0.8
+    max_speed_mps: 0.08
+    zone_ids: [dock_slow_zone]
+    bidirectional: false
+
+zones:
+  - id: no_go_rack_area
+    type: forbidden
+    polygon:
+      - [2.0, 1.0]
+      - [3.0, 1.0]
+      - [3.0, 2.0]
+      - [2.0, 2.0]
+  - id: dock_slow_zone
+    type: speed_limit
+    max_speed_mps: 0.08
+    polygon:
+      - [1.0, -0.5]
+      - [3.4, -0.5]
+      - [3.4, 2.4]
+      - [1.0, 2.4]
+  - id: passing_area
+    type: passing
+    max_speed_mps: 0.18
+    polygon:
+      - [0.8, 0.6]
+      - [2.2, 0.6]
+      - [2.2, 1.6]
+      - [0.8, 1.6]
+
+dock_points:
+  - id: conveyor_dock
+    node_id: conveyor_dock
+    approach_node_id: main_lane_mid
+    final_tolerance_m: 0.04
+    final_tolerance_rad: 0.05
+  - id: cabin_dock
+    node_id: cabin_dock
+    approach_node_id: cabin_wait
+    final_tolerance_m: 0.03
+    final_tolerance_rad: 0.05

@@ -13,6 +13,9 @@ class ManualPage : public QWidget {
 public:
     explicit ManualPage(RosBridge* bridge, QWidget* parent = nullptr);
 
+signals:
+    void backRequested();
+
 protected:
     // Engage / release the wheel servo when this page comes into / leaves
     // view. Whoever else needs the servo engaged (nav_orchestrator) keeps

@@ -3,8 +3,6 @@
 #include <QWidget>
 
 namespace agv::ui {
-class StatusCard;
-class ActionCard;
 class RosBridge;
 
 class HomePage : public QWidget {
@@ -12,16 +10,15 @@ class HomePage : public QWidget {
 public:
     explicit HomePage(RosBridge* bridge, QWidget* parent = nullptr);
 
-private slots:
-    void refresh();
+signals:
+    void deliveryRequested();
+    void cruiseRequested();
+    void manualRequested();
+    void historyRequested();
+    void settingsRequested();
 
 private:
-    RosBridge*  bridge_;
-    StatusCard* card_battery_{nullptr};
-    StatusCard* card_pose_{nullptr};
-    StatusCard* card_speed_{nullptr};
-    StatusCard* card_task_{nullptr};
-    QWidget*    panel_quick_{nullptr};
+    RosBridge* bridge_;
 };
 
 } // namespace agv::ui

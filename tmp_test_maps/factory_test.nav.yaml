@@ -1,0 +1,31 @@
+version: 1
+map_id: factory_test
+display_name: Factory Test Map
+start_point_id: np_home
+start_pose: {x: 0.0, y: 0.0, theta: 0.0}
+start_tolerance_position_m: 0.30
+start_tolerance_yaw_rad: 0.52
+nav_points:
+  - id: np_home
+    name: Home
+    semantic_node_id: home
+    pose: {x: 0.0, y: 0.0, theta: 0.0}
+    position_tolerance_m: 0.30
+    heading_tolerance_rad: 0.52
+  - id: np_conveyor
+    name: Conveyor Dock
+    semantic_node_id: conveyor_dock
+    pose: {x: 8.1, y: 0.0, theta: 0.0}
+    position_tolerance_m: 0.10
+    heading_tolerance_rad: 0.10
+  - id: np_cabinet
+    name: Cabinet Dock
+    semantic_node_id: cabinet_dock
+    pose: {x: 6.8, y: 2.2, theta: 1.5708}
+    position_tolerance_m: 0.10
+    heading_tolerance_rad: 0.10
+cruise_routes:
+  - id: route_test_loop
+    name: Test Loop
+    loops: 0
+    point_ids: [np_home, np_conveyor, np_cabinet, np_home]

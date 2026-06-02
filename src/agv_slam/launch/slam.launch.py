@@ -18,12 +18,20 @@ quiet until you actually want to map.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
+EKF_PRIORITY_PREFIX = 'chrt -r 35 nice -n -8'
+# prefix=EKF_PRIORITY_PREFIX when realtime_priority=true.
+
+
 def generate_launch_description():
+    realtime_priority = LaunchConfiguration('realtime_priority')
+    ekf_prefix = PythonExpression([
+        "'", EKF_PRIORITY_PREFIX, "' if '", realtime_priority, "' == 'true' else ''"
+    ])
     return LaunchDescription([
         # ---- Sensor mounting positions (override per robot if needed) ----
         DeclareLaunchArgument('laser_x', default_value='0.10',
@@ -34,6 +42,7 @@ def generate_launch_description():
         DeclareLaunchArgument('imu_x', default_value='0.0'),
         DeclareLaunchArgument('imu_y', default_value='0.0'),
         DeclareLaunchArgument('imu_z', default_value='0.10'),
+        DeclareLaunchArgument('realtime_priority', default_value='true'),
 
         Node(
             package='tf2_ros', executable='static_transform_publisher',
@@ -68,6 +77,7 @@ def generate_launch_description():
             executable='ekf_node',
             name='ekf_filter_node',
             output='screen',
+            prefix=ekf_prefix,
             parameters=[PathJoinSubstitution([
                 FindPackageShare('agv_slam'), 'config', 'ekf.yaml'])],
             remappings=[('odometry/filtered', '/odom')],
