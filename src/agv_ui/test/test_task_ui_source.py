@@ -115,7 +115,7 @@ def test_manual_cargo_controls_use_two_column_touch_layout():
     assert "buildDensoPanel" in source
     assert "buildDensoSlotPanel" in source
     assert "QScrollArea" in source
-    assert "for (int slot = 1; slot <= 7; ++slot)" in source
+    assert "for (int slot = 1; slot <= 6; ++slot)" in source
     assert "grid->addWidget(buildDensoSlotPanel(slot), row, col)" in source
     assert "上门打开" in source
     assert "下门关闭" in source
@@ -123,7 +123,10 @@ def test_manual_cargo_controls_use_two_column_touch_layout():
     assert "XYZ到仓" in source
     assert "入仓" in source
     assert "出仓" in source
-    assert 'sendDensoRpc("door", "open"' in source
+    assert 'sendDensoDoorJog(1, "jog_forward")' in source
+    assert 'sendDensoDoorJog(1, "jog_reverse")' in source
+    assert 'sendDensoDoorJog(1, "jog_stop")' in source
+    assert 'sendDensoRpc("door", op' in source
     assert 'sendDensoRpc("xyz", "move_slot"' in source
     assert 'sendDensoRpc("slot", "roll"' in source
 
@@ -136,6 +139,26 @@ def test_top_bar_hides_ros_connection_text():
     assert "ROS 已连接" not in source
     assert "ROS 未连接" not in source
     assert "rosLinkChanged" not in source
+
+
+def test_main_window_routes_ros_notifications_to_visible_top_bar_notice():
+    source = read("src/agv_ui/src/MainWindow.cpp")
+
+    assert "RosBridge::notification" in source
+    assert "TopBar::showNotification" in source
+
+
+def test_top_bar_exposes_temporary_notification_notice():
+    header = read("src/agv_ui/include/agv_ui/widgets/TopBar.h")
+    source = read("src/agv_ui/src/widgets/TopBar.cpp")
+
+    assert "void showNotification(const QString& level, const QString& message);" in header
+    assert "lbl_notice_" in header
+    assert "notice_timer_" in header
+    assert "void clearNotification();" in header
+    assert "notice_timer_->setSingleShot(true)" in source
+    assert "lbl_notice_->setText(message)" in source
+    assert "notice_timer_->start(4500)" in source
 
 
 def test_run_page_is_lightweight_and_does_not_render_map_or_scan():

@@ -17,6 +17,7 @@
 #include "tf2_ros/transform_listener.h"
 #include "agv_msgs/msg/battery_state.hpp"
 #include "agv_msgs/msg/safety_state.hpp"
+#include "agv_msgs/msg/denso_cabin_state.hpp"
 #include "agv_msgs/msg/robot_mode.hpp"
 #include "agv_msgs/msg/task_status.hpp"
 #include "agv_msgs/msg/task.hpp"
@@ -96,6 +97,9 @@ signals:
     void dockAlignmentModeChanged(const QString& mode);
     void dockAlignmentModeSetResult(bool success, const QString& message);
     void mcuRpcResult(bool success, const QString& response_json, const QString& detail);
+    void mcuRpcResultForRequest(const QString& request_json, bool success,
+                                const QString& response_json, const QString& detail);
+    void densoCabinStateChanged(const QString& summary);
 
 private:
     void rosThreadLoop(int argc, char** argv);
@@ -112,6 +116,7 @@ private:
     rclcpp::Subscription<agv_msgs::msg::SafetyState>::SharedPtr      sub_safe_;
     rclcpp::Subscription<agv_msgs::msg::RobotMode>::SharedPtr        sub_mode_;
     rclcpp::Subscription<agv_msgs::msg::TaskStatus>::SharedPtr       sub_task_;
+    rclcpp::Subscription<agv_msgs::msg::DensoCabinState>::SharedPtr  sub_denso_cabin_state_;
     rclcpp::Subscription<geometry_msgs::msg::Pose2D>::SharedPtr      sub_pose_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_diagnostics_mode_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_dock_alignment_mode_;

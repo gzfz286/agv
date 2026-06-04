@@ -89,6 +89,9 @@ User=$USER
 WorkingDirectory=$SCRIPT_DIR
 Environment=DISPLAY=:0
 Environment=QT_QPA_PLATFORM=xcb
+AmbientCapabilities=CAP_SYS_NICE
+CapabilityBoundingSet=CAP_SYS_NICE
+LimitRTPRIO=95
 ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && source $SCRIPT_DIR/install/setup.bash && ros2 launch agv_bringup agv_full.launch.py'
 Restart=on-failure
 RestartSec=3

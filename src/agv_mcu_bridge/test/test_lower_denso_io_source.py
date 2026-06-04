@@ -1,6 +1,7 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+
 LOWER = Path(r"E:\项目\电装项目\下位机")
 
 
@@ -35,45 +36,52 @@ def test_denso_cabin_sources_exist_and_are_in_keil_project():
         assert keil_file_entries(project_path).count(expected) == 1
 
 
-def test_denso_io_map_uses_specified_do_din_and_dac():
-    text = read("source/denso_cabin.c")
+def test_denso_io_map_uses_six_slots_plus_platform_roller():
+    header = read("source/denso_cabin.h")
+    source = read("source/denso_cabin.c")
+
     for token in [
-        "DENSO_SLOT_COUNT 7",
-        "DENSO_ROLLER_COUNT 8",
-        "DO17",
-        "DO24",
-        "DO9",
-        "DO16",
+        "DENSO_SLOT_COUNT 6",
+        "DENSO_ROLLER_COUNT 7",
+        "DO17_ID",
+        "DO23_ID",
+        "DO9_ID",
+        "DO15_ID",
         "DIN1",
         "DIN4",
-        "DENSO_BLDC_SPEED_DAC_CH 1",
+        "DAC1_ID",
     ]:
-        assert token in text
+        assert token in header or token in source
 
 
-def test_denso_blue_speed_gates_use_8638_relay_outputs():
+def test_denso_roller_start_and_direction_outputs_use_8638_relays():
     text = read("source/denso_cabin.c")
-    table = text.split("DensoBlueGateDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
-    for relay_do in ["DO17_ID", "DO18_ID", "DO19_ID", "DO20_ID", "DO21_ID", "DO22_ID", "DO23_ID", "DO24_ID"]:
-        assert relay_do in table
-    for isolated_do in ["DO1_ID", "DO2_ID", "DO3_ID", "DO4_ID", "DO5_ID", "DO6_ID", "DO7_ID", "DO8_ID"]:
-        assert isolated_do not in table
-    assert "K1-K8 relay contacts switch BLDC blue speed wires" in text
+    start_table = text.split("DensoRollerStartDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
+    dir_table = text.split("DensoRollerDirDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
+
+    for relay_do in ["DO17_ID", "DO18_ID", "DO19_ID", "DO20_ID", "DO21_ID", "DO22_ID", "DO23_ID"]:
+        assert relay_do in start_table
+    for direction_do in ["DO9_ID", "DO10_ID", "DO11_ID", "DO12_ID", "DO13_ID", "DO14_ID", "DO15_ID"]:
+        assert direction_do in dir_table
+    assert "DO24_ID" not in start_table
+    assert "DO16_ID" not in dir_table
 
 
-def test_denso_stop_all_clears_all_blue_gates_before_direction_changes():
+def test_denso_stop_all_clears_all_roller_starts_before_direction_changes():
     text = read("source/denso_cabin.c")
     assert "DensoCabin_StopAllRollers" in text
     stop_idx = text.index("DensoCabin_StopAllRollers")
     assert text.index("DensoCabin_SetRollerDir", stop_idx) > stop_idx
-    assert text.count("DensoCabin_SetBlueGate") >= 8
+    assert text.count("DensoCabin_SetRollerStart") >= 7
 
 
 def test_denso_config_is_persisted_in_uservars():
     header = read("source/UserVars.h")
-    source = read("source/UserVars.c")
+    config = read("source/configpara.h")
+    denso = read("source/denso_cabin.c")
     assert "DensoCabinConfig_t" in header
-    assert "denso_cabin_cfg" in source
+    assert "DensoCabinConfig_t DensoCabin" in config
+    assert "pConfigPara->User.DensoCabin" in denso
 
 
 def test_denso_config_has_flash_runtime_sync_api():
@@ -87,7 +95,7 @@ def test_denso_config_has_flash_runtime_sync_api():
 
 def test_denso_init_loads_persisted_config_without_resetting_defaults():
     source = read("source/denso_cabin.c")
-    init_body = source.split("void DensoCabin_Init(void)", 1)[1].split("void DensoCabin_Poll10ms", 1)[0]
+    init_body = source.split("void DensoCabin_Init(void)", 1)[1].split("void DensoCabin_SetHardwareEnabled", 1)[0]
     assert "DensoCabin_SetDefaults()" not in init_body
     assert "pConfigPara->User.DensoCabin" in init_body
     assert "DensoCabin_LoadConfig" in init_body
@@ -95,7 +103,7 @@ def test_denso_init_loads_persisted_config_without_resetting_defaults():
 
 def test_denso_common_speed_clamps_saved_runtime_config():
     source = read("source/denso_cabin.c")
-    body = source.split("void DensoCabin_SetCommonSpeedMv", 1)[1].split("INT8U DensoCabin_RunRollers", 1)[0]
+    body = source.split("void DensoCabin_SetCommonSpeedMv", 1)[1].split("INT8U DensoCabin_RunPlatformRoller", 1)[0]
     assert "if (mv > 10000U)" in body
     assert "mv = 10000U" in body
     assert body.index("mv = 10000U") < body.index("denso_cabin_cfg.bldc_speed_mv = mv")

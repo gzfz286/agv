@@ -111,13 +111,31 @@ class McuBridgeNode(Node):
             self.declare_parameter("tof_collision_enabled", True).value
         )
         self._denso_origin_switch_ok = False
+        self._denso_homed = False
+        self._denso_mode = 0
+        self._denso_step = 0
+        self._denso_fault_code = 0
         self._denso_tof_mm = 0
         self._denso_active_slot = 0
+        self._denso_active_door = 0
+        self._denso_position = 0
+        self._denso_door_open = False
+        self._denso_roller_mask = 0
         self._denso_roller_running = False
+        self._denso_queue_depth = 0
+        self._denso_active_task_id = 0
+        self._denso_xyz_target = [0, 0, 0, 0]
+        self._denso_xyz_actual = [0, 0, 0, 0]
+        self._denso_xyz_speed = [0, 0, 0, 0]
+        self._denso_laser_mm = [0, 0, 0, 0, 0, 0, 0]
+        self._denso_laser_present = [False, False, False, False, False, False, False]
         self._denso_fault = False
         self._line_buffer = bytearray()
         self._rpc_condition = threading.Condition()
         self._rpc_responses: list[dict] = []
+        self._serial_condition = threading.Condition(self._serial_lock)
+        self._rpc_active = False
+        self._serial_reader_busy = False
 
         self._sub_cmd = self.create_subscription(
             McuCommand, "mcu_command", self._on_command, 10
@@ -187,10 +205,23 @@ class McuBridgeNode(Node):
                 self.get_logger().info(f"MCU bridge connected on {self.port}")
                 buffer.clear()
                 while self._running:
+                    skip_read = False
                     with self._serial_lock:
                         if self._serial is not serial_port:
                             break
-                    data = serial_port.read(64)
+                        if self._rpc_active:
+                            skip_read = True
+                        else:
+                            self._serial_reader_busy = True
+                    if skip_read:
+                        time.sleep(0.01)
+                        continue
+                    try:
+                        data = serial_port.read(64)
+                    finally:
+                        with self._serial_lock:
+                            self._serial_reader_busy = False
+                            self._serial_condition.notify_all()
                     if data:
                         self._handle_serial_text(data)
                         buffer.extend(data)
@@ -206,6 +237,9 @@ class McuBridgeNode(Node):
                 with self._serial_lock:
                     serial_port = self._serial
                     self._serial = None
+                    self._rpc_active = False
+                    self._serial_reader_busy = False
+                    self._serial_condition.notify_all()
                 if serial_port is not None:
                     try:
                         serial_port.close()
@@ -287,9 +321,48 @@ class McuBridgeNode(Node):
 
     def _publish_denso_status_event(self, event) -> None:
         self._denso_origin_switch_ok = bool(event.origin_switch_ok)
+        self._denso_homed = bool(getattr(event, "homed", False))
+        self._denso_mode = max(0, min(255, int(getattr(event, "mode", 0))))
+        self._denso_step = max(0, min(255, int(getattr(event, "step", 0))))
+        self._denso_fault_code = max(0, min(255, int(getattr(event, "fault_code", 0))))
         self._denso_tof_mm = max(0, min(65535, int(event.tof_mm)))
         self._denso_active_slot = max(0, min(255, int(event.slot)))
+        self._denso_active_door = max(0, min(255, int(getattr(event, "active_door", 0))))
+        self._denso_position = max(0, min(255, int(getattr(event, "position", 0))))
+        self._denso_door_open = bool(getattr(event, "door_open", False))
+        self._denso_roller_mask = max(0, min(255, int(getattr(event, "roller_mask", 0))))
         self._denso_roller_running = bool(event.roller_running)
+        self._denso_queue_depth = max(0, min(255, int(getattr(event, "queue_depth", 0))))
+        self._denso_active_task_id = max(0, min(4294967295, int(getattr(event, "active_task_id", 0))))
+        self._denso_xyz_target = [
+            max(-2147483648, min(2147483647, int(v)))
+            for v in getattr(event, "xyz_target", (0, 0, 0, 0))
+        ][:4]
+        self._denso_xyz_actual = [
+            max(-2147483648, min(2147483647, int(v)))
+            for v in getattr(event, "xyz_actual", (0, 0, 0, 0))
+        ][:4]
+        self._denso_xyz_speed = [
+            max(-2147483648, min(2147483647, int(v)))
+            for v in getattr(event, "xyz_speed", (0, 0, 0, 0))
+        ][:4]
+        self._denso_laser_mm = [
+            max(0, min(65535, int(v)))
+            for v in getattr(event, "laser_mm", (0, 0, 0, 0, 0, 0, 0))
+        ][:7]
+        self._denso_laser_present = [
+            bool(v) for v in getattr(event, "laser_present", (False, False, False, False, False, False, False))
+        ][:7]
+        while len(self._denso_xyz_target) < 4:
+            self._denso_xyz_target.append(0)
+        while len(self._denso_xyz_actual) < 4:
+            self._denso_xyz_actual.append(0)
+        while len(self._denso_xyz_speed) < 4:
+            self._denso_xyz_speed.append(0)
+        while len(self._denso_laser_mm) < 7:
+            self._denso_laser_mm.append(0)
+        while len(self._denso_laser_present) < 7:
+            self._denso_laser_present.append(False)
         self._denso_fault = bool(getattr(event, "fault", False))
 
         msg = DensoCabinState()
@@ -299,9 +372,24 @@ class McuBridgeNode(Node):
         msg.z1_home = bool(event.z1_home)
         msg.z2_home = bool(event.z2_home)
         msg.origin_switch_ok = self._denso_origin_switch_ok
+        msg.homed = self._denso_homed
+        msg.mode = self._denso_mode
+        msg.step = self._denso_step
+        msg.fault_code = self._denso_fault_code
         msg.tof_mm = self._denso_tof_mm
         msg.active_slot = self._denso_active_slot
+        msg.active_door = self._denso_active_door
+        msg.position = self._denso_position
+        msg.door_open = self._denso_door_open
+        msg.roller_mask = self._denso_roller_mask
         msg.roller_running = self._denso_roller_running
+        msg.queue_depth = self._denso_queue_depth
+        msg.active_task_id = self._denso_active_task_id
+        msg.xyz_target = self._denso_xyz_target
+        msg.xyz_actual = self._denso_xyz_actual
+        msg.xyz_speed = self._denso_xyz_speed
+        msg.laser_mm = self._denso_laser_mm
+        msg.laser_present = self._denso_laser_present
         msg.fault = self._denso_fault
         self._pub_denso.publish(msg)
 
@@ -326,19 +414,39 @@ class McuBridgeNode(Node):
                 self._online = False
                 return False
 
-    def _send_rpc_bytes(self, frame: bytes) -> bool:
+    def _send_rpc_request(self, frame: bytes, timeout_sec: float) -> dict | None:
         with self._serial_lock:
             serial_port = self._serial
             if serial_port is None:
-                return False
+                return None
+            self._rpc_active = True
+            original_timeout = getattr(serial_port, "timeout", None)
             try:
+                wait_deadline = time.monotonic() + 0.5
+                while self._serial_reader_busy:
+                    remaining = wait_deadline - time.monotonic()
+                    if remaining <= 0:
+                        return None
+                    self._serial_condition.wait(timeout=remaining)
+
                 self._line_buffer.clear()
                 serial_port.reset_input_buffer()
                 time.sleep(0.05)
                 serial_port.reset_input_buffer()
                 serial_port.write(frame)
                 serial_port.flush()
-                return True
+                serial_port.timeout = min(0.05, max(0.01, timeout_sec))
+                deadline = time.monotonic() + timeout_sec
+                while self._running:
+                    with self._rpc_condition:
+                        if self._rpc_responses:
+                            return self._rpc_responses.pop(0)
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return None
+                    data = serial_port.read(64)
+                    if data:
+                        self._handle_serial_text(data)
             except Exception as exc:
                 self.get_logger().warning(f"MCU bridge RPC write failed: {exc}")
                 try:
@@ -347,7 +455,15 @@ class McuBridgeNode(Node):
                     pass
                 self._serial = None
                 self._online = False
-                return False
+                return None
+            finally:
+                try:
+                    serial_port.timeout = original_timeout
+                except Exception:
+                    pass
+                self._rpc_active = False
+                self._serial_condition.notify_all()
+        return None
 
     def _send_steps(self, steps) -> bool:
         for step in steps:
@@ -362,25 +478,16 @@ class McuBridgeNode(Node):
         for _attempt in range(3):
             with self._rpc_condition:
                 self._rpc_responses.clear()
-            if not self._send_rpc_bytes(line):
+            with self._serial_lock:
+                serial_available = self._serial is not None
+            if not serial_available:
                 return False, None, "serial offline"
-            response = self._wait_for_rpc_response(timeout_sec)
+            response = self._send_rpc_request(line, timeout_sec)
             if response is not None:
                 ok = bool(response.get("ok", False))
                 detail = str(response.get("detail", "ok" if ok else "failed"))
                 return ok, response, detail
         return False, None, "timeout waiting for MCU response"
-
-    def _wait_for_rpc_response(self, timeout_sec: float = 1.0) -> dict | None:
-        deadline = time.monotonic() + timeout_sec
-        with self._rpc_condition:
-            while self._running:
-                if self._rpc_responses:
-                    return self._rpc_responses.pop(0)
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    return None
-                self._rpc_condition.wait(timeout=remaining)
 
     def _send_hardware_config_bundle(self, request_payload: dict) -> tuple[bool, dict | None, str]:
         bays = request_payload.get("bays", [])
@@ -438,6 +545,15 @@ class McuBridgeNode(Node):
         }, timeout_sec=2.0)
         return ok, response, detail
 
+    def _timeout_for_rpc_payload(self, request_payload: dict) -> float:
+        if request_payload.get("device") == "config":
+            op = request_payload.get("op")
+            if op == "get":
+                return 3.0
+            if op in {"set", "save", "defaults", "calibrate_slot"}:
+                return 5.0
+        return 1.0
+
     def _on_mcu_rpc(self, request, response):
         try:
             request_payload = json.loads(request.request_json)
@@ -445,15 +561,28 @@ class McuBridgeNode(Node):
             response.success = False
             response.response_json = ""
             response.detail = f"invalid JSON: {exc}"
+            self.get_logger().warning(f"mcu_rpc request invalid JSON: {exc}")
             return response
+
+        request_summary = json.dumps(
+            request_payload, separators=(",", ":"), ensure_ascii=True)
+        self.get_logger().info(f"mcu_rpc request {request_summary}")
 
         if (
             request_payload.get("cmd") == "ui_config"
             and request_payload.get("op") == "save_hardware"
         ):
             ok, payload, detail = self._send_hardware_config_bundle(request_payload)
+        elif (
+            request_payload.get("device") == "config"
+            and request_payload.get("op") == "get"
+        ):
+            ok, payload, detail = self._send_rpc_json(request_payload, timeout_sec=3.0)
         else:
-            ok, payload, detail = self._send_rpc_json(request_payload)
+            ok, payload, detail = self._send_rpc_json(
+                request_payload,
+                timeout_sec=self._timeout_for_rpc_payload(request_payload),
+            )
 
         response.success = ok
         response.response_json = (
@@ -461,6 +590,8 @@ class McuBridgeNode(Node):
             if payload is not None else ""
         )
         response.detail = detail
+        self.get_logger().info(
+            f"mcu_rpc response success={ok} detail={detail}")
         return response
 
     def _on_set_tof_collision_enabled(self, request, response):

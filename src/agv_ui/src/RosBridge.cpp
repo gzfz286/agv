@@ -112,6 +112,23 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
             on_gui([msg]() { AppState::instance().setTaskStatus(msg); });
         });
 
+    sub_denso_cabin_state_ = node_->create_subscription<agv_msgs::msg::DensoCabinState>(
+        "denso_cabin_state", 10,
+        [this, on_gui](const agv_msgs::msg::DensoCabinState::SharedPtr msg) {
+            const QString summary = QString(
+                "mode=%1 step=%2 slot=%3 door=%4 pos=%5 roller=%6 fault=%7 task=%8 queue=%9")
+                .arg(int(msg->mode))
+                .arg(int(msg->step))
+                .arg(int(msg->active_slot))
+                .arg(int(msg->active_door))
+                .arg(int(msg->position))
+                .arg(int(msg->roller_mask))
+                .arg(int(msg->fault_code))
+                .arg(msg->active_task_id)
+                .arg(int(msg->queue_depth));
+            on_gui([this, summary]() { emit densoCabinStateChanged(summary); });
+        });
+
     sub_diagnostics_mode_ = node_->create_subscription<std_msgs::msg::String>(
         "nav_diagnostics/mode",
         rclcpp::QoS(1).reliable().transient_local(),
@@ -577,16 +594,18 @@ void RosBridge::requestMcuRpc(const QString& request_json) {
         const QString detail = "mcu_rpc service unavailable";
         emit notification("warn", detail);
         emit mcuRpcResult(false, QString(), detail);
+        emit mcuRpcResultForRequest(request_json, false, QString(), detail);
         return;
     }
     auto req = std::make_shared<agv_msgs::srv::McuRpc::Request>();
     req->request_json = request_json.toStdString();
     cli_mcu_rpc_->async_send_request(req,
-        [this](rclcpp::Client<agv_msgs::srv::McuRpc>::SharedFuture f) {
+        [this, request_json](rclcpp::Client<agv_msgs::srv::McuRpc>::SharedFuture f) {
             auto r = f.get();
             const QString response = QString::fromStdString(r->response_json);
             const QString detail = QString::fromStdString(r->detail);
             emit mcuRpcResult(r->success, response, detail);
+            emit mcuRpcResultForRequest(request_json, r->success, response, detail);
             emit notification(r->success ? "info" : "warn",
                               QString("MCU RPC: %1").arg(detail));
         });

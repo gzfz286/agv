@@ -68,14 +68,16 @@ def test_denso_manual_and_settings_survive_operator_ui_merge():
     assert "emit backRequested()" in manual_source
     assert "buildDensoPanel" in manual_source
     for call in (
-        'sendDensoRpc("door", "open"',
-        'sendDensoRpc("door", "close"',
+        'sendDensoDoorJog(1, "jog_forward")',
+        'sendDensoDoorJog(1, "jog_reverse")',
+        'sendDensoDoorJog(1, "jog_stop")',
         'sendDensoRpc("xyz", "home"',
         'sendDensoRpc("xyz", "move_slot"',
         'sendDensoRpc("slot", "roll"',
         'sendDensoRpc("slot", "stop"',
     ):
         assert call in manual_source
+    assert 'sendDensoRpc("door", op' in manual_source
 
     assert "backRequested" in settings_header
     assert "emit backRequested()" in settings_source

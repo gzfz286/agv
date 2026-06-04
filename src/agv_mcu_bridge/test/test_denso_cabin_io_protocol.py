@@ -33,11 +33,11 @@ def test_builds_slot_roller_blue_gate_and_direction_rpc():
 
 def test_builds_xyz_home_and_move_slot_rpc():
     assert line_dict(build_xyz_rpc("home")) == {"cmd": "rpc", "device": "xyz", "op": "home"}
-    assert line_dict(build_xyz_rpc("move_slot", slot=7)) == {
+    assert line_dict(build_xyz_rpc("move_slot", slot=6)) == {
         "cmd": "rpc",
         "device": "xyz",
         "op": "move_slot",
-        "slot": 7,
+        "slot": 6,
     }
 
 
@@ -53,6 +53,22 @@ def test_builds_tof_and_sequence_rpc():
         "device": "sequence",
         "op": "pickup",
         "slot": 2,
+    }
+
+
+def test_builds_debug_sequence_rpc_with_door_and_delay():
+    assert line_dict(build_sequence_rpc(
+        "debug_pickup",
+        slot=3,
+        door="upper",
+        delay_ms=10000,
+    )) == {
+        "cmd": "rpc",
+        "device": "sequence",
+        "op": "debug_pickup",
+        "slot": 3,
+        "door": "upper",
+        "delay_ms": 10000,
     }
 
 
@@ -98,6 +114,47 @@ def test_parses_denso_status_event():
     assert event.slot == 4
     assert event.roller_running is True
     assert event.fault is False
+
+
+def test_parses_denso_status_event_progress_and_axis_arrays():
+    event = try_parse_denso_status_event({
+        "type": "event",
+        "device": "denso",
+        "event": "status",
+        "mode": 4,
+        "step": 104,
+        "fault": 0,
+        "homed": 1,
+        "slot": 3,
+        "door": 1,
+        "position": 4,
+        "door_open": 0,
+        "roller_mask": 65,
+        "queue_depth": 2,
+        "active_task_id": 42,
+        "xyz_target": [10, 20, 30, 40],
+        "xyz_actual": [11, 21, 31, 41],
+        "xyz_speed": [0, 1, 0, 1],
+        "laser_mm": [100, 101, 102, 103, 104, 105, 106],
+        "laser_present": [1, 0, 1, 0, 1, 0, 1],
+    })
+    assert event is not None
+    assert event.mode == 4
+    assert event.step == 104
+    assert event.fault_code == 0
+    assert event.homed is True
+    assert event.active_slot == 3
+    assert event.active_door == 1
+    assert event.position == 4
+    assert event.door_open is False
+    assert event.roller_mask == 65
+    assert event.queue_depth == 2
+    assert event.active_task_id == 42
+    assert event.xyz_target == (10, 20, 30, 40)
+    assert event.xyz_actual == (11, 21, 31, 41)
+    assert event.xyz_speed == (0, 1, 0, 1)
+    assert event.laser_mm == (100, 101, 102, 103, 104, 105, 106)
+    assert event.laser_present == (True, False, True, False, True, False, True)
 
 
 def test_parses_denso_status_event_fault_flag():

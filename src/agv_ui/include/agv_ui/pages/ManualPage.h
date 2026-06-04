@@ -2,7 +2,10 @@
 
 #include <QWidget>
 #include <QString>
+#include <QJsonObject>
 class QLabel;
+class QComboBox;
+class QSpinBox;
 class QTimer;
 
 namespace agv::ui {
@@ -35,7 +38,28 @@ private:
     QWidget* buildDensoPanel();
     QWidget* buildSpeedSelector();
     QWidget* buildDensoSlotPanel(int slot);
+    void ensureDensoHardwareEnabled();
+    void sendDensoRpcAfterHardwareEnabled(const QString& device, const QString& op,
+                                          int id = 0, const QJsonObject& params = {});
+    void handleDensoEnableResult(const QString& request_json, bool success,
+                                 const QString& response_json, const QString& detail);
+    void sendDensoDoorJog(int motor_id, const QString& op);
+    void sendDensoDoorZero(int motor_id);
+    void sendDensoAxisJog(int axis, const QString& op);
+    void sendDensoAxisHome(int axis);
+    void sendDensoAxisZero(int axis);
     void sendDensoSlotRoll(int slot, const QString& direction);
+    void sendDensoSlotStop(int slot);
+    void sendDensoPlatformRoll(const QString& direction);
+    void sendDensoPlatformStop();
+    void sendDensoCalibrateSlot(int slot);
+    QString selectedDensoDoor() const;
+    int selectedDensoSlot() const;
+    void sendDensoDebugSequence(const QString& op);
+    void sendDensoEmergencyStop();
+    void sendDensoCalibrateYMid();
+    void sendDensoCalibrateDoor();
+    void updateDensoCabinState(const QString& summary);
 
     RosBridge* bridge_;
     Dir        held_{Dir::None};
@@ -43,6 +67,11 @@ private:
     double     w_step_{0.60};       // rad/s
     QTimer*    repeat_timer_{nullptr};
     QLabel*    lbl_status_{nullptr};
+    QComboBox* denso_door_select_{nullptr};
+    QSpinBox*  denso_slot_select_{nullptr};
+    QLabel*    denso_status_label_{nullptr};
+    QString     pending_denso_enable_request_json_;
+    QString     pending_denso_action_request_json_;
 };
 
 } // namespace agv::ui

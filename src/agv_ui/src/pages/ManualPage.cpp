@@ -12,9 +12,13 @@
 #include <QLabel>
 #include <QFrame>
 #include <QButtonGroup>
+#include <QComboBox>
 #include <QPushButton>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QScrollArea>
+#include <QSpinBox>
+#include <QStringList>
 #include <QTimer>
 #include <QGraphicsDropShadowEffect>
 
@@ -23,6 +27,21 @@ namespace agv::ui {
 using namespace theme;
 
 namespace {
+
+QString densoRpcRequestJson(
+    const QString& device, const QString& op, int id = 0, const QJsonObject& params = {}) {
+    QJsonObject body;
+    const QStringList reserved = {"cmd", "device", "op", "id"};
+    for (auto it = params.begin(); it != params.end(); ++it) {
+        if (reserved.contains(it.key())) continue;
+        body[it.key()] = it.value();
+    }
+    body["cmd"] = "rpc";
+    body["device"] = device;
+    body["op"] = op;
+    if (id > 0) body["id"] = id;
+    return QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact));
+}
 
 QFrame* card(QWidget* content_owner = nullptr) {
     auto* f = new QFrame(content_owner);
@@ -107,11 +126,19 @@ ManualPage::ManualPage(RosBridge* bridge, QWidget* parent)
     repeat_timer_->setInterval(100);
     connect(repeat_timer_, &QTimer::timeout, this, &ManualPage::publishTwistTick);
     connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
+    if (bridge_) {
+        connect(bridge_, &RosBridge::densoCabinStateChanged,
+                this, &ManualPage::updateDensoCabinState);
+        connect(bridge_, &RosBridge::mcuRpcResultForRequest,
+                this, &ManualPage::handleDensoEnableResult);
+    }
 }
 
 void ManualPage::showEvent(QShowEvent* e) {
     QWidget::showEvent(e);
-    if (bridge_) bridge_->setWheelEnable(true);
+    if (bridge_) {
+        bridge_->setWheelEnable(true);
+    }
 }
 
 void ManualPage::hideEvent(QHideEvent* e) {
@@ -269,6 +296,14 @@ QWidget* ManualPage::buildDensoPanel() {
     topLay->setContentsMargins(12, 10, 12, 10);
     topLay->setSpacing(8);
 
+    auto addTopHoldButton = [this, topLay](int row, int col, const QString& text,
+                                           auto on_press, auto on_release) {
+        auto* b = new HoldButton(text, HoldButton::Primary);
+        b->setMinimumHeight(44);
+        connect(b, &QPushButton::pressed, this, on_press);
+        connect(b, &QPushButton::released, this, on_release);
+        topLay->addWidget(b, row, col);
+    };
     auto addTopButton = [this, topLay](int row, int col, const QString& text,
                                        TouchButton::Variant variant, auto handler) {
         auto* b = new TouchButton(text, variant);
@@ -277,25 +312,149 @@ QWidget* ManualPage::buildDensoPanel() {
         topLay->addWidget(b, row, col);
     };
 
-    addTopButton(0, 0, "上门打开", TouchButton::Success,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "open", 1); });
-    addTopButton(0, 1, "上门关闭", TouchButton::Primary,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "close", 1); });
-    addTopButton(0, 2, "下门打开", TouchButton::Success,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "open", 2); });
-    addTopButton(0, 3, "下门关闭", TouchButton::Primary,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("door", "close", 2); });
-    addTopButton(1, 0, "XYZ回原点", TouchButton::Warning,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("xyz", "home"); });
-    addTopButton(1, 1, "TOF距离", TouchButton::Ghost,
-                 [this](){ if (bridge_) bridge_->sendDensoRpc("sensor", "tof_read", 0); });
+    addTopHoldButton(0, 0, "上门打开",
+                     [this](){ sendDensoDoorJog(1, "jog_forward"); },
+                     [this](){ sendDensoDoorJog(1, "jog_stop"); });
+    addTopHoldButton(0, 1, "上门关闭",
+                     [this](){ sendDensoDoorJog(1, "jog_reverse"); },
+                     [this](){ sendDensoDoorJog(1, "jog_stop"); });
+    addTopHoldButton(0, 2, "下门打开",
+                     [this](){ sendDensoDoorJog(2, "jog_forward"); },
+                     [this](){ sendDensoDoorJog(2, "jog_stop"); });
+    addTopHoldButton(0, 3, "下门关闭",
+                     [this](){ sendDensoDoorJog(2, "jog_reverse"); },
+                     [this](){ sendDensoDoorJog(2, "jog_stop"); });
+    addTopButton(1, 0, "上门停止", TouchButton::Ghost,
+                 [this](){ sendDensoDoorJog(1, "jog_stop"); });
+    addTopButton(1, 1, "下门停止", TouchButton::Ghost,
+                 [this](){ sendDensoDoorJog(2, "jog_stop"); });
+    addTopButton(1, 2, "XYZ回原点", TouchButton::Warning,
+                 [this](){
+                     sendDensoRpcAfterHardwareEnabled("xyz", "home");
+                 });
+    addTopButton(1, 3, "TOF距离", TouchButton::Ghost,
+                 [this](){
+                     ensureDensoHardwareEnabled();
+                     if (bridge_) bridge_->sendDensoRpc("sensor", "tof_read", 0);
+                 });
     topLay->setColumnStretch(2, 1);
     topLay->setColumnStretch(3, 1);
     lay->addWidget(top);
 
+    auto* debugBox = new QFrame;
+    debugBox->setStyleSheet(QString(
+        "QFrame { background:%1; border:1px solid %2; border-radius:12px; }")
+        .arg("#f8fafc", kBorder.name()));
+    auto* debugLay = new QGridLayout(debugBox);
+    debugLay->setContentsMargins(12, 10, 12, 10);
+    debugLay->setSpacing(8);
+
+    auto* doorLabel = new QLabel(QString::fromUtf8("仓门"));
+    doorLabel->setStyleSheet(QString("color:%1; background:transparent; font-weight:700;").arg(kText.name()));
+    denso_door_select_ = new QComboBox;
+    denso_door_select_->addItem(QString::fromUtf8("上门"), "upper");
+    denso_door_select_->addItem(QString::fromUtf8("下门"), "lower");
+    denso_door_select_->setMinimumHeight(42);
+
+    auto* slotLabel = new QLabel(QString::fromUtf8("仓位"));
+    slotLabel->setStyleSheet(QString("color:%1; background:transparent; font-weight:700;").arg(kText.name()));
+    denso_slot_select_ = new QSpinBox;
+    denso_slot_select_->setRange(1, 6);
+    denso_slot_select_->setValue(1);
+    denso_slot_select_->setMinimumHeight(42);
+
+    auto addDebugButton = [this, debugLay](int row, int col, const QString& text,
+                                           TouchButton::Variant variant, auto handler) {
+        auto* b = new TouchButton(text, variant);
+        b->setMinimumHeight(44);
+        connect(b, &TouchButton::clicked, this, handler);
+        debugLay->addWidget(b, row, col);
+    };
+
+    debugLay->addWidget(doorLabel, 0, 0);
+    debugLay->addWidget(denso_door_select_, 0, 1);
+    debugLay->addWidget(slotLabel, 0, 2);
+    debugLay->addWidget(denso_slot_select_, 0, 3);
+    addDebugButton(1, 0, QString::fromUtf8("取样"), TouchButton::Success,
+                   [this](){ sendDensoDebugSequence("debug_pickup"); });
+    addDebugButton(1, 1, QString::fromUtf8("放样"), TouchButton::Primary,
+                   [this](){ sendDensoDebugSequence("debug_unload"); });
+    addDebugButton(1, 2, QString::fromUtf8("急停"), TouchButton::Warning,
+                   [this](){ sendDensoEmergencyStop(); });
+    addDebugButton(1, 3, QString::fromUtf8("Y中位标定"), TouchButton::Ghost,
+                   [this](){ sendDensoCalibrateYMid(); });
+    addDebugButton(2, 0, QString::fromUtf8("仓门标定"), TouchButton::Ghost,
+                   [this](){ sendDensoCalibrateDoor(); });
+    denso_status_label_ = new QLabel(QString::fromUtf8("下位机状态: --"));
+    denso_status_label_->setStyleSheet(QString("color:%1; background:transparent; padding:4px;").arg(kTextDim.name()));
+    denso_status_label_->setWordWrap(true);
+    debugLay->addWidget(denso_status_label_, 2, 1, 1, 3);
+    lay->addWidget(debugBox);
+
+    auto* doorJogBox = new QFrame;
+    doorJogBox->setStyleSheet(QString(
+        "QFrame { background:%1; border:1px solid %2; border-radius:12px; }")
+        .arg("#f8fafc", kBorder.name()));
+    auto* doorJogLay = new QGridLayout(doorJogBox);
+    doorJogLay->setContentsMargins(12, 10, 12, 10);
+    doorJogLay->setSpacing(8);
+    auto addDoorHold = [this, doorJogLay](int row, int col, const QString& text,
+                                          int motor_id, const QString& op) {
+        auto* b = new HoldButton(text, HoldButton::Primary);
+        b->setMinimumHeight(42);
+        connect(b, &QPushButton::pressed, this, [this, motor_id, op](){ sendDensoDoorJog(motor_id, op); });
+        connect(b, &QPushButton::released, this, [this, motor_id](){ sendDensoDoorJog(motor_id, "jog_stop"); });
+        doorJogLay->addWidget(b, row, col);
+    };
+    addDoorHold(0, 0, "上门开", 1, "jog_forward");
+    addDoorHold(0, 1, "上门关", 1, "jog_reverse");
+    addDoorHold(0, 2, "下门开", 2, "jog_forward");
+    addDoorHold(0, 3, "下门关", 2, "jog_reverse");
+    auto* upperZero = new TouchButton("上门设零", TouchButton::Ghost);
+    auto* lowerZero = new TouchButton("下门设零", TouchButton::Ghost);
+    upperZero->setMinimumHeight(42);
+    lowerZero->setMinimumHeight(42);
+    connect(upperZero, &TouchButton::clicked, this, [this](){ sendDensoDoorZero(1); });
+    connect(lowerZero, &TouchButton::clicked, this, [this](){ sendDensoDoorZero(2); });
+    doorJogLay->addWidget(upperZero, 1, 0, 1, 2);
+    doorJogLay->addWidget(lowerZero, 1, 2, 1, 2);
+    lay->addWidget(doorJogBox);
+
+    auto* axisBox = new QFrame;
+    axisBox->setStyleSheet(QString(
+        "QFrame { background:%1; border:1px solid %2; border-radius:12px; }")
+        .arg("#f8fafc", kBorder.name()));
+    auto* axisLay = new QGridLayout(axisBox);
+    axisLay->setContentsMargins(12, 10, 12, 10);
+    axisLay->setSpacing(8);
+    const QStringList axisNames = {"X", "Y", "ZZ"};
+    for (int axis = 1; axis <= 3; ++axis) {
+        auto* name = new QLabel(axisNames[axis - 1]);
+        name->setStyleSheet(QString("color:%1; background:transparent; font-weight:700;").arg(kText.name()));
+        auto* minus = new HoldButton("-", HoldButton::Primary);
+        auto* plus = new HoldButton("+", HoldButton::Primary);
+        auto* home = new TouchButton("回原", TouchButton::Warning);
+        auto* zero = new TouchButton("设零", TouchButton::Ghost);
+        for (auto* b : {minus, plus}) b->setMinimumHeight(42);
+        home->setMinimumHeight(42);
+        zero->setMinimumHeight(42);
+        connect(minus, &QPushButton::pressed, this, [this, axis](){ sendDensoAxisJog(axis, "jog_reverse"); });
+        connect(minus, &QPushButton::released, this, [this, axis](){ sendDensoAxisJog(axis, "jog_stop"); });
+        connect(plus, &QPushButton::pressed, this, [this, axis](){ sendDensoAxisJog(axis, "jog_forward"); });
+        connect(plus, &QPushButton::released, this, [this, axis](){ sendDensoAxisJog(axis, "jog_stop"); });
+        connect(home, &TouchButton::clicked, this, [this, axis](){ sendDensoAxisHome(axis); });
+        connect(zero, &TouchButton::clicked, this, [this, axis](){ sendDensoAxisZero(axis); });
+        axisLay->addWidget(name, axis - 1, 0);
+        axisLay->addWidget(minus, axis - 1, 1);
+        axisLay->addWidget(plus, axis - 1, 2);
+        axisLay->addWidget(home, axis - 1, 3);
+        axisLay->addWidget(zero, axis - 1, 4);
+    }
+    lay->addWidget(axisBox);
+
     auto* grid = new QGridLayout;
     grid->setSpacing(10);
-    for (int slot = 1; slot <= 7; ++slot) {
+    for (int slot = 1; slot <= 6; ++slot) {
         const int row = (slot - 1) / 2;
         const int col = (slot - 1) % 2;
         grid->addWidget(buildDensoSlotPanel(slot), row, col);
@@ -315,7 +474,7 @@ QWidget* ManualPage::buildDensoSlotPanel(int slot) {
     lay->setSpacing(6);
 
     const QString slot_names[] = {
-        "1仓", "2仓", "3仓", "4仓", "5仓", "6仓", "7仓",
+        "1仓", "2仓", "3仓", "4仓", "5仓", "6仓",
     };
     auto* head = new QLabel(slot_names[slot - 1]);
     head->setFont(fontHeadline());
@@ -332,6 +491,7 @@ QWidget* ManualPage::buildDensoSlotPanel(int slot) {
 
     addBtn("XYZ到仓", TouchButton::Primary,
            [this, slot](){
+               ensureDensoHardwareEnabled();
                if (bridge_) {
                    bridge_->sendDensoRpc("xyz", "move_slot", 0, QJsonObject{{"slot", slot}});
                }
@@ -342,13 +502,171 @@ QWidget* ManualPage::buildDensoSlotPanel(int slot) {
            [this, slot](){ sendDensoSlotRoll(slot, "out"); });
     addBtn("停止", TouchButton::Ghost,
            [this, slot](){ if (bridge_) bridge_->sendDensoRpc("slot", "stop", slot); });
+    addBtn("标定仓位", TouchButton::Primary,
+           [this, slot](){ sendDensoCalibrateSlot(slot); });
+
+    auto addHoldRoll = [this, lay](const QString& text, HoldButton::Variant variant,
+                                   auto on_press, auto on_release) {
+        auto* b = new HoldButton(text, variant);
+        b->setMinimumHeight(48);
+        connect(b, &QPushButton::pressed, this, on_press);
+        connect(b, &QPushButton::released, this, on_release);
+        lay->addWidget(b);
+    };
+    addHoldRoll("按住入", HoldButton::Primary,
+                [this, slot](){ sendDensoSlotRoll(slot, "in"); },
+                [this, slot](){ sendDensoSlotStop(slot); });
+    addHoldRoll("按住出", HoldButton::Primary,
+                [this, slot](){ sendDensoSlotRoll(slot, "out"); },
+                [this, slot](){ sendDensoSlotStop(slot); });
 
     return f;
 }
 
+void ManualPage::ensureDensoHardwareEnabled() {
+    if (!bridge_) return;
+    bridge_->requestMcuRpc(densoRpcRequestJson(
+        "config", "set_denso_hw", 0, QJsonObject{{"enabled", 1}}));
+}
+
+void ManualPage::sendDensoRpcAfterHardwareEnabled(
+    const QString& device, const QString& op, int id, const QJsonObject& params) {
+    if (!bridge_) return;
+    pending_denso_enable_request_json_ = densoRpcRequestJson(
+        "config", "set_denso_hw", 0, QJsonObject{{"enabled", 1}});
+    pending_denso_action_request_json_ = densoRpcRequestJson(device, op, id, params);
+    if (denso_status_label_) {
+        denso_status_label_->setText(QString::fromUtf8("下位机状态: 正在启用电装下位机..."));
+    }
+    emit bridge_->notification(
+        "info", QString::fromUtf8("电装动作请求已发起: %1/%2").arg(device, op));
+    bridge_->requestMcuRpc(pending_denso_enable_request_json_);
+}
+
+void ManualPage::handleDensoEnableResult(
+    const QString& request_json, bool success, const QString& response_json, const QString& detail) {
+    Q_UNUSED(response_json);
+    if (pending_denso_enable_request_json_.isEmpty()
+        || request_json != pending_denso_enable_request_json_) {
+        return;
+    }
+
+    const QString action_json = pending_denso_action_request_json_;
+    pending_denso_enable_request_json_.clear();
+    pending_denso_action_request_json_.clear();
+
+    if (!success || action_json.isEmpty()) {
+        if (denso_status_label_) {
+            denso_status_label_->setText(QString::fromUtf8("下位机状态: 启用失败 - ") + detail);
+        }
+        return;
+    }
+    bridge_->requestMcuRpc(action_json);
+}
+
+void ManualPage::sendDensoDoorJog(int motor_id, const QString& op) {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("door", op, motor_id);
+}
+
+void ManualPage::sendDensoDoorZero(int motor_id) {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("door", "set_zero", motor_id);
+}
+
+void ManualPage::sendDensoAxisJog(int axis, const QString& op) {
+    if (!bridge_) return;
+    if (op == "jog_forward") {
+        bridge_->sendDensoRpc("xyz", "jog_forward", axis);
+    } else if (op == "jog_reverse") {
+        bridge_->sendDensoRpc("xyz", "jog_reverse", axis);
+    } else {
+        bridge_->sendDensoRpc("xyz", "jog_stop", axis);
+    }
+}
+
+void ManualPage::sendDensoAxisHome(int axis) {
+    if (!bridge_) return;
+    sendDensoRpcAfterHardwareEnabled("xyz", "home_axis", axis);
+}
+
+void ManualPage::sendDensoAxisZero(int axis) {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("xyz", "set_zero", axis);
+}
+
 void ManualPage::sendDensoSlotRoll(int slot, const QString& direction) {
     if (!bridge_) return;
+    ensureDensoHardwareEnabled();
     bridge_->sendDensoRpc("slot", "roll", slot, QJsonObject{{"direction", direction}});
+}
+
+void ManualPage::sendDensoSlotStop(int slot) {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("slot", "stop", slot);
+}
+
+void ManualPage::sendDensoPlatformRoll(const QString& direction) {
+    if (!bridge_) return;
+    ensureDensoHardwareEnabled();
+    bridge_->sendDensoRpc("slot", "platform_roll", 0, QJsonObject{{"direction", direction}});
+}
+
+void ManualPage::sendDensoPlatformStop() {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("slot", "stop", 0);
+}
+
+void ManualPage::sendDensoCalibrateSlot(int slot) {
+    if (!bridge_) return;
+    ensureDensoHardwareEnabled();
+    bridge_->sendDensoRpc("config", "calibrate_slot", slot);
+}
+
+QString ManualPage::selectedDensoDoor() const {
+    if (!denso_door_select_) return "upper";
+    const QString door = denso_door_select_->currentData().toString();
+    return door.isEmpty() ? QString("upper") : door;
+}
+
+int ManualPage::selectedDensoSlot() const {
+    if (!denso_slot_select_) return 1;
+    return denso_slot_select_->value();
+}
+
+void ManualPage::sendDensoDebugSequence(const QString& op) {
+    if (!bridge_) return;
+    ensureDensoHardwareEnabled();
+    QJsonObject params;
+    params["slot"] = selectedDensoSlot();
+    params["door"] = selectedDensoDoor();
+    params["delay_ms"] = 10000;
+    bridge_->sendDensoRpc("sequence", op, 0, params);
+}
+
+void ManualPage::sendDensoEmergencyStop() {
+    if (!bridge_) return;
+    bridge_->sendDensoRpc("estop", "stop");
+    bridge_->sendDensoRpc("sequence", "stop", 0, QJsonObject{{"clear_queue", 1}});
+    bridge_->sendDensoRpc("xyz", "stop");
+    bridge_->sendDensoRpc("slot", "stop", 0);
+}
+
+void ManualPage::sendDensoCalibrateYMid() {
+    if (!bridge_) return;
+    ensureDensoHardwareEnabled();
+    bridge_->sendDensoRpc("config", "calibrate_y_mid");
+}
+
+void ManualPage::sendDensoCalibrateDoor() {
+    if (!bridge_) return;
+    ensureDensoHardwareEnabled();
+    bridge_->sendDensoRpc("config", "calibrate_door", 0, QJsonObject{{"door", selectedDensoDoor()}});
+}
+
+void ManualPage::updateDensoCabinState(const QString& summary) {
+    if (!denso_status_label_) return;
+    denso_status_label_->setText(QString::fromUtf8("下位机状态: ") + summary);
 }
 
 } // namespace agv::ui

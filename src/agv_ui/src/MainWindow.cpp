@@ -97,6 +97,9 @@ MainWindow::MainWindow(RosBridge* bridge, QWidget* parent)
     connect(pRun_, &RunPage::finished, this, &MainWindow::showHome);
     connect(pSettings_, &SettingsPage::backRequested, this, &MainWindow::showHome);
     connect(pManual_, &ManualPage::backRequested, this, &MainWindow::showHome);
+    if (bridge_) {
+        connect(bridge_, &RosBridge::notification, top_, &TopBar::showNotification);
+    }
 
     loadLatestNavigationMap();
     showHome();

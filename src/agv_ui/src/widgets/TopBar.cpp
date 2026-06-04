@@ -6,6 +6,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QSizePolicy>
 #include <QTimer>
 #include <QDateTime>
 
@@ -61,6 +62,13 @@ TopBar::TopBar(QWidget* parent) : QFrame(parent) {
     lbl_mode_->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextMute.name()));
     lay->addWidget(lbl_mode_);
 
+    lbl_notice_ = new QLabel;
+    lbl_notice_->setFont(fontBody());
+    lbl_notice_->setMaximumWidth(520);
+    lbl_notice_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl_notice_->setVisible(false);
+    lay->addWidget(lbl_notice_, 0, Qt::AlignVCenter);
+
     lay->addStretch(1);
 
     lbl_battery_ = new QLabel("电量 —");
@@ -78,6 +86,10 @@ TopBar::TopBar(QWidget* parent) : QFrame(parent) {
     clock_timer_ = new QTimer(this);
     connect(clock_timer_, &QTimer::timeout, this, &TopBar::tickClock);
     clock_timer_->start(15 * 1000);
+
+    notice_timer_ = new QTimer(this);
+    notice_timer_->setSingleShot(true);
+    connect(notice_timer_, &QTimer::timeout, this, &TopBar::clearNotification);
 
     refresh();
 }
@@ -101,6 +113,38 @@ void TopBar::refresh() {
         lbl_battery_->setText(QString("电量 %1%  %2V").arg(bat.soc, 0, 'f', 0).arg(bat.voltage, 0, 'f', 1));
         lbl_battery_->setStyleSheet(QString("color:%1; background:transparent;").arg(c.name()));
     }
+}
+
+void TopBar::showNotification(const QString& level, const QString& message) {
+    if (!lbl_notice_) return;
+
+    QColor fg = kInfo;
+    QColor bg("#ecfeff");
+    QColor border("#a5f3fc");
+    if (level == "warn") {
+        fg = kWarning;
+        bg = QColor("#fffbeb");
+        border = QColor("#fde68a");
+    } else if (level == "error") {
+        fg = kDanger;
+        bg = QColor("#fef2f2");
+        border = QColor("#fecaca");
+    }
+
+    lbl_notice_->setText(message);
+    lbl_notice_->setToolTip(message);
+    lbl_notice_->setStyleSheet(QString(
+        "color:%1; background:%2; border:1px solid %3; border-radius:6px; padding:5px 10px;")
+        .arg(fg.name(), bg.name(), border.name()));
+    lbl_notice_->setVisible(true);
+    if (notice_timer_) notice_timer_->start(4500);
+}
+
+void TopBar::clearNotification() {
+    if (!lbl_notice_) return;
+    lbl_notice_->clear();
+    lbl_notice_->setToolTip(QString());
+    lbl_notice_->setVisible(false);
 }
 
 } // namespace agv::ui

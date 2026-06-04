@@ -101,3 +101,12 @@ def test_no_agv_launch_prefix_uses_realtime_priority_at_or_above_wifi_irq():
         assert "chrt -f" not in source
         for priority in range(50, 100):
             assert f"chrt -r {priority}" not in source
+
+
+def test_systemd_service_grants_realtime_capability_for_priority_prefixes():
+    setup = read("remote_setup.sh")
+    service_section = setup[setup.index("[Service]"):setup.index("[Install]")]
+
+    assert "AmbientCapabilities=CAP_SYS_NICE" in service_section
+    assert "CapabilityBoundingSet=CAP_SYS_NICE" in service_section
+    assert "LimitRTPRIO=95" in service_section
