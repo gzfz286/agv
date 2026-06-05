@@ -161,6 +161,23 @@ def test_lower_protocol_treats_z1_z2_as_synchronized_zz_pair_for_manual_ops():
     assert "denso_home_target_mask = DENSO_Z_PAIR_MASK" in denso_c
 
 
+def test_lower_denso_roller_outputs_fit_amkn8638_do1_to_do16():
+    denso = read("source/denso_cabin.c")
+
+    start_do = denso.split("static const INT8U DensoRollerStartDo", 1)[1].split("};", 1)[0]
+    dir_do = denso.split("static const INT8U DensoRollerDirDo", 1)[1].split("};", 1)[0]
+
+    assert "DO1_ID, DO2_ID, DO3_ID, DO4_ID, DO5_ID, DO6_ID, DO7_ID" in start_do
+    assert "DO17_ID" not in start_do
+    assert "DO18_ID" not in start_do
+    assert "DO19_ID" not in start_do
+    assert "DO20_ID" not in start_do
+    assert "DO21_ID" not in start_do
+    assert "DO22_ID" not in start_do
+    assert "DO23_ID" not in start_do
+    assert "DO9_ID, DO10_ID, DO11_ID, DO12_ID, DO13_ID, DO14_ID, DO15_ID" in dir_do
+
+
 def test_lower_denso_home_inputs_are_di1_to_di4_di_read_active_negative_homing_by_default():
     denso = read("source/denso_cabin.c")
 
@@ -172,11 +189,19 @@ def test_lower_denso_home_inputs_are_di1_to_di4_di_read_active_negative_homing_b
         "DensoHomeDin[DENSO_XYZ_AXIS_COUNT]",
         "DI_Read() returns LibAppDI.Msg.nval",
         "denso_cabin_cfg.home_polarity_mask = 0U",
-        "denso_cabin_cfg.home_dir_mask = 0U",
+        "#define DENSO_HOME_DIR_MASK ((INT8U)(DENSO_Y_AXIS_MASK | DENSO_Z_PAIR_MASK))",
+        "denso_cabin_cfg.home_dir_mask = DENSO_HOME_DIR_MASK",
         "forward = ((denso_cabin_cfg.home_dir_mask & (1U << i)) != 0U) ? 1U : 0U",
         "DensoCabin_Md2865RunContinuous(i, forward)",
     ]:
         assert token in denso
+
+
+def test_lower_denso_z_home_switches_are_crossed_to_match_motor_axis_order():
+    denso = read("source/denso_cabin.c")
+    home_din = denso.split("static const INT8U DensoHomeDin", 1)[1].split("};", 1)[0]
+
+    assert "DIN1, DIN2, DIN4, DIN3" in home_din
 
 
 def test_lower_denso_keeps_di_read_home_inputs_non_inverted_after_saved_config():
@@ -185,9 +210,11 @@ def test_lower_denso_keeps_di_read_home_inputs_non_inverted_after_saved_config()
 
     for token in [
         "#define DENSO_HOME_POLARITY_MASK 0x00U",
+        "#define DENSO_HOME_DIR_MASK ((INT8U)(DENSO_Y_AXIS_MASK | DENSO_Z_PAIR_MASK))",
         "DensoCabin_NormalizeRuntimeConfig",
         "denso_cabin_cfg.home_polarity_mask = DENSO_HOME_POLARITY_MASK",
         "denso_cabin_cfg.home_dir_mask = (INT8U)(denso_cabin_cfg.home_dir_mask & DENSO_ALL_AXIS_MASK)",
+        "denso_cabin_cfg.home_dir_mask = (INT8U)(denso_cabin_cfg.home_dir_mask | DENSO_HOME_DIR_MASK)",
     ]:
         assert token in denso
 
@@ -197,8 +224,10 @@ def test_lower_denso_keeps_di_read_home_inputs_non_inverted_after_saved_config()
 
     config_set_body = protocol.split("static void Protocol_HandleConfigSet", 1)[1].split(
         "static void Protocol_HandleConfigRpc", 1)[0]
+    assert "#define DENSO_HOME_DIR_MASK ((INT8U)((1U << DENSO_AXIS_Y) | (1U << DENSO_AXIS_Z1) | (1U << DENSO_AXIS_Z2)))" in protocol
     assert "denso_cabin_cfg.home_polarity_mask = AgvCfg_ClampU8" in config_set_body
     assert "denso_cabin_cfg.home_polarity_mask = 0U;" in config_set_body
+    assert "denso_cabin_cfg.home_dir_mask = (INT8U)(denso_cabin_cfg.home_dir_mask | DENSO_HOME_DIR_MASK);" in config_set_body
 
 
 def test_lower_denso_homing_reports_axis_trigger_and_hard_stops_on_timeout():
@@ -207,10 +236,9 @@ def test_lower_denso_homing_reports_axis_trigger_and_hard_stops_on_timeout():
     homing_body = denso.rsplit("static void DensoCabin_ProcessHoming", 1)[1].split(
         "void DensoCabin_StopAllRollers", 1)[0]
     assert "DensoCabin_Md2865Stop(i)" in homing_body
-    z_pair_stop = "DensoCabin_StopHomeZPairIfTriggered(i, done_mask)"
+    stop = "DensoCabin_Md2865Stop(i)"
     zero = "DensoCabin_Md2865SetCurrentPosition(i, 0L)"
-    assert z_pair_stop in homing_body
-    assert homing_body.index(z_pair_stop) < homing_body.index(zero)
+    assert homing_body.index(stop) < homing_body.index(zero)
     assert "denso_home_done_mask = (INT8U)(denso_home_done_mask | (1U << i));" in homing_body
     assert "DensoCabin_SendStatusEvent();" in homing_body
 
@@ -232,6 +260,58 @@ def test_lower_denso_homing_is_processed_before_async_status_reports():
         "DensoCabin_MaybeSendStatusEvent();")
 
 
+def test_lower_denso_full_home_runs_zz_then_x_then_y():
+    denso = read("source/denso_cabin.c")
+
+    for token in [
+        "#define DENSO_HOME_STAGE_ZZ_MASK DENSO_Z_PAIR_MASK",
+        "#define DENSO_HOME_STAGE_X_MASK ((INT8U)(1U << DENSO_AXIS_X))",
+        "#define DENSO_HOME_STAGE_Y_MASK DENSO_Y_AXIS_MASK",
+        "static INT8U DensoCabin_StartHomeAxes(INT8U axis_mask)",
+        "static INT8U DensoCabin_StartNextHomeStage(void)",
+    ]:
+        assert token in denso
+
+    request_body = denso.split("INT8U DensoCabin_RequestHome(void)", 1)[1].split(
+        "INT8U DensoCabin_RequestHomeAxis", 1)[0]
+    assert "denso_home_target_mask = DENSO_ALL_AXIS_MASK;" in request_body
+    assert "DensoCabin_StartHomeAxes(DENSO_HOME_STAGE_ZZ_MASK)" in request_body
+    assert "DensoCabin_Md2865RunContinuous(i, forward)" not in request_body
+
+    task_request_body = denso.rsplit("static INT8U DensoCabin_TaskRequestHome(void)", 1)[1].split(
+        "static void DensoCabin_ProcessTaskMode", 1)[0]
+    assert "denso_home_target_mask = DENSO_ALL_AXIS_MASK;" in task_request_body
+    assert "DensoCabin_StartHomeAxes(DENSO_HOME_STAGE_ZZ_MASK)" in task_request_body
+    assert "DensoCabin_Md2865RunContinuous(i, forward)" not in task_request_body
+
+    next_stage_body = denso.split("static INT8U DensoCabin_StartNextHomeStage(void)", 1)[1].split(
+        "INT8U DensoCabin_RequestHome(void)", 1)[0]
+    assert "DensoCabin_StartHomeAxes(DENSO_HOME_STAGE_X_MASK)" in next_stage_body
+    assert "DensoCabin_StartHomeAxes(DENSO_HOME_STAGE_Y_MASK)" in next_stage_body
+
+    homing_body = denso.rsplit("static void DensoCabin_ProcessHoming", 1)[1].split(
+        "void DensoCabin_StopAllRollers", 1)[0]
+    assert "current_mask = (denso_motion_axis_mask == 0U) ? done_mask : denso_motion_axis_mask" in homing_body
+    assert "DensoCabin_StartNextHomeStage() != 0U" in homing_body
+    assert "denso_cabin_state.homed = (done_mask == all_mask) ? 1U : 0U;" in homing_body
+
+
+def test_lower_denso_z_pair_homing_keeps_untriggered_z_axis_running_until_both_home():
+    denso = read("source/denso_cabin.c")
+
+    homing_body = denso.rsplit("static void DensoCabin_ProcessHoming", 1)[1].split(
+        "void DensoCabin_StopAllRollers", 1)[0]
+    task_home_body = denso.rsplit("static INT8U DensoCabin_TaskHomeDone(void)", 1)[1].split(
+        "static void DensoCabin_StartTask", 1)[0]
+
+    assert "DensoCabin_StopHomeZPairIfTriggered" not in homing_body
+    assert "DensoCabin_StopHomeZPairIfTriggered" not in task_home_body
+    assert "DensoCabin_Md2865Stop(i)" in homing_body
+    assert "DensoCabin_Md2865Stop(i)" in task_home_body
+    assert "if ((denso_home_done_mask & current_mask) == current_mask)" in homing_body
+    assert "if ((denso_home_done_mask & current_mask) == current_mask)" in task_home_body
+
+
 def test_lower_field_firmware_enables_denso_10ms_polling():
     config = read("source/user_config.h")
     user_app = read("source/user_app.c")
@@ -239,6 +319,18 @@ def test_lower_field_firmware_enables_denso_10ms_polling():
     assert "#define AGV_COMM_DEBUG_ONLY 0" in config
     guard_body = user_app.split("#if (AGV_COMM_DEBUG_ONLY == 0)", 1)[1].split("#endif", 1)[0]
     assert "DensoCabin_Poll10ms();" in guard_body
+
+
+def test_lower_denso_clear_fault_does_not_depend_on_door_bus():
+    denso = read("source/denso_cabin.c")
+
+    clear_body = denso.split("INT8U DensoCabin_ClearFault(void)", 1)[1].split(
+        "static INT8U DensoCabin_ManualAllowed", 1)[0]
+    assert "DensoCabin_StopAllRollers();" in clear_body
+    assert "DensoCabin_StopAllAxes();" in clear_body
+    assert "DensoCabin_StopAllDoors();" not in clear_body
+    assert "doors_ok" not in clear_body
+    assert "DENSO_FAULT_DOOR_COMM" not in clear_body
 
 
 def test_lower_protocol_exposes_door_zero_rpc_for_md2865_doors():
@@ -260,7 +352,7 @@ def test_lower_protocol_calibrates_slot_from_current_xyzz_position():
     protocol = read("source/protocol.c")
 
     for token in [
-        "DENSO_CONFIG_VERSION 3U",
+        "DENSO_CONFIG_VERSION 4U",
         "DensoCabin_CalibrateSlotPosition",
         "DensoCabin_Md2865ReadActual(DENSO_AXIS_X",
         "DensoCabin_Md2865ReadActual(DENSO_AXIS_Y",
@@ -293,24 +385,206 @@ def test_lower_protocol_exposes_door_and_y_mid_calibration_rpcs():
         assert token in header or token in denso or token in protocol
 
 
-def test_lower_sequence_uses_staged_xyz_moves_and_z_latch_lift_for_cabin_targets():
+def test_lower_door_calibration_maps_upper_lower_to_independent_positions():
     denso = read("source/denso_cabin.c")
+    protocol = read("source/protocol.c")
+
+    explicit_body = protocol.split("static INT8U Protocol_DensoDoorExplicit", 1)[1].split(
+        "static INT8U Protocol_DensoTaskType", 1)[0]
+    assert 'strcmp(cmd->door, "lower")' in explicit_body
+    assert "*door = DENSO_DOOR_LOWER;" in explicit_body
+    assert 'strcmp(cmd->door, "upper")' in explicit_body
+    assert "*door = DENSO_DOOR_UPPER;" in explicit_body
+
+    calibrate_body = denso.split("INT8U DensoCabin_CalibrateDoorPosition", 1)[1].split(
+        "void DensoCabin_StopSequence", 1)[0]
+    assert "position_id = (door == DENSO_DOOR_LOWER) ? DENSO_POS_LOWER_DOOR : DENSO_POS_UPPER_DOOR;" in calibrate_body
+    assert "denso_cabin_cfg.xyz_position[position_id].axis[axis] = actual;" in calibrate_body
+
+
+def test_lower_denso_calibration_persists_internal_flash_for_power_cycle():
+    protocol = read("source/protocol.c")
+
+    assert "static INT8U Protocol_SaveDensoRuntimeConfig(void)" in protocol
+    save_body = protocol.split("static INT8U Protocol_SaveDensoRuntimeConfig(void)", 1)[1].split(
+        "static AgvBayConfig_t *AgvCfg_FindBay", 1)[0]
+    assert "AgvCfg_Save();" in save_body
+    assert "LibApp_ParaSave();" in save_body
+
+    slot_body = protocol.split('strcmp(cmd->op, "calibrate_slot")', 1)[1].split(
+        'else if (strcmp(cmd->op, "calibrate_y_mid")', 1)[0]
+    y_mid_body = protocol.split('strcmp(cmd->op, "calibrate_y_mid")', 1)[1].split(
+        'else if (strcmp(cmd->op, "calibrate_door")', 1)[0]
+    door_body = protocol.split('strcmp(cmd->op, "calibrate_door")', 1)[1].split(
+        'else if (strcmp(cmd->op, "set_delay")', 1)[0]
+
+    for body in [slot_body, y_mid_body, door_body]:
+        assert "Protocol_SaveDensoRuntimeConfig()" in body
+
+
+def test_lower_sequence_uses_staged_xyz_moves_and_z_latch_lift_for_cabin_targets():
+    header = read("source/denso_cabin.h")
+    denso = read("source/denso_cabin.c")
+    protocol = read("source/protocol.c")
 
     for token in [
-        "DENSO_CABIN_Z_LIFT_PULSES",
+        "DENSO_CABIN_DEFAULT_Z_LIFT_PULSES 180000L",
+        "INT32S z_lift_pulses;",
+        "denso_cabin_cfg.z_lift_pulses",
+        '\\"z_lift_pulses\\":%ld',
+        'Json_GetIntDefault(json, "z_lift_pulses", -1)',
+        "denso_staged_latch_down",
         "DensoCabin_TaskMovePositionStaged",
         "DENSO_STEP_MOVE_Y_MID",
-        "DENSO_STEP_MOVE_XZ_LIFT",
+        "DENSO_STEP_MOVE_Z_LIFT",
+        "DENSO_STEP_MOVE_X_TARGET",
         "DENSO_STEP_MOVE_Y_TARGET",
         "DENSO_STEP_MOVE_Z_DOWN",
         "DENSO_STEP_MOVE_Z_UP",
+        "DensoCabin_TaskMoveZLift",
+        "DensoCabin_TaskMoveXTarget",
         "DensoCabin_TaskMoveCabinLatchDown",
         "DensoCabin_TaskMoveCabinLatchLift",
         "target.axis[DENSO_AXIS_Y] = denso_cabin_cfg.y_mid_position",
-        "axis[DENSO_AXIS_Z1] + DENSO_CABIN_Z_LIFT_PULSES",
-        "axis[DENSO_AXIS_Z2] + DENSO_CABIN_Z_LIFT_PULSES",
+        "axis[DENSO_AXIS_Z1] - denso_cabin_cfg.z_lift_pulses",
+        "axis[DENSO_AXIS_Z2] - denso_cabin_cfg.z_lift_pulses",
+    ]:
+        assert token in header or token in denso or token in protocol
+
+
+def test_lower_denso_z_lift_config_migrates_v5_without_losing_calibration():
+    protocol = read("source/protocol.c")
+
+    for token in [
+        "#define AGV_HW_CFG_VERSION 6",
+        "DensoCabinConfigV3_t",
+        "AgvHardwareConfigV5_t",
+        "AgvCfg_IsValidV5",
+        "AgvCfg_MigrateDensoV3",
+        "AgvCfg_MigrateV5",
+        "agv_hw_cfg.denso_cabin.z_lift_pulses = DENSO_CABIN_DEFAULT_Z_LIFT_PULSES;",
+        "AgvCfg_MigrateV5((const AgvHardwareConfigV5_t *)cfg)",
+    ]:
+        assert token in protocol
+
+
+def test_lower_staged_cabin_move_orders_y_mid_z_lift_x_y_then_latch_down():
+    denso = read("source/denso_cabin.c")
+    process = denso.rsplit("static INT8U DensoCabin_ProcessStagedMove(void)", 1)[1].split(
+        "static INT8U DensoCabin_TaskRunPlatformRoller", 1)[0]
+
+    for token in [
+        "case DENSO_STEP_MOVE_Y_MID:",
+        "case DENSO_STEP_MOVE_Z_LIFT:",
+        "case DENSO_STEP_MOVE_X_TARGET:",
+        "case DENSO_STEP_MOVE_Y_TARGET:",
+        "case DENSO_STEP_MOVE_Z_DOWN:",
+    ]:
+        assert token in process
+
+    assert process.index("case DENSO_STEP_MOVE_Y_MID:") < process.index("case DENSO_STEP_MOVE_Z_LIFT:")
+    assert process.index("case DENSO_STEP_MOVE_Z_LIFT:") < process.index("case DENSO_STEP_MOVE_X_TARGET:")
+    assert process.index("case DENSO_STEP_MOVE_X_TARGET:") < process.index("case DENSO_STEP_MOVE_Y_TARGET:")
+    assert process.index("case DENSO_STEP_MOVE_Y_TARGET:") < process.index("case DENSO_STEP_MOVE_Z_DOWN:")
+
+    wait_y_mid = process.split("case DENSO_STEP_WAIT_Y_MID:", 1)[1].split(
+        "case DENSO_STEP_MOVE_Z_LIFT:", 1)[0]
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_MOVE_Z_LIFT);" in wait_y_mid
+
+    move_z_lift = process.split("case DENSO_STEP_MOVE_Z_LIFT:", 1)[1].split(
+        "case DENSO_STEP_WAIT_Z_LIFT:", 1)[0]
+    assert "DensoCabin_TaskMoveZLift()" in move_z_lift
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_WAIT_Z_LIFT);" in move_z_lift
+
+    wait_z_lift = process.split("case DENSO_STEP_WAIT_Z_LIFT:", 1)[1].split(
+        "case DENSO_STEP_MOVE_X_TARGET:", 1)[0]
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_MOVE_X_TARGET);" in wait_z_lift
+
+    move_x = process.split("case DENSO_STEP_MOVE_X_TARGET:", 1)[1].split(
+        "case DENSO_STEP_WAIT_X_TARGET:", 1)[0]
+    assert "DensoCabin_TaskMoveXTarget()" in move_x
+    assert "DENSO_X_AXIS_MASK" in denso
+
+    wait_x = process.split("case DENSO_STEP_WAIT_X_TARGET:", 1)[1].split(
+        "case DENSO_STEP_MOVE_Y_TARGET:", 1)[0]
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_MOVE_Y_TARGET);" in wait_x
+
+
+def test_lower_debug_pickup_unload_return_y_mid_before_final_home():
+    denso = read("source/denso_cabin.c")
+
+    for token in [
+        "DENSO_STEP_DEBUG_PICKUP_MOVE_Y_MID",
+        "DENSO_STEP_DEBUG_PICKUP_WAIT_Y_MID",
+        "DENSO_STEP_DEBUG_UNLOAD_MOVE_Y_MID",
+        "DENSO_STEP_DEBUG_UNLOAD_WAIT_Y_MID",
     ]:
         assert token in denso
+
+    pickup_roll_body = denso.split("case DENSO_STEP_DEBUG_PICKUP_WAIT_SLOT_ROLL:", 1)[1].split(
+        "case DENSO_STEP_DEBUG_PICKUP_SLOT_LATCH_UP:", 1)[0]
+    assert "denso_staged_done_step = DENSO_STEP_DEBUG_PICKUP_MOVE_Y_MID;" in pickup_roll_body
+    assert "DENSO_STEP_DEBUG_PICKUP_HOME" not in pickup_roll_body
+
+    pickup_mid_body = denso.split("case DENSO_STEP_DEBUG_PICKUP_MOVE_Y_MID:", 1)[1].split(
+        "case DENSO_STEP_DEBUG_PICKUP_HOME:", 1)[0]
+    assert "DensoCabin_TaskMoveYMid()" in pickup_mid_body
+    assert "DENSO_STEP_DEBUG_PICKUP_WAIT_Y_MID" in pickup_mid_body
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_DEBUG_PICKUP_HOME)" in pickup_mid_body
+
+    unload_roll_body = denso.split("case DENSO_STEP_DEBUG_UNLOAD_WAIT_DOOR_ROLL:", 1)[1].split(
+        "case DENSO_STEP_DEBUG_UNLOAD_HOME:", 1)[0]
+    assert "denso_staged_done_step = DENSO_STEP_DEBUG_UNLOAD_MOVE_Y_MID;" in unload_roll_body
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_MOVE_Z_UP);" in unload_roll_body
+
+    unload_mid_body = denso.split("case DENSO_STEP_DEBUG_UNLOAD_MOVE_Y_MID:", 1)[1].split(
+        "case DENSO_STEP_DEBUG_UNLOAD_HOME:", 1)[0]
+    assert "DensoCabin_TaskMoveYMid()" in unload_mid_body
+    assert "DENSO_STEP_DEBUG_UNLOAD_WAIT_Y_MID" in unload_mid_body
+    assert "DensoCabin_SetTaskStep(DENSO_STEP_DEBUG_UNLOAD_HOME)" in unload_mid_body
+
+
+def test_lower_debug_pickup_unload_roller_directions_are_reversed_for_field_wiring():
+    denso = read("source/denso_cabin.c")
+
+    for token in [
+        "#define DENSO_PLATFORM_RECEIVE_FORWARD 0U",
+        "#define DENSO_PLATFORM_SEND_OUT_FORWARD 0U",
+        "#define DENSO_TRANSFER_PLATFORM_TO_SLOT_FORWARD 0U",
+        "#define DENSO_TRANSFER_SLOT_TO_PLATFORM_FORWARD 1U",
+        "#define DENSO_PLATFORM_DEBUG_TO_DOOR_FORWARD 1U",
+    ]:
+        assert token in denso
+
+
+def test_lower_manual_move_slot_uses_y_mid_lift_without_latch_down():
+    header = read("source/denso_cabin.h")
+    protocol = read("source/protocol.c")
+
+    assert "DensoCabin_XyzMovePositionStaged(INT8U position_id, INT8U cabin_target, INT8U latch_down)" in header
+
+    move_slot_body = protocol.split('strcmp(cmd->op, "move_slot")', 1)[1].split(
+        'else if (strcmp(cmd->op, "move_door")', 1)[0]
+    assert "DensoCabin_XyzMovePositionStaged((INT8U)(DENSO_POS_SLOT1 + slot - 1), 1U, 0U)" in move_slot_body
+    assert "DensoCabin_XyzMovePosition((INT8U)(DENSO_POS_SLOT1 + slot - 1))" not in move_slot_body
+
+    move_door_body = protocol.split('strcmp(cmd->op, "move_door")', 1)[1].split(
+        'else if ((strcmp(cmd->op, "jog_forward")', 1)[0]
+    assert "DensoCabin_XyzMovePositionStaged((door == DENSO_DOOR_LOWER) ? DENSO_POS_LOWER_DOOR : DENSO_POS_UPPER_DOOR, 0U, 0U)" in move_door_body
+
+
+def test_lower_task_pickup_unload_slot_moves_keep_latch_down_enabled():
+    denso = read("source/denso_cabin.c")
+
+    for step_name in [
+        "DENSO_STEP_STORE_MOVE_SLOT",
+        "DENSO_STEP_RETRIEVE_MOVE_SLOT",
+        "DENSO_STEP_DEBUG_PICKUP_MOVE_SLOT",
+        "DENSO_STEP_DEBUG_UNLOAD_MOVE_SLOT",
+    ]:
+        step_body = denso.split(f"case {step_name}:", 1)[1].split("break;", 1)[0]
+        assert "DENSO_SLOT_TO_POSITION(denso_active_task.slot)" in step_body
+        assert "1U,\n                1U," in step_body
 
 
 def test_lower_sequence_exposes_debug_pickup_unload_delay_and_estop():

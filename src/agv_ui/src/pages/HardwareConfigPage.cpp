@@ -273,6 +273,8 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     addXyzSpinRow(6, 0, QString::fromUtf8("仓到平台超时"), denso_.slot_to_platform_timeout_ticks, 1, 60000, 3000);
     addXyzSpinRow(6, 1, QString::fromUtf8("平台到样柜超时"), denso_.platform_to_conveyor_timeout_ticks, 1, 60000, 3000);
 
+    addXyzSpinRow(7, 0, QString::fromUtf8("ZZ抬升脉冲"), denso_.z_lift_pulses, 0, 2000000, 180000);
+
     auto* polarityGrid = new QGridLayout;
     polarityGrid->setHorizontalSpacing(12);
     polarityGrid->setVerticalSpacing(6);
@@ -386,6 +388,7 @@ void HardwareConfigPage::loadHardwareDefaults() {
     if (denso_.xyz_move_timeout_ticks) denso_.xyz_move_timeout_ticks->setValue(3000);
     if (denso_.xyz_position_tolerance) denso_.xyz_position_tolerance->setValue(20);
     if (denso_.xyz_speed_zero_threshold) denso_.xyz_speed_zero_threshold->setValue(5);
+    if (denso_.z_lift_pulses) denso_.z_lift_pulses->setValue(180000);
     if (denso_.y_mid_position) denso_.y_mid_position->setValue(0);
     if (denso_.y_plus_position) denso_.y_plus_position->setValue(0);
     if (denso_.y_minus_position) denso_.y_minus_position->setValue(0);
@@ -512,6 +515,7 @@ void HardwareConfigPage::saveHardwareConfig() {
     chunk = makeSetChunk();
     chunk["xyz_position_tolerance"] = denso_.xyz_position_tolerance->value();
     chunk["xyz_speed_zero_threshold"] = denso_.xyz_speed_zero_threshold->value();
+    chunk["z_lift_pulses"] = denso_.z_lift_pulses->value();
     chunk["home_polarity_mask"] = maskFromChecks(denso_.home_polarity);
     chunk["roller_dir_invert_mask"] = maskFromChecks(denso_.roller_dir_invert);
     pending_save_chunks_.append(chunk);
@@ -791,6 +795,7 @@ void HardwareConfigPage::onMcuRpcResult(
     if (denso_.xyz_move_timeout_ticks) denso_.xyz_move_timeout_ticks->setValue(cfg.value("xyz_move_timeout_ticks").toInt(3000));
     if (denso_.xyz_position_tolerance) denso_.xyz_position_tolerance->setValue(cfg.value("xyz_position_tolerance").toInt(20));
     if (denso_.xyz_speed_zero_threshold) denso_.xyz_speed_zero_threshold->setValue(cfg.value("xyz_speed_zero_threshold").toInt(5));
+    if (denso_.z_lift_pulses) denso_.z_lift_pulses->setValue(cfg.value("z_lift_pulses").toInt(180000));
     if (denso_.y_mid_position) denso_.y_mid_position->setValue(cfg.value("y_mid_position").toInt(0));
     if (denso_.y_plus_position) denso_.y_plus_position->setValue(cfg.value("y_plus_position").toInt(0));
     if (denso_.y_minus_position) denso_.y_minus_position->setValue(cfg.value("y_minus_position").toInt(0));

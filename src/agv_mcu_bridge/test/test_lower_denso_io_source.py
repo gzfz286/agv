@@ -43,8 +43,8 @@ def test_denso_io_map_uses_six_slots_plus_platform_roller():
     for token in [
         "DENSO_SLOT_COUNT 6",
         "DENSO_ROLLER_COUNT 7",
-        "DO17_ID",
-        "DO23_ID",
+        "DO1_ID",
+        "DO7_ID",
         "DO9_ID",
         "DO15_ID",
         "DIN1",
@@ -54,17 +54,30 @@ def test_denso_io_map_uses_six_slots_plus_platform_roller():
         assert token in header or token in source
 
 
-def test_denso_roller_start_and_direction_outputs_use_8638_relays():
+def test_denso_roller_start_and_direction_outputs_fit_do1_to_do16():
     text = read("source/denso_cabin.c")
     start_table = text.split("DensoRollerStartDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
     dir_table = text.split("DensoRollerDirDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
 
-    for relay_do in ["DO17_ID", "DO18_ID", "DO19_ID", "DO20_ID", "DO21_ID", "DO22_ID", "DO23_ID"]:
-        assert relay_do in start_table
+    for start_do in ["DO1_ID", "DO2_ID", "DO3_ID", "DO4_ID", "DO5_ID", "DO6_ID", "DO7_ID"]:
+        assert start_do in start_table
     for direction_do in ["DO9_ID", "DO10_ID", "DO11_ID", "DO12_ID", "DO13_ID", "DO14_ID", "DO15_ID"]:
         assert direction_do in dir_table
-    assert "DO24_ID" not in start_table
+    for unavailable_do in ["DO17_ID", "DO18_ID", "DO19_ID", "DO20_ID", "DO21_ID", "DO22_ID", "DO23_ID"]:
+        assert unavailable_do not in start_table
+    assert "DO8_ID" not in start_table
     assert "DO16_ID" not in dir_table
+
+
+def test_denso_roller_start_outputs_are_low_active_and_power_up_stopped():
+    source = read("source/denso_cabin.c")
+    io_config = read("targets/AMKN8638/config/AMKN8638_IOConfig.h")
+
+    set_start_body = source.split("static void DensoCabin_SetRollerStart", 1)[1].split(
+        "static void DensoCabin_SetRollerDir", 1)[0]
+    assert "DO_Write(DensoRollerStartDo[roller], on ? 0U : 1U);" in set_start_body
+    for channel in range(1, 8):
+        assert f"#define DO{channel}_INIT_VAL  1" in io_config
 
 
 def test_denso_stop_all_clears_all_roller_starts_before_direction_changes():

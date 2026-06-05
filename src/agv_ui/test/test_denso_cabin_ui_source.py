@@ -42,7 +42,7 @@ def test_manual_page_sends_specific_denso_rpc_ops():
         'sendDensoDoorJog(motor_id, op)',
         'sendDensoDoorJog(motor_id, "jog_stop")',
         'sendDensoRpcAfterHardwareEnabled("xyz", "home"',
-        'sendDensoRpc("xyz", "move_slot"',
+        'sendDensoRpcAfterHardwareEnabled("xyz", "move_slot"',
         'sendDensoRpc("slot", "roll"',
         'sendDensoRpc("slot", "stop"',
         'sendDensoRpc("sensor", "tof_read"',
@@ -69,17 +69,37 @@ def test_manual_page_adds_six_slot_debug_sequence_controls_and_calibration():
         'sendDensoDebugSequence("debug_unload")',
         "sendDensoEmergencyStop()",
         "sendDensoCalibrateYMid()",
-        "sendDensoCalibrateDoor()",
+        'sendDensoCalibrateDoor("upper")',
+        'sendDensoCalibrateDoor("lower")',
         'params["slot"] = selectedDensoSlot()',
         'params["door"] = selectedDensoDoor()',
         'params["delay_ms"] = 10000',
         'sendDensoRpc("sequence", op, 0, params)',
         'sendDensoRpc("estop", "stop")',
         'sendDensoRpc("config", "calibrate_y_mid")',
-        'sendDensoRpc("config", "calibrate_door"',
+        'QJsonObject{{"door", door}}',
+        'sendDensoRpc("config", "calibrate_door", 0, QJsonObject{{"door", door}})',
     ]:
         assert token in header or token in source
     assert "slot <= 7" not in source
+
+
+def test_manual_door_calibration_has_independent_upper_lower_buttons():
+    header = (ROOT / "src/agv_ui/include/agv_ui/pages/ManualPage.h").read_text(
+        encoding="utf-8", errors="ignore")
+    source = MANUAL.read_text(encoding="utf-8", errors="ignore")
+
+    for token in [
+        'sendDensoCalibrateDoor(const QString& door)',
+        'sendDensoCalibrateDoor("upper")',
+        'sendDensoCalibrateDoor("lower")',
+        'QJsonObject{{"door", door}}',
+    ]:
+        assert token in header or token in source
+
+    calibrate_body = source.split("void ManualPage::sendDensoCalibrateDoor", 1)[1].split(
+        "void ManualPage::updateDensoCabinState", 1)[0]
+    assert "selectedDensoDoor()" not in calibrate_body
 
 
 def test_manual_page_receives_denso_status_progress_from_ros_bridge():
@@ -123,6 +143,7 @@ def test_manual_denso_actions_wait_for_enable_ack_before_sending_motion_rpc():
         "bridge_->requestMcuRpc(action_json)",
         'sendDensoRpcAfterHardwareEnabled("xyz", "home"',
         'sendDensoRpcAfterHardwareEnabled("xyz", "home_axis", axis)',
+        'sendDensoRpcAfterHardwareEnabled("xyz", "move_slot", 0, QJsonObject{{"slot", slot}})',
     ]:
         assert token in header or token in source
 
@@ -195,11 +216,13 @@ def test_hardware_config_page_edits_denso_positions_and_motion_params():
         "xyz_move_timeout_ticks",
         "xyz_position_tolerance",
         "xyz_speed_zero_threshold",
+        "z_lift_pulses",
         "y_mid_position",
         "y_plus_position",
         "y_minus_position",
         'chunk["rs485_laser_uart"]',
         'chunk["tof_cabin_end_addr"]',
+        'chunk["z_lift_pulses"]',
         'chunk["y_mid_position"]',
         'chunk["y_plus_position"]',
         'chunk["y_minus_position"]',
@@ -207,6 +230,7 @@ def test_hardware_config_page_edits_denso_positions_and_motion_params():
         'cfg.value("rs485_laser_uart")',
         'cfg.value("laser_addr")',
         'cfg.value("xyz_jog_speed")',
+        'cfg.value("z_lift_pulses")',
         '"door_open_turns"',
         '"door_open_pulses"',
         '"door_close_turns"',
@@ -237,6 +261,7 @@ def test_hardware_config_defaults_match_lower_denso_defaults():
         "denso_.bldc_speed_mv->setValue(2500)",
         "denso_.tof_present_mm->setValue(350)",
         "denso_.tof_clear_mm->setValue(600)",
+        "denso_.z_lift_pulses->setValue(180000)",
         "setChecksFromMask(denso_.home_polarity, 0x0F)",
         'cfg.value("home_polarity_mask").toInt(0x0F)',
     ]:

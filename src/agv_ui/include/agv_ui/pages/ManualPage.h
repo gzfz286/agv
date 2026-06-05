@@ -58,7 +58,7 @@ private:
     void sendDensoDebugSequence(const QString& op);
     void sendDensoEmergencyStop();
     void sendDensoCalibrateYMid();
-    void sendDensoCalibrateDoor();
+    void sendDensoCalibrateDoor(const QString& door);
     void updateDensoCabinState(const QString& summary);
 
     RosBridge* bridge_;

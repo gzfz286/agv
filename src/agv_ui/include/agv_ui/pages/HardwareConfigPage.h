@@ -54,6 +54,7 @@ private:
         QSpinBox* xyz_move_timeout_ticks{nullptr};
         QSpinBox* xyz_position_tolerance{nullptr};
         QSpinBox* xyz_speed_zero_threshold{nullptr};
+        QSpinBox* z_lift_pulses{nullptr};
         QSpinBox* y_mid_position{nullptr};
         QSpinBox* y_plus_position{nullptr};
         QSpinBox* y_minus_position{nullptr};

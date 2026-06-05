@@ -28,7 +28,7 @@ def test_denso_status_event_function_exists_and_sends_bridge_contract_keys():
 
     assert "void DensoCabin_SendStatusEvent(void);" in header
 
-    body = c_strings(block_after(source, "DensoCabin_SendStatusEvent"))
+    body = c_strings(block_after(source, "void DensoCabin_SendStatusEvent(void)"))
     for token in [
         'Protocol_SendLine',
         '"type":"event"',
@@ -38,9 +38,10 @@ def test_denso_status_event_function_exists_and_sends_bridge_contract_keys():
         '"y_home"',
         '"z1_home"',
         '"z2_home"',
-        '"tof_mm"',
+        '"laser0_mm"',
+        '"laser_mm"',
         '"slot"',
-        '"roller_running"',
+        '"roller_mask"',
         '"fault"',
     ]:
         assert token in body
@@ -73,6 +74,7 @@ def test_protocol_command_and_parse_include_new_denso_config_fields():
         "INT32S xyz_y_addr;",
         "INT32S xyz_z1_addr;",
         "INT32S xyz_z2_addr;",
+        "INT32S z_lift_pulses;",
     ]:
         assert field in header
 
@@ -88,10 +90,11 @@ def test_protocol_command_and_parse_include_new_denso_config_fields():
         "xyz_y_addr",
         "xyz_z1_addr",
         "xyz_z2_addr",
+        "z_lift_pulses",
     ]:
         assert f'Json_GetIntDefault(json, "{key}",' in source
 
-    assert "Json_GetIntArray4Default" in source
+    assert "Json_GetIntArrayDefault" in source
     assert '"xyz_addr"' in source
 
 
@@ -101,20 +104,17 @@ def test_config_set_denso_writes_new_runtime_fields_and_persists():
 
     for token in [
         "denso_cabin_cfg.rs485_drive_uart",
-        "denso_cabin_cfg.rs485_tof_uart",
-        "denso_cabin_cfg.door_upper_addr",
-        "denso_cabin_cfg.door_lower_addr",
-        "denso_cabin_cfg.xyz_addr[0]",
-        "denso_cabin_cfg.xyz_addr[1]",
-        "denso_cabin_cfg.xyz_addr[2]",
-        "denso_cabin_cfg.xyz_addr[3]",
-        "denso_cabin_cfg.tof_cabin_end_addr",
+        "denso_cabin_cfg.rs485_laser_uart",
+        "denso_cabin_cfg.door_addr[i]",
+        "denso_cabin_cfg.xyz_addr[i]",
+        "denso_cabin_cfg.laser_addr[i]",
         "denso_cabin_cfg.home_polarity_mask",
         "denso_cabin_cfg.roller_dir_invert_mask",
+        "denso_cabin_cfg.z_lift_pulses",
         "AgvCfg_ClampU8(cmd->rs485_drive_uart, 1, 5)",
-        "AgvCfg_ClampU8(cmd->door_upper_addr, 1, 247)",
+        "AgvCfg_ClampU8(cmd->door_addr[i], 1, 247)",
         "AgvCfg_ClampU8(cmd->home_polarity_mask, 0, 255)",
-        "DensoCabin_SaveConfig(&pConfigPara->User.DensoCabin)",
+        "Protocol_SendAck(1, \"config\", \"set\", \"updated\")",
     ]:
         assert token in body
 
@@ -125,21 +125,17 @@ def test_config_get_outputs_denso_keys_for_settings_page_refill():
 
     for key in [
         "rs485_drive_uart",
-        "rs485_tof_uart",
-        "door_upper_addr",
-        "door_lower_addr",
+        "rs485_laser_uart",
+        "rs485_door_uart",
         "xyz_addr",
-        "xyz_x_addr",
-        "xyz_y_addr",
-        "xyz_z1_addr",
-        "xyz_z2_addr",
-        "tof_cabin_end_addr",
+        "door_addr",
+        "laser_addr",
         "bldc_speed_mv",
-        "tof_present_mm",
-        "tof_full_mm",
-        "tof_clear_mm",
+        "laser_present_mm",
+        "laser_clear_mm",
         "stable_samples",
         "home_polarity_mask",
         "roller_dir_invert_mask",
+        "z_lift_pulses",
     ]:
         assert f'"{key}"' in body

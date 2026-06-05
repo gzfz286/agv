@@ -383,12 +383,14 @@ QWidget* ManualPage::buildDensoPanel() {
                    [this](){ sendDensoEmergencyStop(); });
     addDebugButton(1, 3, QString::fromUtf8("Y中位标定"), TouchButton::Ghost,
                    [this](){ sendDensoCalibrateYMid(); });
-    addDebugButton(2, 0, QString::fromUtf8("仓门标定"), TouchButton::Ghost,
-                   [this](){ sendDensoCalibrateDoor(); });
+    addDebugButton(2, 0, QString::fromUtf8("上门标定"), TouchButton::Ghost,
+                   [this](){ sendDensoCalibrateDoor("upper"); });
+    addDebugButton(2, 1, QString::fromUtf8("下门标定"), TouchButton::Ghost,
+                   [this](){ sendDensoCalibrateDoor("lower"); });
     denso_status_label_ = new QLabel(QString::fromUtf8("下位机状态: --"));
     denso_status_label_->setStyleSheet(QString("color:%1; background:transparent; padding:4px;").arg(kTextDim.name()));
     denso_status_label_->setWordWrap(true);
-    debugLay->addWidget(denso_status_label_, 2, 1, 1, 3);
+    debugLay->addWidget(denso_status_label_, 2, 2, 1, 2);
     lay->addWidget(debugBox);
 
     auto* doorJogBox = new QFrame;
@@ -491,10 +493,7 @@ QWidget* ManualPage::buildDensoSlotPanel(int slot) {
 
     addBtn("XYZ到仓", TouchButton::Primary,
            [this, slot](){
-               ensureDensoHardwareEnabled();
-               if (bridge_) {
-                   bridge_->sendDensoRpc("xyz", "move_slot", 0, QJsonObject{{"slot", slot}});
-               }
+               sendDensoRpcAfterHardwareEnabled("xyz", "move_slot", 0, QJsonObject{{"slot", slot}});
            });
     addBtn("入仓", TouchButton::Success,
            [this, slot](){ sendDensoSlotRoll(slot, "in"); });
@@ -658,10 +657,10 @@ void ManualPage::sendDensoCalibrateYMid() {
     bridge_->sendDensoRpc("config", "calibrate_y_mid");
 }
 
-void ManualPage::sendDensoCalibrateDoor() {
+void ManualPage::sendDensoCalibrateDoor(const QString& door) {
     if (!bridge_) return;
     ensureDensoHardwareEnabled();
-    bridge_->sendDensoRpc("config", "calibrate_door", 0, QJsonObject{{"door", selectedDensoDoor()}});
+    bridge_->sendDensoRpc("config", "calibrate_door", 0, QJsonObject{{"door", door}});
 }
 
 void ManualPage::updateDensoCabinState(const QString& summary) {
