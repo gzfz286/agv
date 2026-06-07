@@ -1,4 +1,5 @@
 #include "agv_task/action_dispatcher.h"
+#include <algorithm>
 #include <cmath>
 #include <regex>
 #include <sstream>
@@ -10,6 +11,8 @@ namespace agv::task {
 ActionDispatcher::ActionDispatcher(rclcpp::Node* node) : node_(node) {
     pub_mcu_ = node_->create_publisher<agv_msgs::msg::McuCommand>("mcu_command", 10);
     pub_cmdvel_ = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel_nav", 10);
+    cli_visual_docking_align_ =
+        node_->create_client<std_srvs::srv::Trigger>("run_visual_docking_alignment");
     sub_resp_ = node_->create_subscription<agv_msgs::msg::McuResponse>(
         "mcu_response", 10,
         [this](agv_msgs::msg::McuResponse::SharedPtr m) { onMcuResponse(*m); });
@@ -20,8 +23,11 @@ void ActionDispatcher::cancel() {
     pending_cb_  = nullptr;
     waiting_confirm_ = false;
     wait_confirm_cb_ = nullptr;
+    visual_docking_cb_ = nullptr;
+    visual_docking_request_inflight_ = false;
     if (timeout_timer_) timeout_timer_->cancel();
     if (action_timer_)  action_timer_->cancel();
+    if (visual_docking_timer_) visual_docking_timer_->cancel();
 }
 
 bool ActionDispatcher::confirmWait() {
@@ -61,6 +67,55 @@ void ActionDispatcher::onMcuResponse(const agv_msgs::msg::McuResponse& r) {
     auto cb = std::move(pending_cb_);
     pending_seq_ = 0;
     if (cb) cb(r.success, r.detail);
+}
+
+void ActionDispatcher::startVisualDockingAlign(DoneCb cb, int timeout_ms) {
+    if (!cli_visual_docking_align_ || !cli_visual_docking_align_->service_is_ready()) {
+        if (cb) cb(false, "visual docking alignment service unavailable");
+        return;
+    }
+    visual_docking_cb_ = std::move(cb);
+    visual_docking_request_inflight_ = false;
+    const int safe_timeout_ms = std::max(timeout_ms, 500);
+    visual_docking_deadline_ =
+        node_->now() + rclcpp::Duration::from_seconds(safe_timeout_ms / 1000.0);
+    if (visual_docking_timer_) visual_docking_timer_->cancel();
+    visual_docking_timer_ = node_->create_wall_timer(
+        std::chrono::milliseconds(100),
+        [this]() { pollVisualDockingAlign(); });
+    pollVisualDockingAlign();
+}
+
+void ActionDispatcher::pollVisualDockingAlign() {
+    if (!visual_docking_cb_ || visual_docking_request_inflight_) return;
+    if (node_->now() > visual_docking_deadline_) {
+        finishVisualDockingAlign(false, "visual docking alignment timeout");
+        return;
+    }
+    if (!cli_visual_docking_align_ || !cli_visual_docking_align_->service_is_ready()) {
+        finishVisualDockingAlign(false, "visual docking alignment service unavailable");
+        return;
+    }
+
+    visual_docking_request_inflight_ = true;
+    cli_visual_docking_align_->async_send_request(
+        std::make_shared<std_srvs::srv::Trigger::Request>(),
+        [this](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture f) {
+            visual_docking_request_inflight_ = false;
+            if (!visual_docking_cb_) return;
+            auto r = f.get();
+            if (r->success) {
+                finishVisualDockingAlign(true, r->message);
+            }
+        });
+}
+
+void ActionDispatcher::finishVisualDockingAlign(bool success, const std::string& detail) {
+    if (visual_docking_timer_) visual_docking_timer_->cancel();
+    auto cb = std::move(visual_docking_cb_);
+    visual_docking_cb_ = nullptr;
+    visual_docking_request_inflight_ = false;
+    if (cb) cb(success, detail);
 }
 
 namespace {
@@ -248,6 +303,9 @@ void ActionDispatcher::execute(const agv_msgs::msg::Action& a, DoneCb cb) {
             } else if (custom_action == "denso.xyz.move_slot") {
                 json_line = compactDensoRpcJson(
                     "xyz", "move_slot", extractDensoSlot(a.params_json), "slot");
+            } else if (custom_action == "visual_docking.align") {
+                startVisualDockingAlign(std::move(cb), a.timeout_ms);
+                break;
             }
 
             if (!json_line.empty()) {

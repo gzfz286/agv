@@ -161,6 +161,14 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
             on_gui([this, enabled]() { emit phoneRemoteEnabledChanged(enabled); });
         });
 
+    sub_visual_docking_enabled_ = node_->create_subscription<std_msgs::msg::Bool>(
+        "visual_docking/enabled",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::Bool::SharedPtr m) {
+            const bool enabled = bool(m->data);
+            on_gui([this, enabled]() { emit visualDockingEnabledChanged(enabled); });
+        });
+
     // /robot_pose subscription intentionally NOT created. Pose now comes
     // from the TF lookup (map -> base_link) below — that's the slam-
     // corrected, IMU-fused pose. Subscribing to /robot_pose at the same
@@ -196,6 +204,7 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     cli_set_diagnostics_debug_ = node_->create_client<std_srvs::srv::SetBool>("set_diagnostics_debug");
     cli_set_tof_collision_enabled_ = node_->create_client<std_srvs::srv::SetBool>("set_tof_collision_enabled");
     cli_set_phone_remote_enabled_ = node_->create_client<std_srvs::srv::SetBool>("set_phone_remote_enabled");
+    cli_set_visual_docking_enabled_ = node_->create_client<std_srvs::srv::SetBool>("set_visual_docking_enabled");
     cli_set_dock_alignment_mode_ = node_->create_client<agv_msgs::srv::SetDockAlignmentMode>("set_dock_alignment_mode");
     cli_mcu_rpc_        = node_->create_client<agv_msgs::srv::McuRpc>("mcu_rpc");
 
@@ -563,6 +572,25 @@ void RosBridge::setPhoneRemoteEnabled(bool enabled) {
             emit phoneRemoteSetResult(r->success, message);
             emit notification(r->success ? "info" : "warn",
                               QString("phone remote: %1").arg(message));
+        });
+}
+
+void RosBridge::setVisualDockingEnabled(bool enabled) {
+    if (!cli_set_visual_docking_enabled_ || !cli_set_visual_docking_enabled_->service_is_ready()) {
+        const QString detail = "visual docking service unavailable";
+        emit notification("warn", detail);
+        emit visualDockingSetResult(false, detail);
+        return;
+    }
+    auto req = std::make_shared<std_srvs::srv::SetBool::Request>();
+    req->data = enabled;
+    cli_set_visual_docking_enabled_->async_send_request(req,
+        [this](rclcpp::Client<std_srvs::srv::SetBool>::SharedFuture f) {
+            auto r = f.get();
+            const QString message = QString::fromStdString(r->message);
+            emit visualDockingSetResult(r->success, message);
+            emit notification(r->success ? "info" : "warn",
+                              QString("visual docking: %1").arg(message));
         });
 }
 

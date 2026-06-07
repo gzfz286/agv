@@ -24,6 +24,7 @@ signals:
 private:
     QWidget* buildSystemTab();
     QWidget* buildDockAlignmentModeCard();
+    QWidget* buildVisualDockingCard();
     QWidget* buildPhoneRemoteCard();
     QWidget* buildTofCollisionCard();
     QWidget* buildDiagnosticsModeCard();
@@ -33,6 +34,9 @@ private:
     void updatePhoneRemoteEnabled(bool enabled);
     void togglePhoneRemote();
     void onPhoneRemoteSetResult(bool success, const QString& message);
+    void updateVisualDockingEnabled(bool enabled);
+    void toggleVisualDocking();
+    void onVisualDockingSetResult(bool success, const QString& message);
     void updateTofCollisionEnabled(bool enabled);
     void toggleTofCollision();
     void onTofCollisionSetResult(bool success, const QString& message);
@@ -49,6 +53,8 @@ private:
     TouchButton* dock_alignment_laser_btn_{nullptr};
     TouchButton* dock_alignment_reflector_btn_{nullptr};
     TouchButton* dock_alignment_hybrid_btn_{nullptr};
+    QLabel* visual_docking_label_{nullptr};
+    TouchButton* visual_docking_toggle_btn_{nullptr};
     QLabel* phone_remote_label_{nullptr};
     TouchButton* phone_remote_toggle_btn_{nullptr};
     QLabel* tof_collision_label_{nullptr};
@@ -56,6 +62,7 @@ private:
     QLabel* diagnostics_mode_label_{nullptr};
     TouchButton* diagnostics_toggle_btn_{nullptr};
     QString dock_alignment_mode_{"hybrid"};
+    bool visual_docking_enabled_{false};
     bool phone_remote_enabled_{false};
     bool tof_collision_enabled_{true};
     bool diagnostics_debug_enabled_{false};

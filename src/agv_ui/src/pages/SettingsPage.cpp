@@ -127,6 +127,10 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
                 this, &SettingsPage::updatePhoneRemoteEnabled);
         connect(bridge_, &RosBridge::phoneRemoteSetResult,
                 this, &SettingsPage::onPhoneRemoteSetResult);
+        connect(bridge_, &RosBridge::visualDockingEnabledChanged,
+                this, &SettingsPage::updateVisualDockingEnabled);
+        connect(bridge_, &RosBridge::visualDockingSetResult,
+                this, &SettingsPage::onVisualDockingSetResult);
     }
     connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
 }
@@ -199,6 +203,7 @@ QWidget* SettingsPage::buildSystemTab() {
     speedLay->addLayout(speedRow);
     leftColumn->addWidget(speedCard);
     rightColumn->addWidget(buildDockAlignmentModeCard());
+    rightColumn->addWidget(buildVisualDockingCard());
     rightColumn->addWidget(buildPhoneRemoteCard());
     rightColumn->addWidget(buildTofCollisionCard());
     rightColumn->addWidget(buildDiagnosticsModeCard());
@@ -292,6 +297,39 @@ QWidget* SettingsPage::buildDockAlignmentModeCard() {
         setDockAlignmentMode("hybrid");
     });
     updateDockAlignmentMode("hybrid");
+    return card;
+}
+
+QWidget* SettingsPage::buildVisualDockingCard() {
+    auto* card = new QFrame;
+    card->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
+
+    auto* hd = new QLabel(QString::fromUtf8("视觉精定位"));
+    hd->setFont(fontHeadline());
+    lay->addWidget(hd);
+
+    auto* row = new QHBoxLayout;
+    visual_docking_label_ = new QLabel(QString::fromUtf8("已禁用"));
+    visual_docking_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    visual_docking_toggle_btn_ = new TouchButton(QString::fromUtf8("启用视觉对接"), TouchButton::Ghost);
+    visual_docking_toggle_btn_->setIconText(QString::fromUtf8("V"));
+    visual_docking_toggle_btn_->setMinimumHeight(kButtonHBig);
+    visual_docking_toggle_btn_->setMinimumWidth(168);
+    row->addWidget(visual_docking_label_, 1);
+    row->addWidget(visual_docking_toggle_btn_);
+    lay->addLayout(row);
+
+    auto* hint = new QLabel(QString::fromUtf8("用于取放样柜、充电桩等末端对接；未接入相机或标记检测器时保持禁用。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
+
+    connect(visual_docking_toggle_btn_, &TouchButton::clicked,
+            this, &SettingsPage::toggleVisualDocking);
+    updateVisualDockingEnabled(false);
     return card;
 }
 
@@ -441,6 +479,35 @@ void SettingsPage::togglePhoneRemote() {
 void SettingsPage::onPhoneRemoteSetResult(bool success, const QString& /*message*/) {
     if (phone_remote_toggle_btn_) phone_remote_toggle_btn_->setEnabled(true);
     if (!success) updatePhoneRemoteEnabled(phone_remote_enabled_);
+}
+
+void SettingsPage::updateVisualDockingEnabled(bool enabled) {
+    visual_docking_enabled_ = enabled;
+    if (visual_docking_label_) {
+        visual_docking_label_->setText(visual_docking_enabled_
+            ? QString::fromUtf8("已启用")
+            : QString::fromUtf8("已禁用"));
+    }
+    if (visual_docking_toggle_btn_) {
+        visual_docking_toggle_btn_->setText(visual_docking_enabled_
+            ? QString::fromUtf8("禁用视觉对接")
+            : QString::fromUtf8("启用视觉对接"));
+        visual_docking_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::toggleVisualDocking() {
+    if (visual_docking_toggle_btn_) visual_docking_toggle_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setVisualDockingEnabled(!visual_docking_enabled_);
+    } else if (visual_docking_toggle_btn_) {
+        visual_docking_toggle_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::onVisualDockingSetResult(bool success, const QString& /*message*/) {
+    if (visual_docking_toggle_btn_) visual_docking_toggle_btn_->setEnabled(true);
+    if (!success) updateVisualDockingEnabled(visual_docking_enabled_);
 }
 
 QWidget* SettingsPage::buildDiagnosticsModeCard() {

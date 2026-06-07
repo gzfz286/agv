@@ -72,6 +72,7 @@ public slots:
     void setDiagnosticsDebug(bool enabled);
     void setTofCollisionEnabled(bool enabled);
     void setPhoneRemoteEnabled(bool enabled);
+    void setVisualDockingEnabled(bool enabled);
     void setDockAlignmentMode(const QString& mode);
     void requestMcuRpc(const QString& request_json);
     void sendDensoRpc(const QString& device, const QString& op, int id = 0,
@@ -94,6 +95,8 @@ signals:
     void tofCollisionSetResult(bool success, const QString& message);
     void phoneRemoteEnabledChanged(bool enabled);
     void phoneRemoteSetResult(bool success, const QString& message);
+    void visualDockingEnabledChanged(bool enabled);
+    void visualDockingSetResult(bool success, const QString& message);
     void dockAlignmentModeChanged(const QString& mode);
     void dockAlignmentModeSetResult(bool success, const QString& message);
     void mcuRpcResult(bool success, const QString& response_json, const QString& detail);
@@ -122,6 +125,7 @@ private:
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_dock_alignment_mode_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_tof_collision_enabled_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_phone_remote_enabled_;
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_visual_docking_enabled_;
 
     // Publishers
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr          pub_cmdvel_;
@@ -149,6 +153,7 @@ private:
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_diagnostics_debug_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_tof_collision_enabled_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_phone_remote_enabled_;
+    rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_visual_docking_enabled_;
     rclcpp::Client<agv_msgs::srv::SetDockAlignmentMode>::SharedPtr   cli_set_dock_alignment_mode_;
     rclcpp::Client<agv_msgs::srv::McuRpc>::SharedPtr                 cli_mcu_rpc_;
 

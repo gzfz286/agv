@@ -35,6 +35,11 @@ def generate_launch_description():
         'config',
         'dock_alignment_mode.yaml',
     ])
+    visual_docking_params = PathJoinSubstitution([
+        FindPackageShare('agv_nav'),
+        'config',
+        'visual_docking.yaml',
+    ])
     semantic_map_file = PathJoinSubstitution([
         FindPackageShare('agv_nav'),
         'config',
@@ -91,5 +96,12 @@ def generate_launch_description():
             name='dock_alignment_mode_node',
             output='screen',
             parameters=[dock_alignment_mode_params],
+        ),
+        Node(
+            package='agv_nav',
+            executable='visual_docking_node',
+            name='visual_docking_node',
+            output='screen',
+            parameters=[visual_docking_params],
         ),
     ])

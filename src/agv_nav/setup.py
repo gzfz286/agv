@@ -35,6 +35,7 @@ setup(
             'nav_speed_tuner_node = agv_nav.nav_speed_tuner_node:main',
             'phone_remote_node = agv_nav.phone_remote_node:main',
             'dock_alignment_mode_node = agv_nav.dock_alignment_mode_node:main',
+            'visual_docking_node = agv_nav.visual_docking_node:main',
         ],
     },
 )

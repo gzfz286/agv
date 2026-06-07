@@ -1,0 +1,15 @@
+visual_docking_node:
+  ros__parameters:
+    enabled: false
+    target_pose_topic: "visual_docking/tag_pose"
+    drive_command_topic: "cmd_vel_nav"
+    target_timeout_s: 0.8
+    desired_distance_m: 0.45
+    lateral_tolerance_m: 0.015
+    distance_tolerance_m: 0.03
+    yaw_tolerance_rad: 0.035
+    max_linear_mps: 0.05
+    max_angular_z: 0.18
+    linear_kp: 0.35
+    lateral_kp: 0.75
+    yaw_kp: 0.65
