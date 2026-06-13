@@ -83,6 +83,74 @@ def test_main_window_has_kiosk_stack_manual_entry_and_password_settings_gate():
     assert "min-height:48px" in settings_source
 
 
+def test_main_window_latest_map_load_updates_active_navigation_markers():
+    source = read("src/agv_ui/src/MainWindow.cpp")
+
+    load_latest_body = re.search(
+        r"bool MainWindow::loadLatestNavigationMap\(\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "writeActiveStaticMapMarker(mapsDir(), current_map_.yaml_path)" in load_latest_body
+    assert "ensureSemanticMapForLatestMap(current_map_, current_data_)" in load_latest_body
+    assert "writeActiveSemanticMapMarker(mapsDir(), semantic_path)" in load_latest_body
+    assert "saveSemanticMapData" in source
+    assert "for (const auto& point : data.nav_points)" in source
+    assert '".active_static_map"' in source
+    assert '".active_semantic_map"' in source
+
+
+def test_main_window_clears_active_markers_in_maps_dir_when_latest_map_is_incomplete():
+    source = read("src/agv_ui/src/MainWindow.cpp")
+
+    static_marker_body = re.search(
+        r"bool writeActiveStaticMapMarker\(const QString& maps_dir, const QString& yaml_path\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+    semantic_marker_body = re.search(
+        r"bool writeActiveSemanticMapMarker\(const QString& maps_dir, const QString& semantic_path\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "activeStaticMapMarkerPath(maps_dir)" in static_marker_body
+    assert "activeSemanticMapMarkerPath(maps_dir)" in semantic_marker_body
+    assert "if (yaml_path.isEmpty()) return false" not in static_marker_body
+    assert "if (semantic_path.isEmpty()) return false" not in semantic_marker_body
+
+
+def test_ros_bridge_does_not_reload_maps_while_navigation_is_active():
+    source = read("src/agv_ui/src/RosBridge.cpp")
+
+    body = re.search(
+        r"void RosBridge::requestLoadMap\(const QString& path\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "AppState::instance().lightRunMode()" in body
+    assert "agv_msgs::msg::TaskStatus::STATE_RUNNING" in body
+    assert "agv_msgs::msg::TaskStatus::STATE_PAUSED" in body
+    assert body.index("AppState::instance().lightRunMode()") < body.index(
+        "cli_load_map_"
+    )
+
+
+def test_run_page_start_lets_task_manager_own_navigation_startup():
+    source = read("src/agv_ui/src/MainWindow.cpp")
+
+    body = re.search(
+        r"void MainWindow::startCheckedTask\(.*?\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "bridge_->startTask(task)" in body
+    assert "bridge_->requestStartNavigation()" not in body
+
+
 def test_settings_system_tab_uses_compact_two_column_layout_for_ten_inch_screen():
     source = read("src/agv_ui/src/pages/SettingsPage.cpp")
 
@@ -109,6 +177,29 @@ def test_settings_system_tab_uses_compact_two_column_layout_for_ten_inch_screen(
     assert "diagnostics_toggle_btn_->setMinimumWidth(168)" in source
 
 
+def test_settings_header_has_always_visible_exit_button():
+    source = read("src/agv_ui/src/pages/SettingsPage.cpp")
+
+    assert 'btnExitApp->setObjectName("settingsExitButton")' in source
+    assert "header->addWidget(btnExitApp)" in source
+    assert "connect(btnExitApp, &TouchButton::clicked" in source
+    assert "qApp->quit();" in source
+
+
+def test_settings_has_api_debug_tab():
+    cmake = read("src/agv_ui/CMakeLists.txt")
+    header = read("src/agv_ui/include/agv_ui/pages/SettingsPage.h")
+    source = read("src/agv_ui/src/pages/SettingsPage.cpp")
+
+    assert "ApiDebugPage" in header
+    assert "api_debug_page_" in header
+    assert '#include "agv_ui/pages/ApiDebugPage.h"' in source
+    assert "api_debug_page_ = new ApiDebugPage" in source
+    assert 'tabs->addTab(api_debug_page_, QString::fromUtf8("API调试"))' in source
+    assert "src/pages/ApiDebugPage.cpp" in cmake
+    assert "include/agv_ui/pages/ApiDebugPage.h" in cmake
+
+
 def test_manual_cargo_controls_use_two_column_touch_layout():
     source = read("src/agv_ui/src/pages/ManualPage.cpp")
 
@@ -127,7 +218,7 @@ def test_manual_cargo_controls_use_two_column_touch_layout():
     assert 'sendDensoDoorJog(1, "jog_reverse")' in source
     assert 'sendDensoDoorJog(1, "jog_stop")' in source
     assert 'sendDensoRpc("door", op' in source
-    assert 'sendDensoRpc("xyz", "move_slot"' in source
+    assert 'sendDensoRpcAfterHardwareEnabled("xyz", "move_slot"' in source
     assert 'sendDensoRpc("slot", "roll"' in source
 
 
@@ -316,8 +407,9 @@ def test_new_map_page_debounces_mapping_start_stop_until_service_result():
     assert "updateControlState();" in start_body
     assert "void NewMapPage::onMappingStartResult" in source
     assert "void NewMapPage::onMappingStopResult" in source
-    assert "start_btn_->setEnabled(!mapping_request_pending_" in source
-    assert "stop_btn_->setEnabled(!mapping_request_pending_" in source
+    assert "const bool idle = !mapping_request_pending_ && !map_save_pending_;" in source
+    assert "start_btn_->setEnabled(idle" in source
+    assert "stop_btn_->setEnabled(idle" in source
 
     assert "void mappingStartResult(bool success, const QString& message);" in bridge_header
     assert "void mappingStopResult(bool success, const QString& message);" in bridge_header
@@ -352,8 +444,21 @@ def test_saved_new_maps_refresh_map_editor_library():
     save_body = re.search(r"void NewMapPage::saveMap\(\) \{(.*?)\n\}", new_map_source, re.S).group(1)
 
     assert "void mapSaved();" in new_map_header
-    assert "emit mapSaved();" in save_body
-    assert save_body.index("requestSaveMap(name)") < save_body.index("mapSaved()")
+    assert "void onMapSaveResult(bool success, const QString& saved_path)" in new_map_header
+    assert "bool map_save_pending_" in new_map_header
+    assert "emit mapSaved();" not in save_body
+    assert "map_save_pending_ = true;" in save_body
+    assert "requestSaveMap(name)" in save_body
+    assert "connect(bridge_, &RosBridge::mapSaveResult" in new_map_source
+    assert "void NewMapPage::onMapSaveResult" in new_map_source
+    map_save_body = re.search(
+        r"void NewMapPage::onMapSaveResult\(.*?\) \{(.*?)\n\}",
+        new_map_source,
+        re.S,
+    ).group(1)
+    assert "if (!map_save_pending_) return;" in map_save_body
+    assert "if (success)" in map_save_body
+    assert "emit mapSaved();" in map_save_body
 
     assert '#include <QTimer>' in settings_source
     assert "connect(new_map_page_, &NewMapPage::mapSaved" in settings_source

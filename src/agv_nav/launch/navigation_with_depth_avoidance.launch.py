@@ -8,9 +8,10 @@ import os
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, SetEnvironmentVariable
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
+from launch_ros.parameter_descriptions import ParameterValue
 from nav2_common.launch import RewrittenYaml
 
 
@@ -25,8 +26,31 @@ def generate_launch_description():
     params_file = LaunchConfiguration('params_file')
     keepout_mask_yaml = LaunchConfiguration('keepout_mask_yaml')
     speed_mask_yaml = LaunchConfiguration('speed_mask_yaml')
+    realtime_priority = LaunchConfiguration('realtime_priority')
+    depth_avoidance_enabled = LaunchConfiguration('depth_avoidance_enabled')
+    tof_safety_enabled = LaunchConfiguration('tof_safety_enabled')
+    tof_fail_closed_on_stale = LaunchConfiguration('tof_fail_closed_on_stale')
+    safety_fail_closed_on_safety_stale = LaunchConfiguration(
+        'safety_fail_closed_on_safety_stale')
+    safety_fail_closed_on_health_stale = LaunchConfiguration(
+        'safety_fail_closed_on_health_stale')
     use_respawn = LaunchConfiguration('use_respawn')
     log_level = LaunchConfiguration('log_level')
+    depth_avoidance_enabled_param = ParameterValue(
+        depth_avoidance_enabled, value_type=bool)
+    tof_safety_enabled_param = ParameterValue(
+        tof_safety_enabled, value_type=bool)
+    tof_fail_closed_on_stale_param = ParameterValue(
+        tof_fail_closed_on_stale, value_type=bool)
+    safety_fail_closed_on_safety_stale_param = ParameterValue(
+        safety_fail_closed_on_safety_stale, value_type=bool)
+    safety_fail_closed_on_health_stale_param = ParameterValue(
+        safety_fail_closed_on_health_stale, value_type=bool)
+    nav_control_prefix = PythonExpression([
+        "'", NAV_CONTROL_PRIORITY_PREFIX, "' if '",
+        realtime_priority,
+        "'.lower() in ('true', '1', 'yes', 'on') else ''",
+    ])
 
     lifecycle_nodes = [
         'keepout_filter_mask_server',
@@ -70,6 +94,14 @@ def generate_launch_description():
         DeclareLaunchArgument('log_level', default_value='info'),
         DeclareLaunchArgument('keepout_mask_yaml', default_value=''),
         DeclareLaunchArgument('speed_mask_yaml', default_value=''),
+        DeclareLaunchArgument('realtime_priority', default_value='true'),
+        DeclareLaunchArgument('depth_avoidance_enabled', default_value='true'),
+        DeclareLaunchArgument('tof_safety_enabled', default_value='true'),
+        DeclareLaunchArgument('tof_fail_closed_on_stale', default_value='true'),
+        DeclareLaunchArgument(
+            'safety_fail_closed_on_safety_stale', default_value='true'),
+        DeclareLaunchArgument(
+            'safety_fail_closed_on_health_stale', default_value='true'),
 
         Node(
             package='nav2_map_server',
@@ -114,7 +146,7 @@ def generate_launch_description():
             parameters=[{
                 'type': 0,
                 'filter_info_topic': 'keepout_costmap_filter_info',
-                'mask_topic': 'keepout_filter_mask',
+                'mask_topic': '/keepout_filter_mask',
                 'base': 0.0,
                 'multiplier': 1.0,
             }],
@@ -132,7 +164,7 @@ def generate_launch_description():
             parameters=[{
                 'type': 2,
                 'filter_info_topic': 'speed_costmap_filter_info',
-                'mask_topic': 'speed_filter_mask',
+                'mask_topic': '/speed_filter_mask',
                 'base': 0.0,
                 'multiplier': 0.01,
             }],
@@ -145,10 +177,13 @@ def generate_launch_description():
             executable='depth_nav_avoidance_node',
             name='depth_nav_avoidance_node',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=True,
             respawn_delay=2.0,
-            parameters=[configured_params],
+            parameters=[
+                configured_params,
+                {'enabled': depth_avoidance_enabled_param},
+            ],
             arguments=['--ros-args', '--log-level', log_level],
             remappings=remappings + [('cmd_vel', 'cmd_vel_depth_avoid')],
         ),
@@ -157,10 +192,16 @@ def generate_launch_description():
             executable='tof_safety_guard_node',
             name='tof_safety_guard_node',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=True,
             respawn_delay=2.0,
-            parameters=[configured_params],
+            parameters=[
+                configured_params,
+                {
+                    'enabled': tof_safety_enabled_param,
+                    'fail_closed_on_stale': tof_fail_closed_on_stale_param,
+                },
+            ],
             arguments=['--ros-args', '--log-level', log_level],
             remappings=remappings + [('cmd_vel', 'cmd_vel_motion_policy')],
         ),
@@ -169,7 +210,7 @@ def generate_launch_description():
             executable='motion_policy_node',
             name='motion_policy_node',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=True,
             respawn_delay=2.0,
             parameters=[configured_params],
@@ -181,10 +222,16 @@ def generate_launch_description():
             executable='safety_velocity_arbiter_node',
             name='safety_velocity_arbiter_node',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=True,
             respawn_delay=2.0,
-            parameters=[configured_params],
+            parameters=[
+                configured_params,
+                {
+                    'fail_closed_on_safety_stale': safety_fail_closed_on_safety_stale_param,
+                    'fail_closed_on_health_stale': safety_fail_closed_on_health_stale_param,
+                },
+            ],
             arguments=['--ros-args', '--log-level', log_level],
             remappings=remappings + [('cmd_vel', 'cmd_vel_tof_guard')],
         ),
@@ -192,7 +239,7 @@ def generate_launch_description():
             package='nav2_controller',
             executable='controller_server',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=use_respawn,
             respawn_delay=2.0,
             parameters=[configured_params],
@@ -264,7 +311,7 @@ def generate_launch_description():
             executable='velocity_smoother',
             name='velocity_smoother',
             output='screen',
-            prefix=NAV_CONTROL_PRIORITY_PREFIX,
+            prefix=nav_control_prefix,
             respawn=use_respawn,
             respawn_delay=2.0,
             parameters=[configured_params],

@@ -3,6 +3,7 @@
 // /battery_state (driver bus voltage), /diagnostics_zlac, broadcasts
 // odom -> base_link TF.
 #include "rclcpp/rclcpp.hpp"
+#include "rclcpp/executors/multi_threaded_executor.hpp"
 #include "geometry_msgs/msg/twist.hpp"
 #include "geometry_msgs/msg/pose2_d.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
@@ -18,7 +19,9 @@
 
 #include "agv_wheel_zlac8015/zlac_driver.h"
 
+#include <atomic>
 #include <chrono>
+#include <mutex>
 
 using namespace std::chrono_literals;
 using agv::zlac::DriverConfig;
@@ -66,19 +69,34 @@ public:
             });
 
         // Pub/sub -------------------------------------------------------------
+        command_input_group_ = create_callback_group(
+            rclcpp::CallbackGroupType::MutuallyExclusive);
+        command_timer_group_ = create_callback_group(
+            rclcpp::CallbackGroupType::MutuallyExclusive);
+        poll_callback_group_ = create_callback_group(
+            rclcpp::CallbackGroupType::MutuallyExclusive);
+        rclcpp::SubscriptionOptions cmd_options;
+        cmd_options.callback_group = command_input_group_;
+        rclcpp::SubscriptionOptions safety_options;
+        safety_options.callback_group = command_input_group_;
+
         sub_cmd_ = create_subscription<geometry_msgs::msg::Twist>(
             "cmd_vel", 10,
             [this](geometry_msgs::msg::Twist::SharedPtr m) {
+                std::lock_guard<std::mutex> lock(command_mu_);
                 v_cmd_     = m->linear.x;
                 omega_cmd_ = m->angular.z;
                 last_cmd_t_ = now();
-            });
+            },
+            cmd_options);
         sub_safety_ = create_subscription<agv_msgs::msg::SafetyState>(
             "safety_state", 10,
             [this](agv_msgs::msg::SafetyState::SharedPtr m) {
                 bool tof_stale = (m->io_bitmap & 0x40u) != 0u;
+                std::lock_guard<std::mutex> lock(command_mu_);
                 safety_stop_ = m->emergency_stop || m->bumper || tof_stale;
-            });
+            },
+            safety_options);
 
         // Publish under the topic chosen in yaml. The default `odom` is
         // good when this node is the only odom publisher; switch to
@@ -89,11 +107,14 @@ public:
         pub_pose_  = create_publisher<geometry_msgs::msg::Pose2D>("robot_pose", 10);
         pub_bat_   = create_publisher<agv_msgs::msg::BatteryState>("battery_state", 10);
         pub_diag_  = create_publisher<diagnostic_msgs::msg::DiagnosticArray>("diagnostics_zlac", 10);
+        wheel_service_group_ = create_callback_group(
+            rclcpp::CallbackGroupType::MutuallyExclusive);
 
         srv_estop_ = create_service<std_srvs::srv::Trigger>(
             "wheel_emergency_stop",
             [this](const std_srvs::srv::Trigger::Request::SharedPtr,
                    std_srvs::srv::Trigger::Response::SharedPtr resp) {
+                std::lock_guard<std::mutex> lock(driver_mu_);
                 bool ok = driver_->emergencyStop();
                 resp->success = ok;
                 resp->message = ok ? "stopped" : driver_->state().online ? "fail" : "offline";
@@ -102,6 +123,7 @@ public:
             "wheel_clear_alarm",
             [this](const std_srvs::srv::Trigger::Request::SharedPtr,
                    std_srvs::srv::Trigger::Response::SharedPtr resp) {
+                std::lock_guard<std::mutex> lock(driver_mu_);
                 resp->success = driver_->clearAlarm();
                 resp->message = resp->success ? "cleared" : "fail";
             });
@@ -114,6 +136,7 @@ public:
             "wheel_reset_odom",
             [this](const std_srvs::srv::Trigger::Request::SharedPtr,
                    std_srvs::srv::Trigger::Response::SharedPtr resp) {
+                std::lock_guard<std::mutex> lock(driver_mu_);
                 if (driver_) driver_->resetOdometry();
                 resp->success = true;
                 resp->message = "odometry reset to (0, 0, 0)";
@@ -132,23 +155,35 @@ public:
                     // we're already enabled. The nav_orchestrator pings this
                     // path at 1 Hz while navigation runs to keep the servo
                     // engaged even if the operator briefly visits ManualPage.
-                    if (enabled_) {
+                    if (enabled_.load()) {
+                        resp->success = true;
+                        resp->message = "already enabled";
+                        return;
+                    }
+                    std::lock_guard<std::mutex> lock(driver_mu_);
+                    if (enabled_.load()) {
                         resp->success = true;
                         resp->message = "already enabled";
                         return;
                     }
                     bool ok = driver_->initVelocityMode();
-                    enabled_ = ok;
+                    enabled_.store(ok);
                     resp->success = ok;
                     resp->message = ok ? "wheel enabled" : "init failed";
                 } else {
-                    if (!enabled_) {
+                    if (!enabled_.load()) {
+                        resp->success = true;
+                        resp->message = "already disabled";
+                        return;
+                    }
+                    std::lock_guard<std::mutex> lock(driver_mu_);
+                    if (!enabled_.load()) {
                         resp->success = true;
                         resp->message = "already disabled";
                         return;
                     }
                     bool ok = driver_->stop();
-                    if (ok) enabled_ = false;
+                    if (ok) enabled_.store(false);
                     resp->success = ok;
                     resp->message = ok
                         ? "wheel disabled (free-wheel for manual push)"
@@ -156,7 +191,9 @@ public:
                 }
                 RCLCPP_INFO(get_logger(), "wheel_set_enable -> %s",
                             resp->message.c_str());
-            });
+            },
+            rmw_qos_profile_services_default,
+            wheel_service_group_);
 
         // Connect & init drive ------------------------------------------------
         if (!driver_->connect()) {
@@ -170,7 +207,7 @@ public:
                     // by default. UI / nav_orchestrator will re-engage it
                     // when the operator enters a powered mode.
                     driver_->stop();
-                    enabled_ = false;
+                    enabled_.store(false);
                     RCLCPP_INFO(get_logger(),
                         "ZLAC8015D ready on %s @ %d (start_disabled=true, "
                         "wheels released for manual push)",
@@ -185,8 +222,8 @@ public:
         }
 
         // Loops ----------------------------------------------------------------
-        cmd_timer_ = create_wall_timer(20ms, [this]() { tickCommand(); });
-        poll_timer_ = create_wall_timer(50ms, [this]() { tickPoll(); });
+        cmd_timer_ = create_wall_timer(20ms, [this]() { tickCommand(); }, command_timer_group_);
+        poll_timer_ = create_wall_timer(50ms, [this]() { tickPoll(); }, poll_callback_group_);
     }
 
 private:
@@ -228,6 +265,7 @@ private:
             return result;
         }
 
+        std::lock_guard<std::mutex> lock(driver_mu_);
         bool ok = driver_->configureMotionLimits(
             cfg.accel_time_ms, cfg.decel_time_ms, cfg.max_rpm,
             cfg.max_v_mps, cfg.max_omega_rps);
@@ -246,27 +284,40 @@ private:
         // While the drive is intentionally disabled (push-for-mapping mode)
         // we don't write velocity commands; the encoders still report back
         // through tickPoll() so /odom keeps tracking the operator's pushes.
-        if (!enabled_) return;
+        if (!enabled_.load()) return;
         auto t = now();
-        bool stale = (t - last_cmd_t_) > rclcpp::Duration::from_nanoseconds(
+        double raw_v = 0.0;
+        double raw_w = 0.0;
+        rclcpp::Time last_cmd_t;
+        bool safety = false;
+        {
+            std::lock_guard<std::mutex> lock(command_mu_);
+            raw_v = v_cmd_;
+            raw_w = omega_cmd_;
+            last_cmd_t = last_cmd_t_;
+            safety = safety_stop_;
+        }
+        bool stale = (t - last_cmd_t) > rclcpp::Duration::from_nanoseconds(
             static_cast<int64_t>(cmd_timeout_ms_) * 1'000'000LL);
-        bool safety = safety_stop_;
-        double v = (stale || safety) ? 0.0 : v_cmd_;
-        double w = (stale || safety) ? 0.0 : omega_cmd_;
-        if (driver_ && driver_->isConnected()) {
+        double v = (stale || safety) ? 0.0 : raw_v;
+        double w = (stale || safety) ? 0.0 : raw_w;
+        std::lock_guard<std::mutex> lock(driver_mu_);
+        if (enabled_.load() && driver_ && driver_->isConnected()) {
             driver_->setCmdVel(v, w);
         }
     }
 
     void tickPoll() {
         if (!driver_) return;
+        std::lock_guard<std::mutex> lock(driver_mu_);
         auto t = now();
         double dt = (t - last_poll_t_).seconds();
         if (dt <= 0) dt = 0.05;
         last_poll_t_ = t;
 
         bool ok = driver_->poll();
-        if (!enabled_ && manual_push_position_odom_) {
+        const bool enabled = enabled_.load();
+        if (!enabled && manual_push_position_odom_) {
             driver_->updateOdometryFromPositionDeltas(dt);
         } else {
             driver_->updateOdometryFromDeltas(dt);
@@ -355,6 +406,36 @@ private:
             };
             add("v_left_mps",  std::to_string(st.v_left_mps));
             add("v_right_mps", std::to_string(st.v_right_mps));
+            add("cmd_v_mps", std::to_string(st.cmd_v_mps));
+            add("cmd_omega_rps", std::to_string(st.cmd_omega_rps));
+            double raw_v = 0.0;
+            double raw_w = 0.0;
+            rclcpp::Time last_cmd_t;
+            bool safety_stop = false;
+            {
+                std::lock_guard<std::mutex> lock(command_mu_);
+                raw_v = v_cmd_;
+                raw_w = omega_cmd_;
+                last_cmd_t = last_cmd_t_;
+                safety_stop = safety_stop_;
+            }
+            const double last_cmd_age_s = (t - last_cmd_t).seconds();
+            const bool cmd_stale = last_cmd_age_s >
+                (static_cast<double>(cmd_timeout_ms_) * 0.001);
+            add("raw_cmd_v_mps", std::to_string(raw_v));
+            add("raw_cmd_omega_rps", std::to_string(raw_w));
+            add("last_cmd_age_s", std::to_string(last_cmd_age_s));
+            add("cmd_stale", cmd_stale ? "true" : "false");
+            add("safety_stop", safety_stop ? "true" : "false");
+            add("target_left_mps", std::to_string(st.target_left_mps));
+            add("target_right_mps", std::to_string(st.target_right_mps));
+            add("target_left_rpm", std::to_string(st.target_left_rpm));
+            add("target_right_rpm", std::to_string(st.target_right_rpm));
+            add("unclamped_left_rpm", std::to_string(st.unclamped_left_rpm));
+            add("unclamped_right_rpm", std::to_string(st.unclamped_right_rpm));
+            add("clamped_left", st.clamped_left ? "true" : "false");
+            add("clamped_right", st.clamped_right ? "true" : "false");
+            add("max_rpm", std::to_string(driver_->config().max_rpm));
             add("pos_left_counts",  std::to_string(st.pos_left_counts));
             add("pos_right_counts", std::to_string(st.pos_right_counts));
             add("odom_x",           std::to_string(driver_->odom_x()));
@@ -362,9 +443,9 @@ private:
             add("odom_theta",       std::to_string(driver_->odom_theta()));
             add("odom_v_mps",       std::to_string(driver_->odom_v_mps()));
             add("odom_omega_rps",   std::to_string(driver_->odom_omega_rps()));
-            add("enabled",          enabled_ ? "true" : "false");
+            add("enabled",          enabled ? "true" : "false");
             add("manual_push_position_odom",
-                (!enabled_ && manual_push_position_odom_) ? "active" : "inactive");
+                (!enabled && manual_push_position_odom_) ? "active" : "inactive");
             add("position_feedback_scale",
                 std::to_string(driver_->config().position_feedback_scale));
             add("bus_voltage", std::to_string(st.bus_voltage_v));
@@ -385,12 +466,18 @@ private:
     rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr pub_diag_;
     rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_estop_, srv_clear_, srv_reset_odom_;
     rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr srv_set_enable_;
+    rclcpp::CallbackGroup::SharedPtr wheel_service_group_;
+    rclcpp::CallbackGroup::SharedPtr command_input_group_;
+    rclcpp::CallbackGroup::SharedPtr command_timer_group_;
+    rclcpp::CallbackGroup::SharedPtr poll_callback_group_;
     rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr motion_param_cb_;
     rclcpp::TimerBase::SharedPtr cmd_timer_, poll_timer_;
     tf2_ros::TransformBroadcaster tf_;
 
     std::unique_ptr<ZlacDriver> driver_;
-    bool   enabled_{true};
+    std::atomic_bool enabled_{true};
+    std::mutex driver_mu_;
+    std::mutex command_mu_;
     bool   start_disabled_{true};
     bool   manual_push_position_odom_{true};
     bool   safety_stop_{false};
@@ -406,7 +493,10 @@ private:
 
 int main(int argc, char** argv) {
     rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<ZlacWheelNode>());
+    auto node = std::make_shared<ZlacWheelNode>();
+    rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), 2);
+    executor.add_node(node);
+    executor.spin();
     rclcpp::shutdown();
     return 0;
 }

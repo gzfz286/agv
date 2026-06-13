@@ -26,6 +26,26 @@ def test_start_navigation_waits_for_navigate_to_pose_action_server():
     assert "navigation stack ready" in text
 
 
+def test_start_navigation_waits_for_nav2_lifecycle_active():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "from lifecycle_msgs.srv import GetState" in text
+    assert "from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor" in text
+    assert "_NAV2_LIFECYCLE_NODES" in text
+    assert '"/bt_navigator"' in text
+    assert '"/planner_server"' in text
+    assert '"/controller_server"' in text
+    assert "self._lifecycle_clients" in text
+    assert "def _wait_for_nav2_lifecycle_active" in text
+    assert 'f"{node_name}/get_state"' in text
+    assert "callback_group=self._lifecycle_callback_group" in text
+    assert "future.done()" in text
+    assert 'current_state.label.lower() == "active"' in text
+    assert "if not self._wait_for_nav2_lifecycle_active" in text
+    assert "executor = MultiThreadedExecutor" in text
+    assert "executor.spin()" in text
+
+
 def test_stop_navigation_cleans_up_orphaned_nav2_processes():
     text = SOURCE.read_text(encoding="utf-8")
 
@@ -33,3 +53,20 @@ def test_stop_navigation_cleans_up_orphaned_nav2_processes():
     assert "nav2_lifecycle_manager" in text
     assert "bt_navigator" in text
     assert "self._kill_orphan_nav2_processes()" in text
+
+
+def test_wheel_keepalive_only_runs_while_nav_goal_is_active():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "from action_msgs.msg import GoalStatus, GoalStatusArray" in text
+    assert '"/navigate_to_pose/_action/status"' in text
+    assert "self._navigate_goal_active = False" in text
+    assert "def _on_nav_status" in text
+    assert "GoalStatus.STATUS_ACCEPTED" in text
+    assert "GoalStatus.STATUS_EXECUTING" in text
+
+    keepalive_body = text.split("def _wheel_keepalive_tick", 1)[1].split(
+        "\n    # ---------- Process management", 1
+    )[0]
+    assert "self._navigate_goal_active" in keepalive_body
+    assert "if self._is_running():" not in keepalive_body

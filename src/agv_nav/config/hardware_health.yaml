@@ -14,7 +14,7 @@ hardware_health:
     wheel_timeout_s: 0.70
     imu_timeout_s: 0.70
     lidar_timeout_s: 1.00
-    mcu_timeout_s: 0.70
+    mcu_timeout_s: 2.50
     tof_timeout_s: 0.50
     battery_timeout_s: 3.00
 

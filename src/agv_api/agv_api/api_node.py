@@ -8,6 +8,8 @@ from rclpy.node import Node
 from .cabin_state import CabinStateStore
 from .http_server import ApiContext, ApiHttpServer
 from .mqtt_bridge_node import MqttBridgeRuntime
+from .models import ApiError
+from .task_bridge import RosTaskExecutor, SemanticPointResolver
 from .task_store import TaskStore
 
 
@@ -36,6 +38,9 @@ class AgvApiNode(Node):
         self.declare_parameter("vehicle_id", "AGV-01")
         self.declare_parameter("map_id", "MAP_A")
         self.declare_parameter("bearer_token", "dev-token")
+        self.declare_parameter("semantic_map_file", "")
+        self.declare_parameter("start_task_service_timeout_sec", 2.0)
+        self.declare_parameter("start_task_request_timeout_sec", 5.0)
         self.declare_parameter("mqtt_enabled", False)
         self.declare_parameter("mqtt_broker_host", "127.0.0.1")
         self.declare_parameter("mqtt_broker_port", 1883)
@@ -50,6 +55,18 @@ class AgvApiNode(Node):
             cabins=cabins,
             tasks=TaskStore(vehicle_id=vehicle_id, cabins=cabins),
             bearer_token=str(self.get_parameter("bearer_token").value),
+        )
+        semantic_map_file = str(self.get_parameter("semantic_map_file").value)
+        resolver = self._load_semantic_point_resolver(semantic_map_file)
+        from agv_msgs.srv import StartTask
+
+        self._start_task_client = self.create_client(StartTask, "start_task")
+        self._ctx.task_executor = RosTaskExecutor(
+            self,
+            self._start_task_client,
+            resolver,
+            service_timeout_sec=float(self.get_parameter("start_task_service_timeout_sec").value),
+            request_timeout_sec=float(self.get_parameter("start_task_request_timeout_sec").value),
         )
 
         self._denso_sub = self.create_subscription(
@@ -88,6 +105,20 @@ class AgvApiNode(Node):
 
     def _on_denso_cabin_state(self, msg: DensoCabinState) -> None:
         apply_denso_cabin_state(self._ctx, msg)
+
+    def _load_semantic_point_resolver(self, semantic_map_file: str) -> SemanticPointResolver:
+        if not semantic_map_file.strip():
+            self.get_logger().warning("semantic_map_file is empty; API task point lookup is disabled")
+            return SemanticPointResolver()
+        try:
+            resolver = SemanticPointResolver.from_file(semantic_map_file)
+            self.get_logger().info(
+                f"loaded {resolver.point_count} API task points from {semantic_map_file}"
+            )
+            return resolver
+        except ApiError as exc:
+            self.get_logger().error(exc.message)
+            return SemanticPointResolver()
 
     def destroy_node(self):
         try:

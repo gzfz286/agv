@@ -17,6 +17,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QMenuBar>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -39,6 +40,63 @@ enum PageIndex {
     PageManual,
     PageSettings
 };
+
+bool writeTextFile(const QString& path, const QString& text) {
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        return false;
+    }
+    file.write(text.toUtf8());
+    return true;
+}
+
+QString activeStaticMapMarkerPath(const QString& maps_dir) {
+    return QDir(maps_dir).filePath(".active_static_map");
+}
+
+QString activeSemanticMapMarkerPath(const QString& maps_dir) {
+    return QDir(maps_dir).filePath(".active_semantic_map");
+}
+
+bool writeActiveStaticMapMarker(const QString& maps_dir, const QString& yaml_path) {
+    return writeTextFile(activeStaticMapMarkerPath(maps_dir), yaml_path);
+}
+
+bool writeActiveSemanticMapMarker(const QString& maps_dir, const QString& semantic_path) {
+    return writeTextFile(activeSemanticMapMarkerPath(maps_dir), semantic_path);
+}
+
+QString semanticYamlPathForLatestMap(const MapLibraryEntry& entry) {
+    if (entry.base_path.isEmpty()) return {};
+    return entry.base_path + ".semantic.yaml";
+}
+
+QString ensureSemanticMapForLatestMap(
+    const MapLibraryEntry& entry,
+    const MapNavigationData& data) {
+    const QString path = semanticYamlPathForLatestMap(entry);
+    if (path.isEmpty()) return {};
+    if (QFile::exists(path)) return path;
+
+    SemanticMapData semantic;
+    semantic.map_id = data.map_id.isEmpty() ? entry.map_id : data.map_id;
+    for (const auto& point : data.nav_points) {
+        SemanticRouteNode node;
+        node.id = point.semantic_node_id.isEmpty()
+            ? point.id
+            : point.semantic_node_id;
+        node.name = point.name.isEmpty() ? node.id : point.name;
+        node.type = "waypoint";
+        node.pose = point.pose;
+        node.position_tolerance_m = point.position_tolerance_m;
+        node.heading_tolerance_rad = point.heading_tolerance_rad;
+        semantic.route_nodes.push_back(node);
+    }
+
+    QString error;
+    if (!saveSemanticMapData(path, semantic, &error)) return {};
+    return path;
+}
 }
 
 MainWindow::MainWindow(RosBridge* bridge, QWidget* parent)
@@ -139,6 +197,10 @@ bool MainWindow::loadLatestNavigationMap() {
         current_data_.nav_points.prepend(ensureStartPoint(current_data_));
     }
     AppState::instance().setCurrentMap(current_map_, current_data_);
+    writeActiveStaticMapMarker(mapsDir(), current_map_.yaml_path);
+    const QString semantic_path =
+        ensureSemanticMapForLatestMap(current_map_, current_data_);
+    writeActiveSemanticMapMarker(mapsDir(), semantic_path);
 
     const QString map_path = !current_map_.posegraph_path.isEmpty()
         ? current_map_.posegraph_path
@@ -205,7 +267,6 @@ void MainWindow::startCheckedTask(const agv_msgs::msg::Task& task, const QString
     AppState::instance().setLightRunMode(true);
     pRun_->setActiveTask(task, target_name);
     stack_->setCurrentIndex(PageRun);
-    bridge_->requestStartNavigation();
     bridge_->startTask(task);
 }
 

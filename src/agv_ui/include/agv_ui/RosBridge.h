@@ -88,6 +88,7 @@ signals:
     void notification(const QString& level, const QString& message);
     void mappingStartResult(bool success, const QString& message);
     void mappingStopResult(bool success, const QString& message);
+    void mapSaveResult(bool success, const QString& saved_path);
     void navigationStartResult(bool success, const QString& message);
     void diagnosticsModeChanged(const QString& mode);
     void diagnosticsModeSetResult(bool success, const QString& message);

@@ -10,6 +10,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav2_msgs/action/navigate_to_pose.hpp"
 #include "std_srvs/srv/set_bool.hpp"
+#include "std_srvs/srv/trigger.hpp"
 #include "tf2/exceptions.h"
 #include "tf2/time.h"
 #include "tf2_ros/buffer.h"
@@ -49,6 +50,7 @@ public:
         declare_parameter<std::string>("goal_frame", "map");
         declare_parameter<std::string>("nav_action", "navigate_to_pose");
         declare_parameter<double>("nav_server_wait_sec", 5.0);
+        declare_parameter<double>("start_navigation_timeout_sec", 25.0);
         declare_parameter<double>("final_yaw_tolerance_rad", M_PI / 12.0);
         declare_parameter<double>("final_yaw_timeout_sec", 8.0);
         declare_parameter<double>("final_yaw_kp", 1.2);
@@ -60,6 +62,8 @@ public:
         goal_frame_           = get_parameter("goal_frame").as_string();
         nav_action_name_      = get_parameter("nav_action").as_string();
         nav_server_wait_sec_  = get_parameter("nav_server_wait_sec").as_double();
+        start_navigation_timeout_sec_ =
+            get_parameter("start_navigation_timeout_sec").as_double();
         final_yaw_tolerance_rad_ = get_parameter("final_yaw_tolerance_rad").as_double();
         final_yaw_timeout_sec_   = get_parameter("final_yaw_timeout_sec").as_double();
         final_yaw_kp_            = get_parameter("final_yaw_kp").as_double();
@@ -110,6 +114,11 @@ public:
         dispatcher_ = std::make_unique<agv::task::ActionDispatcher>(this);
         nav_client_ = rclcpp_action::create_client<NavigateToPose>(this, nav_action_name_);
         cli_wheel_enable_ = create_client<std_srvs::srv::SetBool>("wheel_set_enable");
+        nav_start_callback_group_ =
+            create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+        cli_start_navigation_ = create_client<std_srvs::srv::Trigger>(
+            "start_navigation", rmw_qos_profile_services_default,
+            nav_start_callback_group_);
         route_callback_group_ =
             create_callback_group(rclcpp::CallbackGroupType::Reentrant);
         cli_plan_route_ = create_client<agv_msgs::srv::PlanRoute>("plan_route",
@@ -479,6 +488,10 @@ private:
             failNavRetryOrAbort("nav action client not initialized");
             return;
         }
+        if (!ensureNavigationStackReady()) {
+            failNavRetryOrAbort("navigation stack not ready");
+            return;
+        }
         auto wait = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::duration<double>(nav_server_wait_sec_));
         if (!nav_client_->wait_for_action_server(wait)) {
@@ -546,6 +559,48 @@ private:
             }
         };
         nav_client_->async_send_goal(goal, opts);
+    }
+
+    bool ensureNavigationStackReady() {
+        if (!cli_start_navigation_) {
+            RCLCPP_WARN(get_logger(), "start_navigation client not initialized");
+            return false;
+        }
+        const auto timeout = std::chrono::duration<double>(
+            start_navigation_timeout_sec_);
+        if (!cli_start_navigation_->wait_for_service(timeout)) {
+            RCLCPP_WARN(get_logger(), "start_navigation service unavailable");
+            return false;
+        }
+
+        auto req = std::make_shared<std_srvs::srv::Trigger::Request>();
+        auto future = cli_start_navigation_->async_send_request(req);
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while (rclcpp::ok()) {
+            if (state_ != TS::STATE_RUNNING) return false;
+            if (future.wait_for(std::chrono::milliseconds(100)) ==
+                std::future_status::ready) {
+                break;
+            }
+            if (std::chrono::steady_clock::now() >= deadline) {
+                RCLCPP_WARN(get_logger(), "start_navigation service timed out");
+                return false;
+            }
+        }
+        if (!rclcpp::ok()) return false;
+
+        try {
+            auto resp = future.get();
+            if (!resp->success) {
+                RCLCPP_WARN(get_logger(), "start_navigation failed: %s",
+                            resp->message.c_str());
+                return false;
+            }
+            return true;
+        } catch (const std::exception& e) {
+            RCLCPP_WARN(get_logger(), "start_navigation exception: %s", e.what());
+            return false;
+        }
     }
 
     void failNavRetryOrAbort(const std::string& reason) {
@@ -808,6 +863,8 @@ private:
     std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
 
     rclcpp_action::Client<NavigateToPose>::SharedPtr nav_client_;
+    rclcpp::CallbackGroup::SharedPtr nav_start_callback_group_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr cli_start_navigation_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr cli_wheel_enable_;
     rclcpp::CallbackGroup::SharedPtr route_callback_group_;
     rclcpp::Client<agv_msgs::srv::PlanRoute>::SharedPtr cli_plan_route_;
@@ -815,6 +872,7 @@ private:
     std::string goal_frame_;
     std::string nav_action_name_;
     double nav_server_wait_sec_{5.0};
+    double start_navigation_timeout_sec_{25.0};
     int nav_retries_{0};
     int nav_goal_generation_{0};
     float last_nav_distance_remaining_{0.0f};

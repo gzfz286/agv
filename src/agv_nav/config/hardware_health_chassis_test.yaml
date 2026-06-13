@@ -1,0 +1,26 @@
+hardware_health:
+  ros__parameters:
+    enabled: true
+    update_hz: 2.0
+    last_seen_min_interval_s: 0.10
+
+    wheel_required: true
+    imu_required: true
+    lidar_required: true
+    # Chassis-only commissioning does not connect the real cabin MCU.
+    # Keep the wheel, IMU, and lidar health gates, but do not stop Nav2 just
+    # because cabin/safety IO is absent while the base is being mapped.
+    mcu_required: false
+    tof_required: false
+    battery_required: false
+
+    wheel_timeout_s: 0.70
+    imu_timeout_s: 0.70
+    lidar_timeout_s: 1.00
+    mcu_timeout_s: 0.70
+    tof_timeout_s: 0.50
+    battery_timeout_s: 3.00
+
+    tof_stale_io_mask: 64
+    battery_warning_voltage: 23.0
+    battery_stop_voltage: 21.5

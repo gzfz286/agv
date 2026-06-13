@@ -25,6 +25,9 @@ def test_settings_page_uses_denso_cabin_labels_and_rpc_fields():
         "Z2原点",
         "bldc_speed_mv",
         "tof_full_mm",
+        "laser_addr",
+        "laser_present_mm",
+        "laser_clear_mm",
     ]:
         assert token in text
 
@@ -186,10 +189,10 @@ def test_denso_manual_door_jog_uses_configured_door_rpc_not_diag_id():
     assert 'bridge_->sendDensoRpc("diag", op, motor_id' not in text
 
 
-def test_denso_stepper_speed_ui_limit_is_120000():
+def test_denso_stepper_speed_ui_limit_is_240000():
     source = HARDWARE.read_text(encoding="utf-8", errors="ignore")
 
-    assert "constexpr int kMd2865SpeedMax = 120000;" in source
+    assert "constexpr int kMd2865SpeedMax = 240000;" in source
     assert 'makeSpin(1, kMd2865SpeedMax, kMd2865SpeedMax)' in source
     assert 'denso_.xyz_home_speed, 1, kMd2865SpeedMax, 6000' in source
     for token in [
@@ -221,7 +224,9 @@ def test_hardware_config_page_edits_denso_positions_and_motion_params():
         "y_plus_position",
         "y_minus_position",
         'chunk["rs485_laser_uart"]',
-        'chunk["tof_cabin_end_addr"]',
+        'chunk["laser_addr"]',
+        'chunk["laser_present_mm"]',
+        'chunk["laser_clear_mm"]',
         'chunk["z_lift_pulses"]',
         'chunk["y_mid_position"]',
         'chunk["y_plus_position"]',
@@ -257,10 +262,10 @@ def test_hardware_config_defaults_match_lower_denso_defaults():
         "denso_.xyz_z1_addr->setValue(3)",
         "denso_.xyz_z2_addr->setValue(4)",
         "laser_addr_cache_ = {{1, 2, 3, 4, 5, 6, 7}}",
-        "denso_.tof_cabin_end_addr->setValue(laser_addr_cache_[0])",
+        "denso_.laser_addr[i]->setValue(laser_addr_cache_[i])",
         "denso_.bldc_speed_mv->setValue(2500)",
-        "denso_.tof_present_mm->setValue(350)",
-        "denso_.tof_clear_mm->setValue(600)",
+        "denso_.laser_present_mm[i]->setValue(350)",
+        "denso_.laser_clear_mm[i]->setValue(600)",
         "denso_.z_lift_pulses->setValue(180000)",
         "setChecksFromMask(denso_.home_polarity, 0x0F)",
         'cfg.value("home_polarity_mask").toInt(0x0F)',
@@ -341,18 +346,41 @@ def test_hardware_config_save_uses_scalar_door_motion_fields():
         assert token not in save_body
 
 
-def test_hardware_config_save_uses_scalar_tof_fields_to_avoid_large_array_chunks():
+def test_hardware_config_save_uses_full_seven_laser_arrays():
     source = HARDWARE.read_text(encoding="utf-8", errors="ignore")
     save_body = source.split("void HardwareConfigPage::saveHardwareConfig()", 1)[1].split(
         "void HardwareConfigPage::restoreHardwareDefaults()", 1
     )[0]
 
-    assert 'chunk["tof_cabin_end_addr"] = denso_.tof_cabin_end_addr->value();' in save_body
-    assert 'chunk["tof_present_mm"] = denso_.tof_present_mm->value();' in save_body
-    assert 'chunk["tof_clear_mm"] = denso_.tof_clear_mm->value();' in save_body
-    assert 'chunk["laser_addr"]' not in save_body
-    assert 'chunk["laser_present_mm"]' not in save_body
-    assert 'chunk["laser_clear_mm"]' not in save_body
+    for token in [
+        "QJsonArray laserAddr",
+        "QJsonArray laserPresent",
+        "QJsonArray laserClear",
+        "for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i)",
+        "laserAddr.append",
+        "laserPresent.append",
+        "laserClear.append",
+        'chunk["laser_addr"] = laserAddr;',
+        'chunk["laser_present_mm"] = laserPresent;',
+        'chunk["laser_clear_mm"] = laserClear;',
+    ]:
+        assert token in save_body
+    assert 'chunk["tof_cabin_end_addr"] = denso_.tof_cabin_end_addr->value();' not in save_body
+
+
+def test_hardware_config_snapshot_reads_all_seven_lasers():
+    header = HARDWARE_H.read_text(encoding="utf-8", errors="ignore")
+    source = HARDWARE.read_text(encoding="utf-8", errors="ignore")
+
+    for token in [
+        "std::array<QLabel*, 7> tof_distance_labels_{}",
+        'root["op"] = "laser_read_all";',
+        'const auto laser_mm = obj.value("laser_mm").toArray();',
+        "for (int i = 0; i < static_cast<int>(tof_distance_labels_.size())",
+        "setTofDistanceLabel(i, laser_mm[i].toInt(0)",
+        "tof_distance_labels_[i] = new QLabel",
+    ]:
+        assert token in header or token in source
 
 
 def test_manual_xyz_jog_uses_saved_mcu_speed_instead_of_hardcoded_ui_speed():

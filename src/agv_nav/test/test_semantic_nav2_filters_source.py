@@ -26,6 +26,13 @@ def test_nav2_launch_wires_keepout_and_speed_filter_servers():
     assert "'speed_costmap_filter_info_server'" in source
 
 
+def test_filter_info_servers_publish_absolute_mask_topics():
+    source = LAUNCH.read_text(encoding="utf-8")
+
+    assert "'mask_topic': '/keepout_filter_mask'" in source
+    assert "'mask_topic': '/speed_filter_mask'" in source
+
+
 def test_nav2_params_enable_keepout_and_absolute_speed_filters():
     text = PARAMS.read_text(encoding="utf-8")
 

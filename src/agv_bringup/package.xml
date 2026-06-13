@@ -11,6 +11,7 @@
   <exec_depend>stub_drivers</exec_depend>
   <exec_depend>agv_wheel_zlac8015</exec_depend>
   <exec_depend>agv_lidar_m10</exec_depend>
+  <exec_depend>agv_lidar_s3</exec_depend>
   <exec_depend>agv_imu_wit</exec_depend>
   <exec_depend>agv_mcu_bridge</exec_depend>
   <exec_depend>agv_api</exec_depend>

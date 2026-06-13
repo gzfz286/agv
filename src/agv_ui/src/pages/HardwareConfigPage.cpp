@@ -22,7 +22,11 @@ namespace agv::ui {
 using namespace theme;
 
 namespace {
-constexpr int kMd2865SpeedMax = 120000;
+constexpr int kMd2865SpeedMax = 240000;
+constexpr int kLaserCount = 7;
+const std::array<const char*, kLaserCount> kLaserLabels = {
+    "平台", "1仓", "2仓", "3仓", "4仓", "5仓", "6仓"
+};
 
 QSpinBox* makeSpin(int min, int max, int value) {
     auto* spin = new QSpinBox;
@@ -173,6 +177,29 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
 
     addSpinRow(7, 0, QString::fromUtf8("A1/B1 仓门485"), denso_.rs485_door_uart, 1, 5, 2);
 
+    denso_.laser_addr[0] = denso_.tof_cabin_end_addr;
+    denso_.laser_present_mm[0] = denso_.tof_present_mm;
+    denso_.laser_clear_mm[0] = denso_.tof_clear_mm;
+
+    outer->addWidget(makeSectionLabel(QString::fromUtf8("仓内激光传感器")));
+    auto* laserGrid = new QGridLayout;
+    laserGrid->setHorizontalSpacing(10);
+    laserGrid->setVerticalSpacing(6);
+    outer->addLayout(laserGrid);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("位置")), 0, 0);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("地址")), 0, 1);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("到位 mm")), 0, 2);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("清空 mm")), 0, 3);
+    for (int i = 1; i < kLaserCount; ++i) {
+        laserGrid->addWidget(makeFieldLabel(QString::fromUtf8(kLaserLabels[i])), i, 0);
+        denso_.laser_addr[i] = makeSpin(1, 247, i + 1);
+        denso_.laser_present_mm[i] = makeSpin(0, 5000, 350);
+        denso_.laser_clear_mm[i] = makeSpin(0, 5000, 600);
+        laserGrid->addWidget(denso_.laser_addr[i], i, 1);
+        laserGrid->addWidget(denso_.laser_present_mm[i], i, 2);
+        laserGrid->addWidget(denso_.laser_clear_mm[i], i, 3);
+    }
+
     outer->addWidget(makeSectionLabel(QString::fromUtf8("目标位置脉冲")));
     auto* positionGrid = new QGridLayout;
     positionGrid->setHorizontalSpacing(10);
@@ -298,21 +325,25 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     }
     outer->addLayout(polarityGrid);
 
-    auto* tofRow = new QHBoxLayout;
-    tofRow->setSpacing(10);
+    auto* tofGrid = new QGridLayout;
+    tofGrid->setHorizontalSpacing(10);
+    tofGrid->setVerticalSpacing(6);
     auto* btnReadTof = new TouchButton(QString::fromUtf8("读取 TOF"), TouchButton::Ghost);
     btnReadTof->setMinimumHeight(kButtonHBig);
-    tofRow->addWidget(btnReadTof);
-    tofRow->addWidget(makeFieldLabel(QString::fromUtf8("箱体末端 TOF")));
-    tof_distance_labels_[0] = new QLabel(QString::fromUtf8("--"));
-    tof_distance_labels_[0]->setMinimumHeight(30);
-    tof_distance_labels_[0]->setStyleSheet(QString(
-        "color:%1; background:#f8fafc; border:1px solid %2;"
-        " border-radius:6px; padding:4px 8px;")
-        .arg(kText.name(), kBorder.name()));
-    tofRow->addWidget(tof_distance_labels_[0]);
-    tofRow->addStretch(1);
-    outer->addLayout(tofRow);
+    tofGrid->addWidget(btnReadTof, 0, 0, 1, 2);
+    for (int i = 0; i < kLaserCount; ++i) {
+        const int row = 1 + i / 4;
+        const int col = (i % 4) * 2;
+        tofGrid->addWidget(makeFieldLabel(QString::fromUtf8(kLaserLabels[i])), row, col);
+        tof_distance_labels_[i] = new QLabel(QString::fromUtf8("--"));
+        tof_distance_labels_[i]->setMinimumHeight(30);
+        tof_distance_labels_[i]->setStyleSheet(QString(
+            "color:%1; background:#f8fafc; border:1px solid %2;"
+            " border-radius:6px; padding:4px 8px;")
+            .arg(kText.name(), kBorder.name()));
+        tofGrid->addWidget(tof_distance_labels_[i], row, col + 1);
+    }
+    outer->addLayout(tofGrid);
 
     auto* buttons = new QHBoxLayout;
     buttons->setSpacing(10);
@@ -353,11 +384,15 @@ void HardwareConfigPage::loadHardwareDefaults() {
     if (denso_.xyz_z1_addr) denso_.xyz_z1_addr->setValue(3);
     if (denso_.xyz_z2_addr) denso_.xyz_z2_addr->setValue(4);
     laser_addr_cache_ = {{1, 2, 3, 4, 5, 6, 7}};
-    if (denso_.tof_cabin_end_addr) denso_.tof_cabin_end_addr->setValue(laser_addr_cache_[0]);
+    for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
+        if (denso_.laser_addr[i]) denso_.laser_addr[i]->setValue(laser_addr_cache_[i]);
+    }
     if (denso_.bldc_speed_mv) denso_.bldc_speed_mv->setValue(2500);
-    if (denso_.tof_present_mm) denso_.tof_present_mm->setValue(350);
     if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(80);
-    if (denso_.tof_clear_mm) denso_.tof_clear_mm->setValue(600);
+    for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
+        if (denso_.laser_present_mm[i]) denso_.laser_present_mm[i]->setValue(350);
+        if (denso_.laser_clear_mm[i]) denso_.laser_clear_mm[i]->setValue(600);
+    }
     if (denso_.stable_samples) denso_.stable_samples->setValue(3);
     if (denso_.rs485_door_uart) denso_.rs485_door_uart->setValue(2);
     for (auto& row : denso_.door_positions) {
@@ -435,7 +470,17 @@ void HardwareConfigPage::saveHardwareConfig() {
     door_addr.append(denso_.door_upper_addr->value());
     door_addr.append(denso_.door_lower_addr->value());
 
-    laser_addr_cache_[0] = denso_.tof_cabin_end_addr ? denso_.tof_cabin_end_addr->value() : laser_addr_cache_[0];
+    QJsonArray laserAddr;
+    QJsonArray laserPresent;
+    QJsonArray laserClear;
+    for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
+        if (denso_.laser_addr[i]) {
+            laser_addr_cache_[i] = denso_.laser_addr[i]->value();
+        }
+        laserAddr.append(laser_addr_cache_[i]);
+        laserPresent.append(denso_.laser_present_mm[i] ? denso_.laser_present_mm[i]->value() : 350);
+        laserClear.append(denso_.laser_clear_mm[i] ? denso_.laser_clear_mm[i]->value() : 600);
+    }
 
     auto makeSetChunk = []() {
         QJsonObject chunk;
@@ -455,12 +500,12 @@ void HardwareConfigPage::saveHardwareConfig() {
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
-    chunk["tof_cabin_end_addr"] = denso_.tof_cabin_end_addr->value();
+    chunk["laser_addr"] = laserAddr;
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
-    chunk["tof_present_mm"] = denso_.tof_present_mm->value();
-    chunk["tof_clear_mm"] = denso_.tof_clear_mm->value();
+    chunk["laser_present_mm"] = laserPresent;
+    chunk["laser_clear_mm"] = laserClear;
     chunk["bldc_speed_mv"] = denso_.bldc_speed_mv->value();
     chunk["stable_samples"] = denso_.stable_samples->value();
     pending_save_chunks_.append(chunk);
@@ -586,12 +631,10 @@ void HardwareConfigPage::requestTofSnapshot() {
     }
     if (!beginMcuRpcAction("tof_snapshot")) return;
     setHardwareConfigStatus(QString::fromUtf8("正在读取 TOF 距离..."));
-    const int id = denso_.tof_cabin_end_addr ? denso_.tof_cabin_end_addr->value() : 0;
     QJsonObject root;
     root["cmd"] = "rpc";
     root["device"] = "sensor";
-    root["op"] = "tof_read";
-    if (id > 0) root["id"] = id;
+    root["op"] = "laser_read_all";
     sendHardwareMcuRpc(root);
 }
 
@@ -654,10 +697,22 @@ void HardwareConfigPage::setHardwareConfigStatus(const QString& text, bool warni
 }
 
 void HardwareConfigPage::updateTofDistanceLabels(const QJsonObject& obj) {
+    const auto laser_mm = obj.value("laser_mm").toArray();
+    if (!laser_mm.isEmpty()) {
+        const bool stale = obj.value("stale").toBool(false);
+        for (int i = 0; i < static_cast<int>(tof_distance_labels_.size()) && i < laser_mm.size(); ++i) {
+            setTofDistanceLabel(i, laser_mm[i].toInt(0), stale);
+        }
+        for (int i = laser_mm.size(); i < static_cast<int>(tof_distance_labels_.size()); ++i) {
+            setTofDistanceLabel(i, 0, true);
+        }
+        return;
+    }
     int distance = obj.value("distance_mm").toInt(
         obj.value("tof_mm").toInt(obj.value("mm").toInt(obj.value("value").toInt(0))));
     if (distance <= 0) distance = obj.value("fl").toInt(0);
-    setTofDistanceLabel(0, distance, obj.value("stale").toBool(false));
+    const int index = obj.value("laser").toInt(0);
+    setTofDistanceLabel(index, distance, obj.value("stale").toBool(false));
 }
 
 void HardwareConfigPage::setTofDistanceLabel(int index, int distance_mm, bool stale) {
@@ -759,7 +814,9 @@ void HardwareConfigPage::onMcuRpcResult(
     } else if (cfg.contains("tof_cabin_end_addr")) {
         laser_addr_cache_[0] = cfg.value("tof_cabin_end_addr").toInt(laser_addr_cache_[0]);
     }
-    if (denso_.tof_cabin_end_addr) denso_.tof_cabin_end_addr->setValue(laser_addr_cache_[0]);
+    for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
+        if (denso_.laser_addr[i]) denso_.laser_addr[i]->setValue(laser_addr_cache_[i]);
+    }
     setSpinArray4(cfg.value("upper_door_position").toArray(), denso_.door_positions[0]);
     setSpinArray4(cfg.value("lower_door_position").toArray(), denso_.door_positions[1]);
     const auto slotArray = cfg.value("slot_positions").toArray();
@@ -769,15 +826,17 @@ void HardwareConfigPage::onMcuRpcResult(
     if (denso_.bldc_speed_mv) denso_.bldc_speed_mv->setValue(cfg.value("bldc_speed_mv").toInt(2500));
     const auto laser_present = cfg.value("laser_present_mm").toArray();
     const auto laser_clear = cfg.value("laser_clear_mm").toArray();
-    const int present_mm = laser_present.size() > 0
-        ? laser_present[0].toInt(350)
-        : cfg.value("tof_present_mm").toInt(350);
-    const int clear_mm = laser_clear.size() > 0
-        ? laser_clear[0].toInt(600)
-        : cfg.value("tof_clear_mm").toInt(600);
-    if (denso_.tof_present_mm) denso_.tof_present_mm->setValue(present_mm);
     if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(cfg.value("tof_full_mm").toInt(80));
-    if (denso_.tof_clear_mm) denso_.tof_clear_mm->setValue(clear_mm);
+    for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
+        const int present_mm = i < laser_present.size()
+            ? laser_present[i].toInt(350)
+            : cfg.value("tof_present_mm").toInt(350);
+        const int clear_mm = i < laser_clear.size()
+            ? laser_clear[i].toInt(600)
+            : cfg.value("tof_clear_mm").toInt(600);
+        if (denso_.laser_present_mm[i]) denso_.laser_present_mm[i]->setValue(present_mm);
+        if (denso_.laser_clear_mm[i]) denso_.laser_clear_mm[i]->setValue(clear_mm);
+    }
     if (denso_.stable_samples) denso_.stable_samples->setValue(cfg.value("stable_samples").toInt(3));
     setChecksFromMask(denso_.home_polarity, cfg.value("home_polarity_mask").toInt(0x0F));
     setChecksFromMask(denso_.roller_dir_invert, cfg.value("roller_dir_invert_mask").toInt(0));

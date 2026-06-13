@@ -27,6 +27,7 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
+from agv_msgs.msg import TaskStatus
 from agv_msgs.srv import LoadMap, SaveMap
 
 
@@ -107,13 +108,16 @@ class SlamOrchestratorNode(Node):
         self._proc: subprocess.Popen | None = None
         self._proc_log = None
         self._mode: str | None = None  # "mapping" | "localization" | None
+        self._loaded_map_base: Path | None = None
         self._stopping_pids: set[int] = set()
         self._lock = threading.Lock()
+        self._task_state = TaskStatus.STATE_IDLE
 
         self.create_service(Trigger, "start_mapping", self._on_start_mapping)
         self.create_service(Trigger, "stop_mapping", self._on_stop_mapping)
         self.create_service(SaveMap, "save_map", self._on_save_map)
         self.create_service(LoadMap, "load_map", self._on_load_map)
+        self.create_subscription(TaskStatus, "task_status", self._on_task_status, 10)
 
         self.get_logger().info(
             f"SLAM orchestrator ready. maps_dir={self.maps_dir}"
@@ -218,11 +222,20 @@ class SlamOrchestratorNode(Node):
             "slam_toolbox/srv/SaveMap",
             f"{{name: {{data: '{target_base}'}}}}",
         )
+        ok_pgm = ok_pgm and self._static_map_files_exist(target_base)
+        if not ok_pgm:
+            self.get_logger().warning(
+                "slam_toolbox static map save incomplete; "
+                "trying nav2 map_saver_cli fallback"
+            )
+            ok_pgm = self._save_static_map_via_cli(target_base)
+            ok_pgm = ok_pgm and self._static_map_files_exist(target_base)
         ok_pose = self._call_service_subprocess(
             "/slam_toolbox/serialize_map",
             "slam_toolbox/srv/SerializePoseGraph",
             f"{{filename: '{target_base}'}}",
         )
+        ok_pose = ok_pose and self._posegraph_files_exist(target_base)
 
         success = ok_pgm and ok_pose
         response.success = success
@@ -244,7 +257,7 @@ class SlamOrchestratorNode(Node):
 
         # slam_toolbox expects the base path WITHOUT file suffix. The UI lets
         # the operator pick any saved-map companion file.
-        path = _map_base_path(path)
+        path = _map_base_path(path).resolve(strict=False)
         # Verify the .posegraph + .data pair exists.
         pose_file = path.with_suffix(".posegraph")
         data_file = path.with_suffix(".data")
@@ -257,6 +270,16 @@ class SlamOrchestratorNode(Node):
             return response
 
         with self._lock:
+            if self._is_current_localization_map(path):
+                response.success = True
+                response.detail = f"already loaded {path}"
+                self.get_logger().info(response.detail)
+                return response
+            if self._task_is_active():
+                response.success = False
+                response.detail = "navigation task active; skip load_map"
+                self.get_logger().warning(response.detail)
+                return response
             self._kill_running(timeout=4.0)
             wheel_reset_ok = self._call_trigger("/wheel_reset_odom")
             ekf_reset_ok = self._reset_ekf_pose()
@@ -269,6 +292,7 @@ class SlamOrchestratorNode(Node):
                     ),
                     mode="localization",
                 )
+                self._loaded_map_base = path
             except Exception as exc:
                 response.success = False
                 response.detail = f"failed to spawn localization node: {exc}"
@@ -283,6 +307,70 @@ class SlamOrchestratorNode(Node):
         response.detail = f"loaded {path}{reset_suffix}"
         self.get_logger().info(f"Localization mode loaded {path}{reset_suffix}")
         return response
+
+    def _on_task_status(self, msg: TaskStatus) -> None:
+        self._task_state = msg.state
+
+    def _task_is_active(self) -> bool:
+        return self._task_state in (
+            TaskStatus.STATE_RUNNING,
+            TaskStatus.STATE_PAUSED,
+        )
+
+    def _is_current_localization_map(self, path: Path) -> bool:
+        return (
+            self._is_running()
+            and self._mode == "localization"
+            and self._loaded_map_base == path
+        )
+
+    def _static_map_files_exist(self, base_path: Path) -> bool:
+        return self._companion_file_exists(base_path.with_suffix(".yaml")) and (
+            self._companion_file_exists(base_path.with_suffix(".pgm"))
+        )
+
+    def _posegraph_files_exist(self, base_path: Path) -> bool:
+        return self._companion_file_exists(base_path.with_suffix(".posegraph")) and (
+            self._companion_file_exists(base_path.with_suffix(".data"))
+        )
+
+    def _companion_file_exists(self, path: Path) -> bool:
+        try:
+            return path.is_file() and path.stat().st_size > 0
+        except OSError:
+            return False
+
+    def _save_static_map_via_cli(self, target_base: Path) -> bool:
+        try:
+            result = subprocess.run(
+                [
+                    "ros2",
+                    "run",
+                    "nav2_map_server",
+                    "map_saver_cli",
+                    "-f",
+                    str(target_base),
+                    "--ros-args",
+                    "-p",
+                    "map_subscribe_transient_local:=true",
+                    "-p",
+                    "save_map_timeout:=10.0",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15.0,
+            )
+        except subprocess.TimeoutExpired:
+            self.get_logger().warning("map_saver_cli fallback timed out")
+            return False
+        if result.returncode != 0:
+            self.get_logger().warning(
+                "map_saver_cli fallback failed: "
+                f"rc={result.returncode} stderr={result.stderr.strip()[:200]}"
+            )
+            return False
+        self.get_logger().info("map_saver_cli fallback saved static map")
+        return True
 
     # ---------- Process management ---------------------------------------
 
@@ -330,6 +418,7 @@ class SlamOrchestratorNode(Node):
                 self._proc = None
                 self._proc_log = None
                 self._mode = None
+                self._loaded_map_base = None
         try:
             log_fh.write(f"==== exit rc={rc} expected_stop={expected_stop} ====\n".encode("utf-8"))
             log_fh.close()
@@ -370,6 +459,7 @@ class SlamOrchestratorNode(Node):
                 self.get_logger().error("slam process refused to die")
         self._proc = None
         self._mode = None
+        self._loaded_map_base = None
 
     def _call_trigger(self, service: str, *, timeout: float = 4.0) -> bool:
         """Best-effort std_srvs/Trigger call. Returns True if acknowledged."""

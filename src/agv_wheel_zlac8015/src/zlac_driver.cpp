@@ -109,8 +109,19 @@ bool ZlacDriver::setWheelVelocities(double v_left_mps, double v_right_mps) {
     int rpm_r = rpmFromMps(v_right_mps, cfg_.wheel_radius_m, cfg_.gear_ratio);
     if (cfg_.left_invert)  rpm_l = -rpm_l;
     if (cfg_.right_invert) rpm_r = -rpm_r;
-    rpm_l = std::clamp(rpm_l, -cfg_.max_rpm, cfg_.max_rpm);
-    rpm_r = std::clamp(rpm_r, -cfg_.max_rpm, cfg_.max_rpm);
+    const int unclamped_l = rpm_l;
+    const int unclamped_r = rpm_r;
+    rpm_l = std::clamp(unclamped_l, -cfg_.max_rpm, cfg_.max_rpm);
+    rpm_r = std::clamp(unclamped_r, -cfg_.max_rpm, cfg_.max_rpm);
+
+    state_.target_left_mps = v_left_mps;
+    state_.target_right_mps = v_right_mps;
+    state_.unclamped_left_rpm = unclamped_l;
+    state_.unclamped_right_rpm = unclamped_r;
+    state_.target_left_rpm = rpm_l;
+    state_.target_right_rpm = rpm_r;
+    state_.clamped_left = (rpm_l != unclamped_l);
+    state_.clamped_right = (rpm_r != unclamped_r);
 
     // Write left+right in a single multi-write so the drive sees them atomically.
     std::vector<uint16_t> v{
@@ -123,6 +134,8 @@ bool ZlacDriver::setWheelVelocities(double v_left_mps, double v_right_mps) {
 bool ZlacDriver::setCmdVel(double v_mps, double omega_rps) {
     v_mps     = std::clamp(v_mps,     -cfg_.max_v_mps,     cfg_.max_v_mps);
     omega_rps = std::clamp(omega_rps, -cfg_.max_omega_rps, cfg_.max_omega_rps);
+    state_.cmd_v_mps = v_mps;
+    state_.cmd_omega_rps = omega_rps;
     double half_b = cfg_.wheel_base_m * 0.5;
     double v_l = v_mps - omega_rps * half_b;
     double v_r = v_mps + omega_rps * half_b;

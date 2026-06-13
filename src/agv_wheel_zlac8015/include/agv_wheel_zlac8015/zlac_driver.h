@@ -93,6 +93,16 @@ struct DriverState {
     double v_right_mps  = 0.0;
     double v_mps        = 0.0;        // robot linear vel
     double omega_rps    = 0.0;        // robot angular vel
+    double cmd_v_mps    = 0.0;        // latest clamped cmd_vel linear target
+    double cmd_omega_rps = 0.0;       // latest clamped cmd_vel angular target
+    double target_left_mps  = 0.0;    // latest wheel target before RPM clamp
+    double target_right_mps = 0.0;
+    int    target_left_rpm  = 0;      // actual signed RPM sent to drive
+    int    target_right_rpm = 0;
+    int    unclamped_left_rpm  = 0;   // signed RPM before max_rpm clamp
+    int    unclamped_right_rpm = 0;
+    bool   clamped_left  = false;
+    bool   clamped_right = false;
     int64_t pos_left_counts  = 0;
     int64_t pos_right_counts = 0;
     double  bus_voltage_v    = 0.0;

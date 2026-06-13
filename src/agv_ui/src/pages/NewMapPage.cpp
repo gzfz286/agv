@@ -118,6 +118,8 @@ NewMapPage::NewMapPage(RosBridge* bridge, QWidget* parent)
                 this, &NewMapPage::onMappingStartResult);
         connect(bridge_, &RosBridge::mappingStopResult,
                 this, &NewMapPage::onMappingStopResult);
+        connect(bridge_, &RosBridge::mapSaveResult,
+                this, &NewMapPage::onMapSaveResult);
     }
     mapping_request_timeout_ = new QTimer(this);
     mapping_request_timeout_->setSingleShot(true);
@@ -258,10 +260,11 @@ void NewMapPage::onMappingRequestTimeout() {
 
 void NewMapPage::updateControlState() {
     const bool has_map = !editing_data_.map_id.isEmpty();
-    if (start_btn_) start_btn_->setEnabled(!mapping_request_pending_ && !mapping_active_);
-    if (stop_btn_) stop_btn_->setEnabled(!mapping_request_pending_ && mapping_active_);
-    if (add_point_btn_) add_point_btn_->setEnabled(!mapping_request_pending_ && has_map);
-    if (save_btn_) save_btn_->setEnabled(!mapping_request_pending_ && has_map);
+    const bool idle = !mapping_request_pending_ && !map_save_pending_;
+    if (start_btn_) start_btn_->setEnabled(idle && !mapping_active_);
+    if (stop_btn_) stop_btn_->setEnabled(idle && mapping_active_);
+    if (add_point_btn_) add_point_btn_->setEnabled(idle && has_map);
+    if (save_btn_) save_btn_->setEnabled(idle && has_map);
 }
 
 void NewMapPage::addNavigationPoint() {
@@ -310,13 +313,29 @@ void NewMapPage::saveMap() {
 
     QString error;
     if (saveNavigationData(editing_nav_path_, editing_data_, &error)) {
-        setStatus(QString::fromUtf8("已保存导航点"), kSuccess.name());
+        map_save_pending_ = true;
+        setStatus(QString::fromUtf8("保存地图中..."), kAccent.name());
         refreshSummary();
-        if (bridge_) bridge_->requestSaveMap(name);
-        emit mapSaved();
+        if (bridge_) {
+            bridge_->requestSaveMap(name);
+        } else {
+            onMapSaveResult(false, QString::fromUtf8("ROS 未连接"));
+        }
     } else {
         setStatus(QString::fromUtf8("保存导航点失败: %1").arg(error), kDanger.name());
     }
+}
+
+void NewMapPage::onMapSaveResult(bool success, const QString& saved_path) {
+    if (!map_save_pending_) return;
+    map_save_pending_ = false;
+    if (success) {
+        setStatus(QString::fromUtf8("地图已保存: %1").arg(saved_path), kSuccess.name());
+        emit mapSaved();
+    } else {
+        setStatus(QString::fromUtf8("保存地图失败，请重试"), kDanger.name());
+    }
+    refreshSummary();
 }
 
 } // namespace agv::ui

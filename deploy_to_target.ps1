@@ -6,7 +6,8 @@ param(
     [switch]$Clean,
     [switch]$Systemd,
     [switch]$NoBuild,
-    [switch]$SkipUpload
+    [switch]$SkipUpload,
+    [switch]$WipeRemote
 )
 $ErrorActionPreference = "Stop"
 function Info($m){Write-Host "==> $m" -ForegroundColor Cyan}
@@ -38,12 +39,22 @@ if ($Clean)   { $flags += "--clean" }
 if ($Systemd) { $flags += "--systemd" }
 if ($NoBuild) { $flags += "--no-build" }
 $flagStr = $flags -join " "
+$wipeRemoteFlag = if ($WipeRemote) { "1" } else { "0" }
 
 $remoteCmd = @"
 set -e
-mkdir -p ~/$RemoteDir
-cd ~/$RemoteDir
+REMOTE_DIR="$RemoteDir"
+WIPE_REMOTE="$wipeRemoteFlag"
+if [ "`$WIPE_REMOTE" = "1" ] && [ -d ~/"`$REMOTE_DIR" ]; then
+    BACKUP_DIR="`$REMOTE_DIR.backup.`$(date +%Y%m%d_%H%M%S)"
+    mv ~/"`$REMOTE_DIR" ~/"`$BACKUP_DIR"
+    echo "Backed up old workspace to ~/`$BACKUP_DIR"
+fi
+mkdir -p ~/"`$REMOTE_DIR"
+cd ~/"`$REMOTE_DIR"
 unzip -oq ~/$ZipName
+find . -type d -exec chmod u+rwx,go+rx {} +
+find . -type f -exec chmod u+rw,go+r {} +
 chmod +x remote_setup.sh scripts/*.sh 2>/dev/null || true
 ./remote_setup.sh $flagStr
 "@

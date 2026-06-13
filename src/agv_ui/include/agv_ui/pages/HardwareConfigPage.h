@@ -35,6 +35,9 @@ private:
         QSpinBox* tof_full_mm{nullptr};
         QSpinBox* tof_clear_mm{nullptr};
         QSpinBox* stable_samples{nullptr};
+        std::array<QSpinBox*, 7> laser_addr{};
+        std::array<QSpinBox*, 7> laser_present_mm{};
+        std::array<QSpinBox*, 7> laser_clear_mm{};
         std::array<std::array<QSpinBox*, 4>, 2> door_positions{};
         std::array<std::array<QSpinBox*, 4>, 6> slot_positions{};
         struct DoorMotionEditors {
@@ -87,7 +90,7 @@ private:
     DensoCabinEditors denso_;
     std::array<int, 7> laser_addr_cache_{{1, 2, 3, 4, 5, 6, 7}};
     QLabel* mcu_rpc_status_label_{nullptr};
-    std::array<QLabel*, 4> tof_distance_labels_{};
+    std::array<QLabel*, 7> tof_distance_labels_{};
     QList<QJsonObject> pending_save_chunks_;
     int pending_save_chunk_total_{0};
     QString pending_rpc_action_;

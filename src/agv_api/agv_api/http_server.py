@@ -4,11 +4,17 @@ import dataclasses
 import http.server
 import json
 import threading
+from typing import Protocol
 import urllib.parse
 
 from .cabin_state import CabinStateStore
 from .models import ApiError, error_response, ok_response
 from .task_store import TaskStore
+
+
+class TaskExecutor(Protocol):
+    def start_task(self, payload: dict, created: dict, *, map_id: str, cabins: CabinStateStore) -> dict:
+        ...
 
 
 @dataclasses.dataclass
@@ -28,6 +34,7 @@ class ApiContext:
     laser_ready: bool = False
     door_open: bool = False
     tray_in_position: bool = False
+    task_executor: TaskExecutor | None = None
 
 
 def vehicle_status(ctx: ApiContext) -> dict:
@@ -114,7 +121,25 @@ def _dispatch(method: str, path: str, body: dict, ctx: ApiContext) -> tuple[int,
         return 200, ok_response(vehicle_status(ctx))
 
     if method == "POST" and path == "/api/v1/agv/tasks":
-        return 200, ok_response(ctx.tasks.create_task(body), "task created")
+        created = ctx.tasks.create_task(body)
+        if ctx.task_executor is None:
+            return 200, ok_response(created, "task created")
+        try:
+            execution = ctx.task_executor.start_task(
+                body,
+                created,
+                map_id=ctx.map_id,
+                cabins=ctx.cabins,
+            )
+        except ApiError as exc:
+            try:
+                ctx.tasks.stop(created["taskId"], reason=exc.message)
+            except ApiError:
+                pass
+            raise
+        created.update(ctx.tasks.start_task(created["taskId"]))
+        created["execution"] = execution
+        return 200, ok_response(created, "task started")
 
     if method == "POST" and path == "/api/v1/agv/task/pause":
         return 200, ok_response(ctx.tasks.pause(str(body.get("taskId", ""))), "task paused")

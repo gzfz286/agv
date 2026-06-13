@@ -47,7 +47,7 @@ class HardwareHealthNode(Node):
             "wheel": float(self.declare_parameter("wheel_timeout_s", 0.70).value),
             "imu": float(self.declare_parameter("imu_timeout_s", 0.70).value),
             "lidar": float(self.declare_parameter("lidar_timeout_s", 1.00).value),
-            "mcu": float(self.declare_parameter("mcu_timeout_s", 0.70).value),
+            "mcu": float(self.declare_parameter("mcu_timeout_s", 2.50).value),
             "tof": float(self.declare_parameter("tof_timeout_s", 0.50).value),
             "battery": float(self.declare_parameter("battery_timeout_s", 3.00).value),
         }

@@ -36,3 +36,9 @@ nav_diagnostics:
 
     expected_tf_static_publishers: 4
     costmap_blocked_cost_min: 253
+
+    angular_sign_epsilon_rad_s: 0.04
+    angular_actual_epsilon_rad_s: 0.08
+    angular_flip_storm_count: 6
+    angular_flip_storm_window_s: 20.0
+    angular_sign_mismatch_duration_s: 0.8

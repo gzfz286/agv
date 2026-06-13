@@ -52,9 +52,15 @@ def test_diagnostics_source_records_required_topics_and_flags():
         "/goal_pose",
         "/plan",
         "/cmd_vel_nav",
+        "/cmd_vel_depth_avoid",
         "/cmd_vel_motion_policy",
+        "/cmd_vel_tof_guard",
         "/cmd_vel_safe",
         "/cmd_vel",
+        "/depth_nav_avoidance/status",
+        "/motion_policy/status",
+        "/tof_safety_guard/status",
+        "/safety_velocity_arbiter/status",
         "/odom",
         "/odom/wheel",
         "/imu/data",
@@ -76,9 +82,50 @@ def test_diagnostics_source_records_required_topics_and_flags():
         "DUPLICATE_NODE",
         "DUPLICATE_TF_STATIC",
         "COSTMAP_BLOCKED",
+        "ANGULAR_SIGN_FLIP_STORM",
+        "CMD_ODOM_ANGULAR_SIGN_MISMATCH",
+        "CMD_IMU_ANGULAR_SIGN_MISMATCH",
     ]
     for flag in flags:
         assert flag in source
+
+
+def test_diagnostics_source_records_velocity_chain_and_wheel_targets():
+    source = _text(SOURCE)
+
+    required = [
+        "cmd_vel_depth_avoid",
+        "cmd_vel_tof_guard",
+        "depth_nav_status",
+        "motion_policy_status",
+        "tof_safety_status",
+        "safety_arbiter_status",
+        "velocity_chain",
+        "angular_diagnostics",
+        "cmd_nav_to_cmd_sign_changed",
+        "cmd_to_odom_sign_mismatch",
+        "cmd_to_imu_sign_mismatch",
+        "cmd_vel_nav_flip_count",
+        "cmd_vel_flip_count",
+        "target_left_mps",
+        "target_right_mps",
+        "target_left_rpm",
+        "target_right_rpm",
+        "clamped_left",
+        "clamped_right",
+        "_diagnostic_array_dict",
+        "_json_status_dict",
+    ]
+    for item in required:
+        assert item in source
+
+
+def test_diagnostics_source_handles_ros_byte_level_fields():
+    source = _text(SOURCE)
+
+    assert "def _ros_int" in source
+    assert "int.from_bytes" in source
+    assert '"level": self._ros_int(status.level)' in source
 
 
 def test_diagnostics_defaults_to_production_and_switches_debug_collection():

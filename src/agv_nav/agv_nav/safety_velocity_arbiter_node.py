@@ -47,9 +47,9 @@ class SafetyVelocityArbiterNode(Node):
 
     def _read_config(self) -> SafetyArbiterConfig:
         return SafetyArbiterConfig(
-            safety_timeout_s=float(self.declare_parameter("safety_timeout_s", 0.50).value),
+            safety_timeout_s=float(self.declare_parameter("safety_timeout_s", 1.50).value),
             hardware_health_timeout_s=float(
-                self.declare_parameter("hardware_health_timeout_s", 1.00).value
+                self.declare_parameter("hardware_health_timeout_s", 1.50).value
             ),
             fail_closed_on_safety_stale=bool(
                 self.declare_parameter("fail_closed_on_safety_stale", True).value

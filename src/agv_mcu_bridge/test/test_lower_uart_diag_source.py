@@ -102,6 +102,30 @@ def test_lower_protocol_exposes_configured_xyz_axis_jog_rpc():
         assert token in text
 
 
+def test_lower_xyz_absolute_moves_use_configured_manual_jog_speed():
+    header = read("source/denso_cabin.h")
+    denso = read("source/denso_cabin.c")
+    protocol = read("source/protocol.c")
+
+    for token in [
+        "void DensoCabin_SetXyzMoveSpeeds(const INT32U speeds[DENSO_XYZ_AXIS_COUNT]);",
+        "static INT32U denso_xyz_move_speed[DENSO_XYZ_AXIS_COUNT]",
+        "DensoCabin_XyzMoveSpeed(axis)",
+        "#define DENSO_XYZ_MOVE_SPEED_DEFAULT 240000UL",
+        "#define DENSO_XYZ_MOVE_SPEED_MAX 240000UL",
+        "#define PROTOCOL_MD2865_MAX_SPEED_RAW 240000UL",
+        "MD2865_REG_TARGET_SPEED",
+        "DensoCabin_SetXyzMoveSpeeds(agv_hw_cfg.xyz_jog_speed);",
+    ]:
+        assert token in header or token in denso or token in protocol
+
+    run_abs = denso.split("static INT8U DensoCabin_Md2865RunAbsNow", 1)[1].split(
+        "static INT8U DensoCabin_Md2865SetCurrentPosition", 1)[0]
+    assert "MD2865_REG_TARGET_SPEED" in run_abs
+    assert "MD2865_REG_RUN_ABS_POS_NOW" in run_abs
+    assert run_abs.index("MD2865_REG_TARGET_SPEED") < run_abs.index("MD2865_REG_RUN_ABS_POS_NOW")
+
+
 def test_lower_xyz_home_auto_enables_denso_runtime_hardware_gate():
     text = read("source/protocol.c")
 

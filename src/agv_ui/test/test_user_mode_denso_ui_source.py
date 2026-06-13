@@ -71,8 +71,8 @@ def test_denso_manual_and_settings_survive_operator_ui_merge():
         'sendDensoDoorJog(1, "jog_forward")',
         'sendDensoDoorJog(1, "jog_reverse")',
         'sendDensoDoorJog(1, "jog_stop")',
-        'sendDensoRpc("xyz", "home"',
-        'sendDensoRpc("xyz", "move_slot"',
+        'sendDensoRpcAfterHardwareEnabled("xyz", "home"',
+        'sendDensoRpcAfterHardwareEnabled("xyz", "move_slot"',
         'sendDensoRpc("slot", "roll"',
         'sendDensoRpc("slot", "stop"',
     ):

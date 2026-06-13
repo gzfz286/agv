@@ -15,7 +15,13 @@ std_srvs = types.ModuleType("std_srvs")
 std_srvs.srv = types.ModuleType("std_srvs.srv")
 std_srvs.srv.Trigger = object
 agv_msgs = types.ModuleType("agv_msgs")
+agv_msgs.msg = types.ModuleType("agv_msgs.msg")
 agv_msgs.srv = types.ModuleType("agv_msgs.srv")
+agv_msgs.msg.TaskStatus = types.SimpleNamespace(
+    STATE_IDLE=0,
+    STATE_RUNNING=1,
+    STATE_PAUSED=2,
+)
 agv_msgs.srv.LoadMap = object
 agv_msgs.srv.SaveMap = object
 
@@ -25,6 +31,7 @@ sys.modules.setdefault("rclpy.node", rclpy.node)
 sys.modules.setdefault("std_srvs", std_srvs)
 sys.modules.setdefault("std_srvs.srv", std_srvs.srv)
 sys.modules.setdefault("agv_msgs", agv_msgs)
+sys.modules.setdefault("agv_msgs.msg", agv_msgs.msg)
 sys.modules.setdefault("agv_msgs.srv", agv_msgs.srv)
 
 from agv_slam.slam_orchestrator_node import _map_base_path  # noqa: E402

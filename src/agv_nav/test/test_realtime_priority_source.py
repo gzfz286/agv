@@ -36,7 +36,7 @@ def test_full_launch_passes_realtime_priority_to_mcu_bridge():
     section = source[source.index("FindPackageShare('agv_mcu_bridge')"):]
     section = section.split("condition=IfCondition(real_mcu_eff)", 1)[0]
 
-    assert "launch_arguments={'realtime_priority': realtime_priority}.items()" in section
+    assert "'realtime_priority': realtime_priority" in section
 
 
 def test_ekf_and_nav_control_chain_stay_below_network_irq_threads():
@@ -51,6 +51,8 @@ def test_ekf_and_nav_control_chain_stay_below_network_irq_threads():
     assert "NAV_CONTROL_PRIORITY_PREFIX" in nav
     assert "chrt -r 40" in nav
     assert "chrt -r 80" not in nav
+    assert "DeclareLaunchArgument('realtime_priority'" in nav
+    assert "nav_control_prefix = PythonExpression" in nav
     for executable in (
         "depth_nav_avoidance_node",
         "tof_safety_guard_node",
@@ -58,7 +60,7 @@ def test_ekf_and_nav_control_chain_stay_below_network_irq_threads():
         "velocity_smoother",
     ):
         section = nav[nav.index(f"executable='{executable}'"):]
-        assert "prefix=NAV_CONTROL_PRIORITY_PREFIX" in section.split("Node(", 1)[0]
+        assert "prefix=nav_control_prefix" in section.split("Node(", 1)[0]
 
 
 def test_nav_planning_is_prioritized_and_diagnostics_are_deprioritized():

@@ -36,10 +36,42 @@ def test_safety_velocity_arbiter_console_script_and_params_are_registered():
 
     assert "safety_velocity_arbiter_node = agv_nav.safety_velocity_arbiter_node:main" in setup
     assert "safety_velocity_arbiter_node:" in params
-    assert "safety_timeout_s: 0.50" in params
-    assert "hardware_health_timeout_s: 1.00" in params
+    assert "safety_timeout_s: 1.50" in params
+    assert "hardware_health_timeout_s: 1.50" in params
     assert "fail_closed_on_safety_stale: true" in params
     assert "fail_closed_on_health_stale: true" in params
+
+
+def test_safety_arbiter_timeout_covers_default_mcu_safety_rate():
+    params = PARAMS.read_text(encoding="utf-8")
+
+    assert "status_publish_rate_hz\", 1.0" in (
+        PKG.parents[0]
+        / "agv_mcu_bridge"
+        / "agv_mcu_bridge"
+        / "mcu_bridge_node.py"
+    ).read_text(encoding="utf-8")
+    assert "safety_timeout_s: 1.50" in params
+    assert "hardware_health_timeout_s: 1.50" in params
+
+
+def test_safety_stale_launch_overrides_apply_to_arbiter():
+    text = LAUNCH.read_text(encoding="utf-8")
+    motion_block = text[
+        text.index("executable='motion_policy_node'") : text.index(
+            "executable='safety_velocity_arbiter_node'"
+        )
+    ]
+    arbiter_block = text[
+        text.index("executable='safety_velocity_arbiter_node'") : text.index(
+            "executable='controller_server'"
+        )
+    ]
+
+    assert "safety_fail_closed_on_safety_stale_param" not in motion_block
+    assert "safety_fail_closed_on_health_stale_param" not in motion_block
+    assert "'fail_closed_on_safety_stale': safety_fail_closed_on_safety_stale_param" in arbiter_block
+    assert "'fail_closed_on_health_stale': safety_fail_closed_on_health_stale_param" in arbiter_block
 
 
 def test_motion_policy_console_script_and_params_are_registered():

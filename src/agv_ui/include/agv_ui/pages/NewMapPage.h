@@ -29,6 +29,7 @@ private slots:
     void onMappingStartResult(bool success, const QString& message);
     void onMappingStopResult(bool success, const QString& message);
     void onMappingRequestTimeout();
+    void onMapSaveResult(bool success, const QString& saved_path);
 
 private:
     QString mapsDir() const;
@@ -52,6 +53,7 @@ private:
     QTimer* mapping_request_timeout_{nullptr};
     bool mapping_active_{false};
     bool mapping_request_pending_{false};
+    bool map_save_pending_{false};
 };
 
 } // namespace agv::ui

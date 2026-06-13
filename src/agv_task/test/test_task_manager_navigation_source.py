@@ -36,6 +36,27 @@ def test_wheels_are_released_whenever_task_is_not_actively_navigating():
     assert "finishTask(TS::STATE_CANCELLED" in source
 
 
+def test_task_manager_starts_and_waits_for_nav_stack_before_goal():
+    source = SOURCE.read_text(encoding="utf-8")
+
+    assert '#include "std_srvs/srv/trigger.hpp"' in source
+    assert 'declare_parameter<double>("start_navigation_timeout_sec", 25.0)' in source
+    assert re.search(
+        r"create_client<std_srvs::srv::Trigger>\(\s*\"start_navigation\"",
+        source,
+        re.S,
+    )
+    assert "bool ensureNavigationStackReady()" in source
+
+    send_body = source.split("void sendNavGoal", 1)[1].split(
+        "\n    void failNavRetryOrAbort", 1
+    )[0]
+    assert "ensureNavigationStackReady()" in send_body
+    assert send_body.index("ensureNavigationStackReady()") < send_body.index(
+        "wait_for_action_server"
+    )
+
+
 def test_task_manager_aligns_absolute_yaw_before_arrival_actions():
     source = SOURCE.read_text(encoding="utf-8")
 

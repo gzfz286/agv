@@ -6,6 +6,7 @@ class QLabel;
 class QString;
 
 namespace agv::ui {
+class ApiDebugPage;
 class HardwareConfigPage;
 class MapEditorPage;
 class NewMapPage;
@@ -45,6 +46,7 @@ private:
     void onDiagnosticsModeSetResult(bool success, const QString& message);
 
     RosBridge* bridge_;
+    ApiDebugPage* api_debug_page_{nullptr};
     HardwareConfigPage* hardware_page_{nullptr};
     MapEditorPage* map_editor_{nullptr};
     NewMapPage* new_map_page_{nullptr};

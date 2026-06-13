@@ -10,6 +10,7 @@ namespace agv::ui {
 namespace {
 
 QString suffixFor(const QString& file_name) {
+    if (file_name.endsWith(".semantic.yaml", Qt::CaseInsensitive)) return {};
     if (file_name.endsWith(".nav.yaml", Qt::CaseInsensitive)) return ".nav.yaml";
     if (file_name.endsWith(".posegraph", Qt::CaseInsensitive)) return ".posegraph";
     if (file_name.endsWith(".data", Qt::CaseInsensitive)) return ".data";
@@ -41,6 +42,13 @@ QDateTime preferredModifiedTime(const MapLibraryEntry& entry) {
         return QFileInfo(entry.nav_yaml_path).lastModified();
     }
     return {};
+}
+
+bool isCompleteNavigationMap(const MapLibraryEntry& entry) {
+    return !entry.posegraph_path.isEmpty() &&
+           !entry.data_path.isEmpty() &&
+           !entry.yaml_path.isEmpty() &&
+           !entry.pgm_path.isEmpty();
 }
 
 }  // namespace
@@ -89,14 +97,25 @@ QVector<MapLibraryEntry> scanMapLibrary(const QString& maps_dir) {
 
 std::optional<MapLibraryEntry> newestMap(const QVector<MapLibraryEntry>& maps) {
     if (maps.empty()) return std::nullopt;
-    MapLibraryEntry best = maps.front();
+    const MapLibraryEntry* best = nullptr;
     for (const auto& entry : maps) {
-        if (!best.modified_at.isValid() ||
-            (entry.modified_at.isValid() && entry.modified_at > best.modified_at)) {
-            best = entry;
+        if (!isCompleteNavigationMap(entry)) continue;
+        if (best == nullptr ||
+            !best->modified_at.isValid() ||
+            (entry.modified_at.isValid() && entry.modified_at > best->modified_at)) {
+            best = &entry;
         }
     }
-    return best;
+    if (best != nullptr) return *best;
+
+    MapLibraryEntry fallback = maps.front();
+    for (const auto& entry : maps) {
+        if (!fallback.modified_at.isValid() ||
+            (entry.modified_at.isValid() && entry.modified_at > fallback.modified_at)) {
+            fallback = entry;
+        }
+    }
+    return fallback;
 }
 
 QImage loadMapThumbnail(const MapLibraryEntry& entry, int max_side_px) {

@@ -29,6 +29,21 @@ class Timed:
     t: float
 
 
+WHEEL_DIAGNOSTIC_KEYS = (
+    "cmd_v_mps",
+    "cmd_omega_rps",
+    "target_left_mps",
+    "target_right_mps",
+    "target_left_rpm",
+    "target_right_rpm",
+    "unclamped_left_rpm",
+    "unclamped_right_rpm",
+    "clamped_left",
+    "clamped_right",
+    "max_rpm",
+)
+
+
 def yaw_from_quat(q: Any) -> float:
     siny = 2.0 * (q.w * q.z + q.x * q.y)
     cosy = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
@@ -91,9 +106,15 @@ class NavDiagnosticsNode(Node):
         self.goal_flag_counts: Counter[str] = Counter()
         self.plan: Timed | None = None
         self.cmd_vel_nav: Timed | None = None
+        self.cmd_vel_depth_avoid: Timed | None = None
         self.cmd_vel_motion_policy: Timed | None = None
+        self.cmd_vel_tof_guard: Timed | None = None
         self.cmd_vel_safe: Timed | None = None
         self.cmd_vel: Timed | None = None
+        self.depth_nav_status: Timed | None = None
+        self.motion_policy_status: Timed | None = None
+        self.tof_safety_status: Timed | None = None
+        self.safety_arbiter_status: Timed | None = None
         self.odom: Timed | None = None
         self.odom_wheel: Timed | None = None
         self.imu: Timed | None = None
@@ -118,6 +139,20 @@ class NavDiagnosticsNode(Node):
         self.last_summary_t = 0.0
         self.last_graph_t = 0.0
         self._last_sample_t = 0.0
+        self._reset_angular_state()
+
+    def _reset_angular_state(self) -> None:
+        self.angular_sign_state: dict[str, dict[str, Any]] = {}
+        self.angular_flip_times: dict[str, deque[float]] = {
+            "cmd_vel_nav": deque(maxlen=200),
+            "cmd_vel": deque(maxlen=200),
+        }
+        self.angular_sign_mismatch_start: dict[str, float | None] = {
+            "cmd_odom": None,
+            "cmd_imu": None,
+        }
+        self.angular_sign_mismatch_samples: Counter[str] = Counter()
+        self.angular_chain_sign_change_samples = 0
 
     def _declare_params(self) -> None:
         defaults: dict[str, Any] = {
@@ -151,6 +186,11 @@ class NavDiagnosticsNode(Node):
             "replan_storm_min_hz": 3.0,
             "expected_tf_static_publishers": 4,
             "costmap_blocked_cost_min": 253,
+            "angular_sign_epsilon_rad_s": 0.04,
+            "angular_actual_epsilon_rad_s": 0.08,
+            "angular_flip_storm_count": 6,
+            "angular_flip_storm_window_s": 20.0,
+            "angular_sign_mismatch_duration_s": 0.8,
         }
         for name, value in defaults.items():
             self.declare_parameter(name, value)
@@ -298,9 +338,15 @@ class NavDiagnosticsNode(Node):
             self.create_subscription(PoseStamped, "/goal_pose", self._on_goal, latched),
             self.create_subscription(NavPath, "/plan", self._on_plan, 10),
             self.create_subscription(Twist, "/cmd_vel_nav", self._cb("cmd_vel_nav"), 10),
+            self.create_subscription(Twist, "/cmd_vel_depth_avoid", self._cb("cmd_vel_depth_avoid"), 10),
             self.create_subscription(Twist, "/cmd_vel_motion_policy", self._cb("cmd_vel_motion_policy"), 10),
+            self.create_subscription(Twist, "/cmd_vel_tof_guard", self._cb("cmd_vel_tof_guard"), 10),
             self.create_subscription(Twist, "/cmd_vel_safe", self._cb("cmd_vel_safe"), 10),
             self.create_subscription(Twist, "/cmd_vel", self._cb("cmd_vel"), 10),
+            self.create_subscription(String, "/depth_nav_avoidance/status", self._cb("depth_nav_status"), 10),
+            self.create_subscription(String, "/motion_policy/status", self._cb("motion_policy_status"), 10),
+            self.create_subscription(String, "/tof_safety_guard/status", self._cb("tof_safety_status"), 10),
+            self.create_subscription(String, "/safety_velocity_arbiter/status", self._cb("safety_arbiter_status"), 10),
             self.create_subscription(Odometry, "/odom", self._cb("odom"), 20),
             self.create_subscription(Odometry, "/odom/wheel", self._cb("odom_wheel"), 20),
             self.create_subscription(Imu, "/imu/data", self._cb("imu"), sensor),
@@ -329,7 +375,17 @@ class NavDiagnosticsNode(Node):
             self.rotate_start = None
             self.cmd_mismatch_start = None
             self.yaw_mismatch_start = None
-            for flag in ("ROTATE_LOOP", "REPLAN_STORM", "CMD_ODOM_MISMATCH", "ODOM_IMU_YAW_MISMATCH", "COSTMAP_BLOCKED"):
+            self._reset_angular_state()
+            for flag in (
+                "ROTATE_LOOP",
+                "REPLAN_STORM",
+                "CMD_ODOM_MISMATCH",
+                "ODOM_IMU_YAW_MISMATCH",
+                "COSTMAP_BLOCKED",
+                "ANGULAR_SIGN_FLIP_STORM",
+                "CMD_ODOM_ANGULAR_SIGN_MISMATCH",
+                "CMD_IMU_ANGULAR_SIGN_MISMATCH",
+            ):
                 self._clear_flag(flag)
         self.goal = Timed(msg, now)
 
@@ -405,14 +461,23 @@ class NavDiagnosticsNode(Node):
             sample["goal_elapsed_s"] = max(0.0, now - self.goal_started_t)
         self._add_cached(sample, "goal", self.goal, self._goal_dict, now)
         self._add_cached(sample, "cmd_vel_nav", self.cmd_vel_nav, self._twist_dict, now)
+        self._add_cached(sample, "cmd_vel_depth_avoid", self.cmd_vel_depth_avoid, self._twist_dict, now)
         self._add_cached(sample, "cmd_vel_motion_policy", self.cmd_vel_motion_policy, self._twist_dict, now)
+        self._add_cached(sample, "cmd_vel_tof_guard", self.cmd_vel_tof_guard, self._twist_dict, now)
         self._add_cached(sample, "cmd_vel_safe", self.cmd_vel_safe, self._twist_dict, now)
         self._add_cached(sample, "cmd_vel", self.cmd_vel, self._twist_dict, now)
+        self._add_cached(sample, "depth_nav_status", self.depth_nav_status, self._json_status_dict, now)
+        self._add_cached(sample, "motion_policy_status", self.motion_policy_status, self._json_status_dict, now)
+        self._add_cached(sample, "tof_safety_status", self.tof_safety_status, self._json_status_dict, now)
+        self._add_cached(sample, "safety_arbiter_status", self.safety_arbiter_status, self._json_status_dict, now)
         self._add_cached(sample, "odom", self.odom, self._odom_dict, now)
         self._add_cached(sample, "odom_wheel", self.odom_wheel, self._odom_dict, now)
         self._add_cached(sample, "imu", self.imu, self._imu_dict, now)
         self._add_cached(sample, "plan", self.plan, self._plan_dict, now)
         self._add_cached(sample, "nav_status", self.nav_status, self._status_dict, now)
+        self._add_cached(sample, "diag_zlac", self.diag_zlac, self._diagnostic_array_dict, now)
+        sample["velocity_chain"] = self._velocity_chain_dict(sample)
+        sample["angular_diagnostics"] = self._angular_diagnostics(now, sample)
         sample["costmap"] = {
             "local_robot_cost": self._robot_cost(self.local_costmap, pose_odom),
             "global_robot_cost": self._robot_cost(self.global_costmap, pose_map),
@@ -473,6 +538,181 @@ class NavDiagnosticsNode(Node):
     def _status_dict(self, msg: GoalStatusArray) -> dict[str, list[int]]:
         return {"statuses": [int(s.status) for s in msg.status_list]}
 
+    def _json_status_dict(self, msg: String) -> dict[str, Any]:
+        raw = msg.data.strip()
+        if not raw:
+            return {"raw": ""}
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return {"raw": raw}
+        if isinstance(parsed, dict):
+            return {"raw": raw, "data": parsed}
+        return {"raw": raw, "value": parsed}
+
+    def _diagnostic_array_dict(self, msg: DiagnosticArray) -> dict[str, Any]:
+        statuses = []
+        merged_values: dict[str, Any] = {}
+        for status in msg.status:
+            values = {kv.key: self._coerce_diag_value(kv.value) for kv in status.values}
+            statuses.append(
+                {
+                    "name": status.name,
+                    "level": self._ros_int(status.level),
+                    "message": status.message,
+                    "hardware_id": status.hardware_id,
+                    "values": values,
+                }
+            )
+            if status.name == "zlac8015" or not merged_values:
+                merged_values.update(values)
+        wheel_targets = {key: merged_values[key] for key in WHEEL_DIAGNOSTIC_KEYS if key in merged_values}
+        return {
+            "status_count": len(statuses),
+            "statuses": statuses,
+            "values": merged_values,
+            "wheel_targets": wheel_targets,
+        }
+
+    def _ros_int(self, value: Any) -> int:
+        if isinstance(value, (bytes, bytearray)):
+            return int.from_bytes(value, byteorder="little", signed=False)
+        return int(value)
+
+    def _coerce_diag_value(self, value: str) -> Any:
+        text = value.strip()
+        lower = text.lower()
+        if lower == "true":
+            return True
+        if lower == "false":
+            return False
+        try:
+            if all(ch not in text for ch in (".", "e", "E")):
+                return int(text)
+            return float(text)
+        except ValueError:
+            return text
+
+    def _velocity_chain_dict(self, sample: dict[str, Any]) -> dict[str, Any]:
+        names = [
+            "cmd_vel_nav",
+            "cmd_vel_depth_avoid",
+            "cmd_vel_motion_policy",
+            "cmd_vel_tof_guard",
+            "cmd_vel_safe",
+            "cmd_vel",
+        ]
+        stages = []
+        previous: dict[str, Any] | None = None
+        for name in names:
+            cmd = sample.get(name)
+            if not isinstance(cmd, dict):
+                continue
+            stage = {
+                "name": name,
+                "vx": cmd.get("vx", 0.0),
+                "wz": cmd.get("wz", 0.0),
+                "angular_sign": self._angular_sign(cmd.get("wz", 0.0), float(self.angular_sign_epsilon_rad_s)),
+            }
+            if previous is not None:
+                stage["dvx_from_prev"] = stage["vx"] - previous["vx"]
+                stage["dwz_from_prev"] = stage["wz"] - previous["wz"]
+                stage["sign_changed_from_prev"] = (
+                    stage["angular_sign"] != 0
+                    and previous["angular_sign"] != 0
+                    and stage["angular_sign"] != previous["angular_sign"]
+                )
+            stages.append(stage)
+            previous = stage
+        nav_sign = self._cmd_sign(sample.get("cmd_vel_nav"))
+        final_sign = self._cmd_sign(sample.get("cmd_vel"))
+        changed = nav_sign != 0 and final_sign != 0 and nav_sign != final_sign
+        if changed:
+            self.angular_chain_sign_change_samples += 1
+        nav_wz = sample.get("cmd_vel_nav", {}).get("wz", 0.0) if isinstance(sample.get("cmd_vel_nav"), dict) else 0.0
+        final_wz = sample.get("cmd_vel", {}).get("wz", 0.0) if isinstance(sample.get("cmd_vel"), dict) else 0.0
+        return {
+            "stages": stages,
+            "cmd_nav_to_cmd_sign_changed": changed,
+            "cmd_nav_to_cmd_dwz": final_wz - nav_wz,
+            "cmd_nav_to_cmd_sign_changed_samples": self.angular_chain_sign_change_samples,
+        }
+
+    def _angular_diagnostics(self, now: float, sample: dict[str, Any]) -> dict[str, Any]:
+        cmd_nav_sign = self._cmd_sign(sample.get("cmd_vel_nav"))
+        cmd_sign = self._cmd_sign(sample.get("cmd_vel"))
+        odom_sign = self._actual_sign(sample.get("odom"))
+        imu_sign = self._actual_sign(sample.get("imu"))
+        nav_track = self._track_angular_sign("cmd_vel_nav", cmd_nav_sign, now)
+        cmd_track = self._track_angular_sign("cmd_vel", cmd_sign, now)
+        cmd_nav_to_cmd_changed = cmd_nav_sign != 0 and cmd_sign != 0 and cmd_nav_sign != cmd_sign
+        cmd_to_odom_mismatch = cmd_sign != 0 and odom_sign != 0 and cmd_sign != odom_sign
+        cmd_to_imu_mismatch = cmd_sign != 0 and imu_sign != 0 and cmd_sign != imu_sign
+        if cmd_to_odom_mismatch:
+            self.angular_sign_mismatch_samples["cmd_odom"] += 1
+        if cmd_to_imu_mismatch:
+            self.angular_sign_mismatch_samples["cmd_imu"] += 1
+        return {
+            "cmd_vel_nav_sign": cmd_nav_sign,
+            "cmd_vel_sign": cmd_sign,
+            "odom_sign": odom_sign,
+            "imu_sign": imu_sign,
+            "cmd_vel_nav_flip_count": nav_track["flip_count"],
+            "cmd_vel_flip_count": cmd_track["flip_count"],
+            "cmd_vel_nav_sign_dwell_s": nav_track["dwell_s"],
+            "cmd_vel_sign_dwell_s": cmd_track["dwell_s"],
+            "cmd_vel_nav_last_dwell_s": nav_track["last_dwell_s"],
+            "cmd_vel_last_dwell_s": cmd_track["last_dwell_s"],
+            "cmd_nav_to_cmd_sign_changed": cmd_nav_to_cmd_changed,
+            "cmd_to_odom_sign_mismatch": cmd_to_odom_mismatch,
+            "cmd_to_imu_sign_mismatch": cmd_to_imu_mismatch,
+            "cmd_to_odom_sign_mismatch_samples": self.angular_sign_mismatch_samples["cmd_odom"],
+            "cmd_to_imu_sign_mismatch_samples": self.angular_sign_mismatch_samples["cmd_imu"],
+        }
+
+    def _cmd_sign(self, cmd: Any) -> int:
+        if not isinstance(cmd, dict):
+            return 0
+        return self._angular_sign(cmd.get("wz", 0.0), float(self.angular_sign_epsilon_rad_s))
+
+    def _actual_sign(self, data: Any) -> int:
+        if not isinstance(data, dict):
+            return 0
+        return self._angular_sign(data.get("wz", 0.0), float(self.angular_actual_epsilon_rad_s))
+
+    def _angular_sign(self, value: Any, epsilon: float) -> int:
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError):
+            return 0
+        if abs(numeric) < epsilon:
+            return 0
+        return 1 if numeric > 0.0 else -1
+
+    def _track_angular_sign(self, name: str, sign: int, now: float) -> dict[str, float | int]:
+        state = self.angular_sign_state.setdefault(
+            name,
+            {"last_nonzero_sign": 0, "last_nonzero_since": now, "flip_count": 0, "last_dwell_s": 0.0},
+        )
+        previous = int(state["last_nonzero_sign"])
+        if sign != 0:
+            if previous == 0:
+                state["last_nonzero_sign"] = sign
+                state["last_nonzero_since"] = now
+            elif sign != previous:
+                state["last_dwell_s"] = max(0.0, now - float(state["last_nonzero_since"]))
+                state["last_nonzero_sign"] = sign
+                state["last_nonzero_since"] = now
+                state["flip_count"] = int(state["flip_count"]) + 1
+                if name in self.angular_flip_times:
+                    self.angular_flip_times[name].append(now)
+        dwell = max(0.0, now - float(state["last_nonzero_since"])) if sign != 0 else 0.0
+        return {
+            "flip_count": int(state["flip_count"]),
+            "dwell_s": dwell,
+            "last_dwell_s": float(state["last_dwell_s"]),
+        }
+
     def _goal_error(self, goal: PoseStamped, pose: dict[str, Any]) -> dict[str, float]:
         dx = goal.pose.position.x - float(pose["x"])
         dy = goal.pose.position.y - float(pose["y"])
@@ -515,6 +755,7 @@ class NavDiagnosticsNode(Node):
         self._flag_localization_jump(now, sample)
         self._flag_tf_dropout(now, sample)
         self._flag_replan_storm(now)
+        self._flag_angular_signs(now, sample)
         self._flag_graph(now, sample)
         self._flag_costmap(now, sample)
 
@@ -625,6 +866,72 @@ class NavDiagnosticsNode(Node):
         else:
             self._clear_flag("REPLAN_STORM")
 
+    def _flag_angular_signs(self, now: float, sample: dict[str, Any]) -> None:
+        diag = sample.get("angular_diagnostics", {})
+        window_s = float(self.angular_flip_storm_window_s)
+        for times in self.angular_flip_times.values():
+            while times and now - times[0] > window_s:
+                times.popleft()
+        cmd_nav_flips = len(self.angular_flip_times.get("cmd_vel_nav", ()))
+        cmd_flips = len(self.angular_flip_times.get("cmd_vel", ()))
+        threshold = int(self.angular_flip_storm_count)
+        if max(cmd_nav_flips, cmd_flips) >= threshold:
+            self._set_flag(
+                "ANGULAR_SIGN_FLIP_STORM",
+                now,
+                {
+                    "window_s": window_s,
+                    "threshold": threshold,
+                    "cmd_vel_nav_flips": cmd_nav_flips,
+                    "cmd_vel_flips": cmd_flips,
+                    "angular_diagnostics": diag,
+                },
+            )
+        else:
+            self._clear_flag("ANGULAR_SIGN_FLIP_STORM")
+
+        self._flag_angular_sign_mismatch(
+            now,
+            "cmd_odom",
+            bool(diag.get("cmd_to_odom_sign_mismatch")),
+            "CMD_ODOM_ANGULAR_SIGN_MISMATCH",
+            sample,
+        )
+        self._flag_angular_sign_mismatch(
+            now,
+            "cmd_imu",
+            bool(diag.get("cmd_to_imu_sign_mismatch")),
+            "CMD_IMU_ANGULAR_SIGN_MISMATCH",
+            sample,
+        )
+
+    def _flag_angular_sign_mismatch(
+        self,
+        now: float,
+        key: str,
+        mismatched: bool,
+        flag: str,
+        sample: dict[str, Any],
+    ) -> None:
+        if mismatched:
+            self.angular_sign_mismatch_start[key] = self.angular_sign_mismatch_start[key] or now
+            duration = now - float(self.angular_sign_mismatch_start[key])
+            if duration >= float(self.angular_sign_mismatch_duration_s):
+                self._set_flag(
+                    flag,
+                    now,
+                    {
+                        "duration_s": duration,
+                        "cmd_vel": sample.get("cmd_vel", {}),
+                        "odom": sample.get("odom", {}),
+                        "imu": sample.get("imu", {}),
+                        "angular_diagnostics": sample.get("angular_diagnostics", {}),
+                    },
+                )
+        else:
+            self.angular_sign_mismatch_start[key] = None
+            self._clear_flag(flag)
+
     def _flag_graph(self, now: float, sample: dict[str, Any]) -> None:
         graph = sample.get("graph", {})
         if graph.get("duplicate_nodes"):
@@ -671,6 +978,9 @@ class NavDiagnosticsNode(Node):
             f"longest_rotate_loop_s: {self.longest_rotate_loop:.3f}",
             f"avg_cmd_odom_mismatch: {avg_mismatch:.3f}",
             f"max_cmd_odom_mismatch: {max_mismatch:.3f}",
+            f"angular_diagnostics: {latest.get('angular_diagnostics', {})}",
+            f"velocity_chain: {latest.get('velocity_chain', {})}",
+            f"diag_zlac: {latest.get('diag_zlac', {})}",
             f"graph: {latest.get('graph', {})}",
             f"goal: {latest.get('goal', {})}",
             f"goal_error: {latest.get('goal_error', {})}",

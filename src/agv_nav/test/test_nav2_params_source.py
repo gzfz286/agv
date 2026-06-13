@@ -35,6 +35,12 @@ def _numeric_array_param(text: str, name: str) -> list[float]:
     return [float(part.strip()) for part in match.group(1).split(",")]
 
 
+def _bool_param(text: str, name: str) -> bool:
+    match = re.search(rf"^\s*{name}:\s*(true|false)", text, re.M)
+    assert match, f"missing {name}"
+    return match.group(1) == "true"
+
+
 def test_bt_navigator_uses_non_empty_behavior_tree_xml_files():
     text = PARAMS.read_text(encoding="utf-8")
 
@@ -60,6 +66,7 @@ def test_click_navigation_is_position_first_with_gentle_rotation():
 
     assert _numeric_param(text, "xy_goal_tolerance") <= 0.20
     assert _numeric_param(text, "yaw_goal_tolerance") >= 3.0
+    assert _bool_param(text, "use_rotate_to_heading") is False
     assert _numeric_param(text, "rotate_to_heading_min_angle") >= 1.0
     assert _numeric_param(text, "rotate_to_heading_angular_vel") <= 0.42
     assert _numeric_param(text, "max_angular_accel") <= 0.50

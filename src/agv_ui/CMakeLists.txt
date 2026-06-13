@@ -72,6 +72,7 @@ set(SRC
     src/pages/MapsPage.cpp
     src/pages/ManualPage.cpp
     src/pages/DebugPage.cpp
+    src/pages/ApiDebugPage.cpp
     src/pages/SettingsPage.cpp
     src/resources.qrc
 )
@@ -110,6 +111,7 @@ set(HEADERS
     include/agv_ui/pages/MapsPage.h
     include/agv_ui/pages/ManualPage.h
     include/agv_ui/pages/DebugPage.h
+    include/agv_ui/pages/ApiDebugPage.h
     include/agv_ui/pages/SettingsPage.h
 )
 

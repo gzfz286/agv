@@ -11,8 +11,8 @@ class TwistCommand:
 
 @dataclass(frozen=True)
 class SafetyArbiterConfig:
-    safety_timeout_s: float = 0.50
-    hardware_health_timeout_s: float = 1.00
+    safety_timeout_s: float = 1.50
+    hardware_health_timeout_s: float = 1.50
     fail_closed_on_safety_stale: bool = True
     fail_closed_on_health_stale: bool = True
     max_linear_mps: float = 0.33

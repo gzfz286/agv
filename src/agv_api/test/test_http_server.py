@@ -4,6 +4,7 @@ import threading
 
 from agv_api.cabin_state import CabinStateStore
 from agv_api.http_server import ApiContext, ApiHttpServer, dispatch
+from agv_api.models import ApiError
 from agv_api.task_store import TaskStore
 
 
@@ -55,6 +56,59 @@ def test_create_task_endpoint_returns_task_id():
     task_id = payload["data"]["taskId"]
     status, query = dispatch("GET", f"/api/v1/agv/tasks/{task_id}", {}, None, ctx)
     assert query["data"]["taskId"] == task_id
+
+
+def test_create_task_endpoint_starts_ros_task_when_executor_configured():
+    class FakeExecutor:
+        def __init__(self):
+            self.calls = []
+
+        def start_task(self, payload, created, *, map_id, cabins):
+            self.calls.append({
+                "payload": payload,
+                "created": created,
+                "map_id": map_id,
+                "cabins": cabins,
+            })
+            return {"rosService": "/start_task", "accepted": True, "detail": "task started"}
+
+    ctx = _ctx()
+    fake = FakeExecutor()
+    ctx.task_executor = fake
+    body = {
+        "vehicleId": "AGV-01",
+        "missionType": "MOVE_ONLY",
+        "steps": [{"id": "S1", "type": "MOVE", "params": {"pointId": "home"}}],
+    }
+
+    status, payload = dispatch("POST", "/api/v1/agv/tasks", {}, body, ctx)
+
+    assert status == 200
+    assert payload["message"] == "task started"
+    assert payload["data"]["status"] == "RUNNING"
+    assert payload["data"]["execution"]["rosService"] == "/start_task"
+    assert fake.calls[0]["created"]["taskId"] == payload["data"]["taskId"]
+    assert ctx.tasks.get_task(payload["data"]["taskId"])["status"] == "RUNNING"
+
+
+def test_create_task_endpoint_clears_current_task_when_executor_rejects():
+    class RejectingExecutor:
+        def start_task(self, payload, created, *, map_id, cabins):
+            raise ApiError(503, "ROS_SERVICE_UNAVAILABLE", "/start_task unavailable")
+
+    ctx = _ctx()
+    ctx.task_executor = RejectingExecutor()
+    body = {
+        "vehicleId": "AGV-01",
+        "missionType": "MOVE_ONLY",
+        "steps": [{"id": "S1", "type": "MOVE", "params": {"pointId": "home"}}],
+    }
+
+    status, payload = dispatch("POST", "/api/v1/agv/tasks", {}, body, ctx)
+
+    assert status == 503
+    assert payload["errorCode"] == "ROS_SERVICE_UNAVAILABLE"
+    assert ctx.tasks.current_task() is None
 
 
 def test_stop_endpoint_cancels_running_task():

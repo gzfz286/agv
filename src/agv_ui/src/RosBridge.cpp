@@ -418,6 +418,7 @@ void RosBridge::requestStopMapping() {
 void RosBridge::requestSaveMap(const QString& name) {
     if (!cli_save_map_ || !cli_save_map_->service_is_ready()) {
         emit notification("warn", "保存地图服务未连接");
+        emit mapSaveResult(false, QString());
         return;
     }
     auto req = std::make_shared<agv_msgs::srv::SaveMap::Request>();
@@ -427,14 +428,22 @@ void RosBridge::requestSaveMap(const QString& name) {
     cli_save_map_->async_send_request(req,
         [this](rclcpp::Client<agv_msgs::srv::SaveMap>::SharedFuture f) {
             auto r = f.get();
+            const QString saved_path = QString::fromStdString(r->saved_path);
+            emit mapSaveResult(r->success, saved_path);
             emit notification(r->success ? "info" : "warn",
                 QString("保存地图: %1")
-                    .arg(r->success ? QString::fromStdString(r->saved_path)
-                                    : QString("失败")));
+                    .arg(r->success ? saved_path : QString("失败")));
         });
 }
 
 void RosBridge::requestLoadMap(const QString& path) {
+    const auto ts = AppState::instance().taskStatus();
+    if (AppState::instance().lightRunMode() ||
+        ts.state == agv_msgs::msg::TaskStatus::STATE_RUNNING ||
+        ts.state == agv_msgs::msg::TaskStatus::STATE_PAUSED) {
+        emit notification("warn", "skip load_map while navigation is active");
+        return;
+    }
     if (!cli_load_map_ || !cli_load_map_->service_is_ready()) {
         emit notification("warn", "load_map service unavailable");
         return;

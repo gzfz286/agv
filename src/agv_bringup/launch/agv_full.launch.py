@@ -32,6 +32,15 @@ def generate_launch_description():
     use_real_camera = LaunchConfiguration('use_real_camera')
     headless        = LaunchConfiguration('headless')
     realtime_priority = LaunchConfiguration('realtime_priority')
+    nav2_params_file = LaunchConfiguration('nav2_params_file')
+    hardware_health_params_file = LaunchConfiguration('hardware_health_params_file')
+    depth_avoidance_enabled = LaunchConfiguration('depth_avoidance_enabled')
+    tof_safety_enabled = LaunchConfiguration('tof_safety_enabled')
+    tof_fail_closed_on_stale = LaunchConfiguration('tof_fail_closed_on_stale')
+    safety_fail_closed_on_safety_stale = LaunchConfiguration(
+        'safety_fail_closed_on_safety_stale')
+    safety_fail_closed_on_health_stale = LaunchConfiguration(
+        'safety_fail_closed_on_health_stale')
 
     def _eff(name):
         cfg = LaunchConfiguration(name)
@@ -57,6 +66,26 @@ def generate_launch_description():
             description='Skip the UI node'),
         DeclareLaunchArgument('realtime_priority', default_value='true',
             description='Use chrt/nice launch prefixes for wheel/EKF where permitted'),
+        DeclareLaunchArgument(
+            'nav2_params_file',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('agv_nav'), 'config', 'nav2_params.yaml']),
+            description='Nav2 parameter file used when /start_navigation spawns Nav2'),
+        DeclareLaunchArgument(
+            'hardware_health_params_file',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('agv_nav'), 'config', 'hardware_health.yaml']),
+            description='Hardware health parameter file'),
+        DeclareLaunchArgument('depth_avoidance_enabled', default_value='true',
+            description='Enable depth-camera velocity guard in Nav2 subprocess'),
+        DeclareLaunchArgument('tof_safety_enabled', default_value='true',
+            description='Enable TOF velocity guard in Nav2 subprocess'),
+        DeclareLaunchArgument('tof_fail_closed_on_stale', default_value='true',
+            description='Stop on stale TOF data when TOF guard is enabled'),
+        DeclareLaunchArgument('safety_fail_closed_on_safety_stale', default_value='true',
+            description='Stop on stale MCU safety state in velocity arbiter'),
+        DeclareLaunchArgument('safety_fail_closed_on_health_stale', default_value='true',
+            description='Stop on stale hardware-health state in velocity arbiter'),
 
         # Pre-clean removed: pkill -f matched and SIGKILL'd the freshly-spawned
         # children. If you have stale processes from a previous run, kill them
@@ -99,7 +128,10 @@ def generate_launch_description():
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('agv_mcu_bridge'), 'launch', 'mcu_bridge.launch.py'])),
-            launch_arguments={'realtime_priority': realtime_priority}.items(),
+            launch_arguments={
+                'realtime_priority': realtime_priority,
+                'tof_collision_enabled': tof_safety_enabled,
+            }.items(),
             condition=IfCondition(real_mcu_eff),
         ),
 
@@ -121,7 +153,19 @@ def generate_launch_description():
         # ---------- Always-on: Nav orchestrator (Nav2 stack on demand) ----------
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
-                FindPackageShare('agv_nav'), 'launch', 'nav.launch.py']))
+                FindPackageShare('agv_nav'), 'launch', 'nav.launch.py'])),
+            launch_arguments={
+                'nav2_params_file': nav2_params_file,
+                'hardware_health_params_file': hardware_health_params_file,
+                'realtime_priority': realtime_priority,
+                'depth_avoidance_enabled': depth_avoidance_enabled,
+                'tof_safety_enabled': tof_safety_enabled,
+                'tof_fail_closed_on_stale': tof_fail_closed_on_stale,
+                'safety_fail_closed_on_safety_stale':
+                    safety_fail_closed_on_safety_stale,
+                'safety_fail_closed_on_health_stale':
+                    safety_fail_closed_on_health_stale,
+            }.items(),
         ),
 
         # ---------- Always-on: task manager + UI ----------

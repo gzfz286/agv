@@ -2,6 +2,7 @@
 
 #include "agv_ui/RosBridge.h"
 #include "agv_ui/Theme.h"
+#include "agv_ui/pages/ApiDebugPage.h"
 #include "agv_ui/pages/HardwareConfigPage.h"
 #include "agv_ui/pages/MapEditorPage.h"
 #include "agv_ui/pages/NewMapPage.h"
@@ -77,8 +78,14 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
     auto* title = new QLabel(QString::fromUtf8("设置"));
     title->setFont(fontTitle());
     title->setStyleSheet(QString("color:%1;").arg(kText.name()));
+    auto* btnExitApp = new TouchButton(QString::fromUtf8("退出程序"), TouchButton::Danger);
+    btnExitApp->setObjectName("settingsExitButton");
+    btnExitApp->setIconText(QString::fromUtf8("X"));
+    btnExitApp->setMinimumWidth(132);
+    btnExitApp->setMinimumHeight(48);
     header->addWidget(btnBack);
     header->addWidget(title, 1);
+    header->addWidget(btnExitApp);
     root->addLayout(header);
 
     auto* tabs = new QTabWidget;
@@ -95,7 +102,9 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
     map_editor_ = new MapEditorPage(bridge_);
     new_map_page_ = new NewMapPage(bridge_);
     task_editor_ = new TaskEditorPage(bridge_);
+    api_debug_page_ = new ApiDebugPage;
     tabs->addTab(buildSystemTab(), QString::fromUtf8("⚙ 系统"));
+    tabs->addTab(api_debug_page_, QString::fromUtf8("API调试"));
     tabs->addTab(hardware_page_, QString::fromUtf8("⚙ 硬件配置"));
     tabs->addTab(map_editor_, QString::fromUtf8("▧ 地图编辑"));
     tabs->addTab(new_map_page_, QString::fromUtf8("＋ 新建地图"));
@@ -133,6 +142,11 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
                 this, &SettingsPage::onVisualDockingSetResult);
     }
     connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
+    connect(btnExitApp, &TouchButton::clicked, this, []() {
+        if (ConfirmDialog::ask(nullptr, QString::fromUtf8("退出"), QString::fromUtf8("确认退出 AGV 程序?"))) {
+            qApp->quit();
+        }
+    });
 }
 
 QWidget* SettingsPage::buildSystemTab() {

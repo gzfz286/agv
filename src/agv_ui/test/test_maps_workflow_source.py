@@ -36,6 +36,19 @@ def test_mapping_services_report_unavailable_before_sending_requests():
     body = _function_body(source, "requestSaveMap")
     assert "service_is_ready()" in body
     assert "notification" in body
+    assert "emit mapSaveResult(false" in body
+
+
+def test_save_map_request_reports_result_to_mapping_page():
+    header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(encoding="utf-8")
+    body = _function_body(source, "requestSaveMap")
+
+    assert "void mapSaveResult(bool success, const QString& saved_path);" in header
+    assert "emit mapSaveResult(false" in body
+    assert "emit mapSaveResult(r->success" in body
 
 
 def test_semantic_map_reload_service_reports_result_to_operator():

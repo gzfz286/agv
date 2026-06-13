@@ -91,8 +91,8 @@ controller_server:
       yaw_goal_tolerance: 3.14
 
     # Regulated Pure Pursuit — well-suited to differential AGVs in
-    # narrow corridors. Slows down on curves, prefers rotate-in-place
-    # for big heading errors.
+    # click targets. Slows down on curves and keeps moving on arcs instead of
+    # entering rotate-in-place alignment loops near the goal.
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
       desired_linear_vel: 0.31
@@ -111,7 +111,7 @@ controller_server:
       use_cost_regulated_linear_velocity_scaling: false
       regulated_linear_scaling_min_radius: 0.9
       regulated_linear_scaling_min_speed: 0.1
-      use_rotate_to_heading: true
+      use_rotate_to_heading: false
       allow_reversing: false
       rotate_to_heading_min_angle: 1.05
       max_angular_accel: 0.45
@@ -349,8 +349,8 @@ tof_safety_guard_node:
 
 safety_velocity_arbiter_node:
   ros__parameters:
-    safety_timeout_s: 0.50
-    hardware_health_timeout_s: 1.00
+    safety_timeout_s: 1.50
+    hardware_health_timeout_s: 1.50
     fail_closed_on_safety_stale: true
     fail_closed_on_health_stale: true
     max_linear_mps: 0.33

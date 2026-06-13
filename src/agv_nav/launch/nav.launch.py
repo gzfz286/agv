@@ -4,8 +4,10 @@ Does NOT start the actual Nav2 stack at launch; that happens on
 /start_navigation.
 """
 from launch import LaunchDescription
-from launch.substitutions import PathJoinSubstitution
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -15,12 +17,28 @@ HARDWARE_HEALTH_LOW_PRIORITY_PREFIX = 'nice -n 10'
 
 
 def generate_launch_description():
+    nav2_params_file = LaunchConfiguration('nav2_params_file')
+    hardware_health_params = LaunchConfiguration('hardware_health_params_file')
+    realtime_priority = LaunchConfiguration('realtime_priority')
+    depth_avoidance_enabled = LaunchConfiguration('depth_avoidance_enabled')
+    tof_safety_enabled = LaunchConfiguration('tof_safety_enabled')
+    tof_fail_closed_on_stale = LaunchConfiguration('tof_fail_closed_on_stale')
+    safety_fail_closed_on_safety_stale = LaunchConfiguration(
+        'safety_fail_closed_on_safety_stale')
+    safety_fail_closed_on_health_stale = LaunchConfiguration(
+        'safety_fail_closed_on_health_stale')
+
+    default_nav2_params = PathJoinSubstitution([
+        FindPackageShare('agv_nav'),
+        'config',
+        'nav2_params.yaml',
+    ])
     diagnostics_params = PathJoinSubstitution([
         FindPackageShare('agv_nav'),
         'config',
         'nav_diagnostics.yaml',
     ])
-    hardware_health_params = PathJoinSubstitution([
+    default_hardware_health_params = PathJoinSubstitution([
         FindPackageShare('agv_nav'),
         'config',
         'hardware_health.yaml',
@@ -47,12 +65,44 @@ def generate_launch_description():
     ])
 
     return LaunchDescription([
+        DeclareLaunchArgument('nav2_params_file', default_value=default_nav2_params),
+        DeclareLaunchArgument(
+            'hardware_health_params_file',
+            default_value=default_hardware_health_params,
+        ),
+        DeclareLaunchArgument('realtime_priority', default_value='true'),
+        DeclareLaunchArgument('depth_avoidance_enabled', default_value='true'),
+        DeclareLaunchArgument('tof_safety_enabled', default_value='true'),
+        DeclareLaunchArgument('tof_fail_closed_on_stale', default_value='true'),
+        DeclareLaunchArgument(
+            'safety_fail_closed_on_safety_stale',
+            default_value='true',
+        ),
+        DeclareLaunchArgument(
+            'safety_fail_closed_on_health_stale',
+            default_value='true',
+        ),
         Node(
             package='agv_nav',
             executable='nav_orchestrator_node',
             name='nav_orchestrator',
             output='screen',
             prefix=NAV_SUPERVISOR_PRIORITY_PREFIX,
+            parameters=[{
+                'nav2_params_file': nav2_params_file,
+                'realtime_priority': ParameterValue(
+                    realtime_priority, value_type=bool),
+                'depth_avoidance_enabled': ParameterValue(
+                    depth_avoidance_enabled, value_type=bool),
+                'tof_safety_enabled': ParameterValue(
+                    tof_safety_enabled, value_type=bool),
+                'tof_fail_closed_on_stale': ParameterValue(
+                    tof_fail_closed_on_stale, value_type=bool),
+                'safety_fail_closed_on_safety_stale': ParameterValue(
+                    safety_fail_closed_on_safety_stale, value_type=bool),
+                'safety_fail_closed_on_health_stale': ParameterValue(
+                    safety_fail_closed_on_health_stale, value_type=bool),
+            }],
         ),
         Node(
             package='agv_nav',

@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 
 PKG = Path(__file__).resolve().parents[1]
@@ -6,6 +7,7 @@ SETUP = PKG / "setup.py"
 NAV_LAUNCH = PKG / "launch" / "nav.launch.py"
 CONFIG = PKG / "config" / "hardware_health.yaml"
 NODE = PKG / "agv_nav" / "hardware_health_node.py"
+MCU_BRIDGE = PKG.parents[0] / "agv_mcu_bridge" / "agv_mcu_bridge" / "mcu_bridge_node.py"
 
 
 def test_hardware_health_is_registered_launched_and_configured():
@@ -21,6 +23,30 @@ def test_hardware_health_is_registered_launched_and_configured():
     assert "last_seen_min_interval_s: 0.10" in config
     assert "imu_required: true" in config
     assert "tof_required: false" in config
+
+
+def test_hardware_health_mcu_timeout_allows_default_mcu_heartbeat_margin():
+    config = CONFIG.read_text(encoding="utf-8")
+    mcu_bridge = MCU_BRIDGE.read_text(encoding="utf-8")
+
+    status_rate_match = re.search(
+        r'declare_parameter\("status_publish_rate_hz",\s*([0-9.]+)\)', mcu_bridge
+    )
+    timeout_match = re.search(r"mcu_timeout_s:\s*([0-9.]+)", config)
+    default_timeout_match = re.search(
+        r'declare_parameter\("mcu_timeout_s",\s*([0-9.]+)\)', NODE.read_text(encoding="utf-8")
+    )
+
+    assert status_rate_match is not None
+    assert timeout_match is not None
+    assert default_timeout_match is not None
+
+    status_period_s = 1.0 / float(status_rate_match.group(1))
+    mcu_timeout_s = float(timeout_match.group(1))
+    default_mcu_timeout_s = float(default_timeout_match.group(1))
+
+    assert mcu_timeout_s >= status_period_s * 2.0
+    assert default_mcu_timeout_s >= status_period_s * 2.0
 
 
 def test_hardware_health_node_observes_key_hardware_topics():
