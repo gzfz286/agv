@@ -26,6 +26,9 @@ def test_load_map_is_idempotent_for_current_localization_map():
     text = SOURCE.read_text(encoding="utf-8")
 
     assert "self._loaded_map_base" in text
+    assert "from tf2_ros import Buffer, TransformException, TransformListener" in text
+    assert "self._tf_buffer = Buffer()" in text
+    assert "self._tf_listener = TransformListener(self._tf_buffer, self)" in text
 
     load_map_body = text.split("def _on_load_map", 1)[1].split(
         "\n    # ---------- Process management", 1
@@ -38,6 +41,13 @@ def test_load_map_is_idempotent_for_current_localization_map():
     assert load_map_body.index("_is_current_localization_map(path)") < load_map_body.index(
         "navigation task active; skip load_map"
     )
+
+    current_map_body = text.split("def _is_current_localization_map", 1)[1].split(
+        "\n    def _static_map_files_exist", 1
+    )[0]
+    assert "self._localization_tf_available()" in current_map_body
+    assert "def _localization_tf_available" in text
+    assert "lookup_transform(\"map\", \"base_link\", rclpy.time.Time())" in text
 
 
 def test_save_map_success_requires_static_and_posegraph_files():

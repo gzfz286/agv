@@ -24,11 +24,13 @@ def generate_launch_description():
             'present', default_value='false',
             description='Set true after orbbec_camera package is installed and built.'),
 
-        # Static TF: camera mounted ~10cm forward and 25cm up of base_link, level
+        # Static TF: camera mounted ~10cm forward, 25cm up, and pitched 45
+        # degrees upward relative to base_link.
         Node(
             package='tf2_ros', executable='static_transform_publisher',
             name='base_to_camera',
-            arguments=['0.10', '0.0', '0.25', '0', '0', '0', 'base_link', 'camera_link'],
+            arguments=['0.10', '0.0', '0.25', '0', '-0.382683', '0', '0.923880',
+                       'base_link', 'camera_link'],
             output='log',
         ),
 

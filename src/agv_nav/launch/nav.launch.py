@@ -18,6 +18,9 @@ HARDWARE_HEALTH_LOW_PRIORITY_PREFIX = 'nice -n 10'
 
 def generate_launch_description():
     nav2_params_file = LaunchConfiguration('nav2_params_file')
+    depth_obstacle_mode = LaunchConfiguration('depth_obstacle_mode')
+    nav2_camera_costmap_params_file = LaunchConfiguration(
+        'nav2_camera_costmap_params_file')
     hardware_health_params = LaunchConfiguration('hardware_health_params_file')
     realtime_priority = LaunchConfiguration('realtime_priority')
     depth_avoidance_enabled = LaunchConfiguration('depth_avoidance_enabled')
@@ -32,6 +35,11 @@ def generate_launch_description():
         FindPackageShare('agv_nav'),
         'config',
         'nav2_params.yaml',
+    ])
+    default_nav2_camera_costmap_params = PathJoinSubstitution([
+        FindPackageShare('agv_nav'),
+        'config',
+        'nav2_params_camera_costmap.yaml',
     ])
     diagnostics_params = PathJoinSubstitution([
         FindPackageShare('agv_nav'),
@@ -66,6 +74,11 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument('nav2_params_file', default_value=default_nav2_params),
+        DeclareLaunchArgument('depth_obstacle_mode', default_value='saved'),
+        DeclareLaunchArgument(
+            'nav2_camera_costmap_params_file',
+            default_value=default_nav2_camera_costmap_params,
+        ),
         DeclareLaunchArgument(
             'hardware_health_params_file',
             default_value=default_hardware_health_params,
@@ -90,6 +103,8 @@ def generate_launch_description():
             prefix=NAV_SUPERVISOR_PRIORITY_PREFIX,
             parameters=[{
                 'nav2_params_file': nav2_params_file,
+                'depth_obstacle_mode': depth_obstacle_mode,
+                'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file,
                 'realtime_priority': ParameterValue(
                     realtime_priority, value_type=bool),
                 'depth_avoidance_enabled': ParameterValue(

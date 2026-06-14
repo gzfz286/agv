@@ -31,6 +31,7 @@
 #include "agv_msgs/srv/set_nav_speed.hpp"
 #include "agv_msgs/srv/mcu_rpc.hpp"
 #include "agv_msgs/srv/set_dock_alignment_mode.hpp"
+#include "agv_msgs/srv/set_depth_obstacle_mode.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_srvs/srv/trigger.hpp"
@@ -73,6 +74,7 @@ public slots:
     void setTofCollisionEnabled(bool enabled);
     void setPhoneRemoteEnabled(bool enabled);
     void setVisualDockingEnabled(bool enabled);
+    void setDepthObstacleMode(const QString& mode);
     void setDockAlignmentMode(const QString& mode);
     void requestMcuRpc(const QString& request_json);
     void sendDensoRpc(const QString& device, const QString& op, int id = 0,
@@ -98,6 +100,8 @@ signals:
     void phoneRemoteSetResult(bool success, const QString& message);
     void visualDockingEnabledChanged(bool enabled);
     void visualDockingSetResult(bool success, const QString& message);
+    void depthObstacleModeChanged(const QString& mode);
+    void depthObstacleModeSetResult(bool success, const QString& message);
     void dockAlignmentModeChanged(const QString& mode);
     void dockAlignmentModeSetResult(bool success, const QString& message);
     void mcuRpcResult(bool success, const QString& response_json, const QString& detail);
@@ -127,6 +131,7 @@ private:
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_tof_collision_enabled_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_phone_remote_enabled_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_visual_docking_enabled_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_depth_obstacle_mode_;
 
     // Publishers
     rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr          pub_cmdvel_;
@@ -155,6 +160,7 @@ private:
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_tof_collision_enabled_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_phone_remote_enabled_;
     rclcpp::Client<std_srvs::srv::SetBool>::SharedPtr                cli_set_visual_docking_enabled_;
+    rclcpp::Client<agv_msgs::srv::SetDepthObstacleMode>::SharedPtr   cli_set_depth_obstacle_mode_;
     rclcpp::Client<agv_msgs::srv::SetDockAlignmentMode>::SharedPtr   cli_set_dock_alignment_mode_;
     rclcpp::Client<agv_msgs::srv::McuRpc>::SharedPtr                 cli_mcu_rpc_;
 

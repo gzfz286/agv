@@ -33,17 +33,15 @@ def test_filter_info_servers_publish_absolute_mask_topics():
     assert "'mask_topic': '/speed_filter_mask'" in source
 
 
-def test_nav2_params_enable_keepout_and_absolute_speed_filters():
+def test_nav2_params_enable_keepout_without_speed_filter():
     text = PARAMS.read_text(encoding="utf-8")
 
-    assert 'filters: ["keepout_filter", "speed_filter"]' in text
+    assert 'filters: ["keepout_filter"]' in text
+    assert 'filters: ["keepout_filter", "speed_filter"]' not in text
     assert 'plugin: "nav2_costmap_2d::KeepoutFilter"' in text
-    assert 'plugin: "nav2_costmap_2d::SpeedFilter"' in text
     assert 'filter_info_topic: "/keepout_costmap_filter_info"' in text
-    assert 'filter_info_topic: "/speed_costmap_filter_info"' in text
-    assert 'speed_limit_topic: "/speed_limit"' in text
+    assert 'plugin: "nav2_costmap_2d::SpeedFilter"' not in text
     assert "controller_server:" in text
-    assert 'speed_limit_topic: "/speed_limit"' in text
 
 
 def test_nav_orchestrator_generates_semantic_filter_masks_before_starting_nav2():

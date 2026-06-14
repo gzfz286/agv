@@ -33,6 +33,9 @@ from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from agv_msgs.srv import SetDepthObstacleMode
+from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 
 from .semantic_filter_masks import MaskBuildConfig, build_semantic_filter_masks
@@ -43,9 +46,15 @@ _BRINGUP_LAUNCH = "navigation_with_depth_avoidance.launch.py"
 _NAV2_ORPHAN_PATTERNS = (
     "agv_nav navigation_with_depth_avoidance.launch.py",
     "nav2_bringup navigation_launch.py",
+    "nav2_map_server/map_server",
+    "nav2_map_server/costmap_filter_info_server",
     "depth_nav_avoidance_node",
+    "tof_safety_guard_node",
+    "motion_policy_node",
+    "safety_velocity_arbiter_node",
     "nav2_controller/controller_server",
     "nav2_planner/planner_server",
+    "nav2_smoother/smoother_server",
     "nav2_behaviors/behavior_server",
     "nav2_bt_navigator/bt_navigator",
     "nav2_waypoint_follower/waypoint_follower",
@@ -57,6 +66,7 @@ _NAV2_LIFECYCLE_NODES = (
     "/planner_server",
     "/bt_navigator",
 )
+_DEPTH_OBSTACLE_MODES = {"off", "simple", "costmap"}
 
 
 class NavOrchestratorNode(Node):
@@ -65,7 +75,20 @@ class NavOrchestratorNode(Node):
         default_params = Path(
             "/home/ok/agv_ws/install/agv_nav/share/agv_nav/config/nav2_params.yaml"
         )
+        default_camera_costmap_params = Path(
+            "/home/ok/agv_ws/install/agv_nav/share/agv_nav/config/"
+            "nav2_params_camera_costmap.yaml"
+        )
         self.declare_parameter("nav2_params_file", str(default_params))
+        self.declare_parameter("depth_obstacle_mode", "saved")
+        self.declare_parameter(
+            "depth_obstacle_mode_file",
+            str(Path.home() / "agv_ws" / "config" / "depth_obstacle_mode.txt"),
+        )
+        self.declare_parameter(
+            "nav2_camera_costmap_params_file",
+            str(default_camera_costmap_params),
+        )
         self.declare_parameter("semantic_map_file", "")
         self.declare_parameter(
             "active_semantic_map_marker",
@@ -81,15 +104,29 @@ class NavOrchestratorNode(Node):
             str(Path.home() / "agv_ws" / "maps" / "generated_filters"),
         )
         self.declare_parameter("semantic_route_corridor_width_m", 0.60)
+        self.declare_parameter("nav2_startup_timeout_sec", 90.0)
         self.declare_parameter("realtime_priority", True)
         self.declare_parameter("depth_avoidance_enabled", True)
         self.declare_parameter("tof_safety_enabled", True)
         self.declare_parameter("tof_fail_closed_on_stale", True)
         self.declare_parameter("safety_fail_closed_on_safety_stale", True)
         self.declare_parameter("safety_fail_closed_on_health_stale", True)
-        self.nav2_params_file = str(
+        self.default_nav2_params_file = str(
             Path(self.get_parameter("nav2_params_file").value).expanduser()
         )
+        self.depth_obstacle_mode_file = str(
+            Path(self.get_parameter("depth_obstacle_mode_file").value).expanduser()
+        )
+        self.depth_obstacle_saved_mode = self._read_saved_depth_obstacle_mode()
+        self.depth_obstacle_mode = self._normalize_depth_obstacle_mode(
+            self.get_parameter("depth_obstacle_mode").value
+        )
+        self.nav2_camera_costmap_params_file = str(
+            Path(
+                self.get_parameter("nav2_camera_costmap_params_file").value
+            ).expanduser()
+        )
+        self.nav2_params_file = self._select_nav2_params_file()
         self.semantic_map_file = str(self.get_parameter("semantic_map_file").value)
         self.active_semantic_map_marker = str(
             self.get_parameter("active_semantic_map_marker").value
@@ -103,6 +140,9 @@ class NavOrchestratorNode(Node):
         )
         self.semantic_route_corridor_width_m = float(
             self.get_parameter("semantic_route_corridor_width_m").value
+        )
+        self.nav2_startup_timeout_sec = float(
+            self.get_parameter("nav2_startup_timeout_sec").value
         )
         self.realtime_priority = bool(
             self.get_parameter("realtime_priority").value
@@ -128,9 +168,22 @@ class NavOrchestratorNode(Node):
         self._navigate_goal_active = False
         self._lifecycle_callback_group = ReentrantCallbackGroup()
         self._lifecycle_clients = {}
+        mode_qos = QoSProfile(depth=1)
+        mode_qos.reliability = ReliabilityPolicy.RELIABLE
+        mode_qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
+        self._depth_obstacle_mode_pub = self.create_publisher(
+            String,
+            "depth_obstacle_mode",
+            mode_qos,
+        )
 
         self.create_service(Trigger, "start_navigation", self._on_start)
         self.create_service(Trigger, "stop_navigation", self._on_stop)
+        self.create_service(
+            SetDepthObstacleMode,
+            "set_depth_obstacle_mode",
+            self._on_set_depth_obstacle_mode,
+        )
         self._navigate_action = ActionClient(self, NavigateToPose, "navigate_to_pose")
         self.create_subscription(
             GoalStatusArray,
@@ -149,8 +202,12 @@ class NavOrchestratorNode(Node):
         )
 
         self.get_logger().info(
-            f"Nav orchestrator ready. params={self.nav2_params_file}"
+            "Nav orchestrator ready. "
+            f"depth_obstacle_mode={self.depth_obstacle_mode}, "
+            f"params={self.nav2_params_file}. Changing depth_obstacle_mode "
+            "requires full program restart."
         )
+        self._publish_depth_obstacle_saved_mode()
 
     def destroy_node(self) -> bool:
         self._kill_running(timeout=2.0)
@@ -167,7 +224,7 @@ class NavOrchestratorNode(Node):
                 )
                 response.success = ready
                 response.message = (
-                    "navigation stack ready"
+                    self._navigation_ready_message()
                     if ready
                     else "Nav2 already running but navigation lifecycle not active"
                 )
@@ -194,7 +251,7 @@ class NavOrchestratorNode(Node):
                         "realtime_priority:="
                         f"{self._launch_bool(self.realtime_priority)}",
                         "depth_avoidance_enabled:="
-                        f"{self._launch_bool(self.depth_avoidance_enabled)}",
+                        f"{self._launch_bool(self._effective_depth_avoidance_enabled())}",
                         "tof_safety_enabled:="
                         f"{self._launch_bool(self.tof_safety_enabled)}",
                         "tof_fail_closed_on_stale:="
@@ -214,14 +271,18 @@ class NavOrchestratorNode(Node):
                 response.message = f"failed to spawn nav2 stack: {exc}"
                 return response
 
-            if not self._wait_for_navigate_to_pose_action_server(timeout_sec=20.0):
+            if not self._wait_for_navigate_to_pose_action_server(
+                timeout_sec=self.nav2_startup_timeout_sec
+            ):
                 self._kill_running(timeout=4.0)
                 self._set_wheel_enable(False)
                 response.success = False
                 response.message = "Nav2 started but NavigateToPose action server not ready"
                 self.get_logger().error(response.message)
                 return response
-            if not self._wait_for_nav2_lifecycle_active(timeout_sec=20.0):
+            if not self._wait_for_nav2_lifecycle_active(
+                timeout_sec=self.nav2_startup_timeout_sec
+            ):
                 self._kill_running(timeout=4.0)
                 self._set_wheel_enable(False)
                 response.success = False
@@ -230,7 +291,7 @@ class NavOrchestratorNode(Node):
                 return response
 
         response.success = True
-        response.message = "navigation stack ready"
+        response.message = self._navigation_ready_message()
         self.get_logger().info(response.message)
         return response
 
@@ -293,6 +354,88 @@ class NavOrchestratorNode(Node):
 
     def _launch_bool(self, value: bool) -> str:
         return "true" if bool(value) else "false"
+
+    def _read_saved_depth_obstacle_mode(self) -> str:
+        path = Path(self.depth_obstacle_mode_file).expanduser()
+        try:
+            if path.exists():
+                mode = path.read_text(encoding="utf-8").strip().lower()
+                if mode in _DEPTH_OBSTACLE_MODES:
+                    return mode
+                self.get_logger().warning(
+                    f"invalid saved depth obstacle mode {mode!r}; using simple"
+                )
+        except Exception as exc:
+            self.get_logger().warning(
+                f"failed to read depth obstacle mode file {path}: {exc}"
+            )
+        return "simple"
+
+    def _normalize_depth_obstacle_mode(self, value) -> str:
+        mode = str(value or "saved").strip().lower()
+        if mode in {"saved", "auto"}:
+            return self.depth_obstacle_saved_mode
+        if mode not in _DEPTH_OBSTACLE_MODES:
+            self.get_logger().warning(
+                f"unsupported depth_obstacle_mode={mode!r}; falling back to simple. "
+                "Changing depth_obstacle_mode requires full program restart.",
+            )
+            return "simple"
+        return mode
+
+    def _select_nav2_params_file(self) -> str:
+        mode = self.depth_obstacle_mode
+        if mode == "costmap":
+            return self.nav2_camera_costmap_params_file
+        return self.default_nav2_params_file
+
+    def _effective_depth_avoidance_enabled(self) -> bool:
+        return bool(self.depth_avoidance_enabled and self.depth_obstacle_mode != "off")
+
+    def _navigation_ready_message(self) -> str:
+        return (
+            "navigation stack ready; "
+            f"depth_obstacle_mode={self.depth_obstacle_mode}; "
+            "mode changes require full program restart"
+        )
+
+    def _publish_depth_obstacle_saved_mode(self) -> None:
+        msg = String()
+        msg.data = self.depth_obstacle_saved_mode
+        self._depth_obstacle_mode_pub.publish(msg)
+
+    def _write_depth_obstacle_mode(self, mode: str) -> None:
+        path = Path(self.depth_obstacle_mode_file).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{mode}\n", encoding="utf-8")
+
+    def _on_set_depth_obstacle_mode(self, request, response):
+        mode = str(request.mode or "").strip().lower()
+        if mode not in _DEPTH_OBSTACLE_MODES:
+            response.success = False
+            response.message = (
+                "unsupported depth obstacle mode; expected off, simple, or costmap"
+            )
+            response.mode = self.depth_obstacle_saved_mode
+            return response
+        try:
+            self._write_depth_obstacle_mode(mode)
+        except Exception as exc:
+            response.success = False
+            response.message = f"failed to save depth obstacle mode: {exc}"
+            response.mode = self.depth_obstacle_saved_mode
+            self.get_logger().error(response.message)
+            return response
+        self.depth_obstacle_saved_mode = mode
+        self._publish_depth_obstacle_saved_mode()
+        response.success = True
+        response.message = (
+            f"depth obstacle mode saved as {mode}; "
+            "restart full program to take effect"
+        )
+        response.mode = mode
+        self.get_logger().info(response.message)
+        return response
 
     def _on_stop(self, _request, response):
         with self._lock:

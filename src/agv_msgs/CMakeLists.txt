@@ -32,6 +32,7 @@ set(srv_files
     srv/PlanRoute.srv
     srv/McuRpc.srv
     srv/SetDockAlignmentMode.srv
+    srv/SetDepthObstacleMode.srv
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

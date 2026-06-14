@@ -82,6 +82,15 @@ def test_click_navigation_is_position_first_with_gentle_rotation():
     assert max_decel[2] >= -0.50
 
 
+def test_navigation_tf_tolerance_absorbs_localization_jitter():
+    text = PARAMS.read_text(encoding="utf-8")
+
+    tolerances = _numeric_params(text, "transform_tolerance")
+
+    assert min(tolerances) >= 0.30
+    assert max(tolerances) <= 0.50
+
+
 def test_default_navigation_speed_matches_wheel_stable_limit():
     text = PARAMS.read_text(encoding="utf-8")
 
@@ -110,12 +119,13 @@ def test_costmap_obstacle_ranges_match_merged_scan_range():
     )
 
 
-def test_depth_point_cloud_is_local_costmap_observation_source_only():
+def test_depth_point_cloud_is_not_a_local_costmap_observation_source_until_mount_is_calibrated():
     text = PARAMS.read_text(encoding="utf-8")
     local_costmap = text[text.index("local_costmap:") : text.index("global_costmap:")]
     global_costmap = text[text.index("global_costmap:") : text.index("planner_server:")]
 
-    assert "observation_sources: scan camera_points" in local_costmap
+    assert "observation_sources: scan\n" in local_costmap
+    assert "observation_sources: scan camera_points" not in local_costmap
     assert "camera_points:" in local_costmap
     assert "topic: /camera/depth/points" in local_costmap
     assert 'data_type: "PointCloud2"' in local_costmap

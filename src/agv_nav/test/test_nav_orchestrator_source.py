@@ -46,12 +46,41 @@ def test_start_navigation_waits_for_nav2_lifecycle_active():
     assert "executor.spin()" in text
 
 
+def test_start_navigation_uses_long_cold_start_timeout():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert 'self.declare_parameter("nav2_startup_timeout_sec", 90.0)' in text
+    assert "self.nav2_startup_timeout_sec = float(" in text
+    assert (
+        "timeout_sec=self.nav2_startup_timeout_sec"
+        in text.split('self._spawn(', 1)[1].split("response.success = True", 1)[0]
+    )
+    assert "timeout_sec=20.0" not in text
+
+
 def test_stop_navigation_cleans_up_orphaned_nav2_processes():
     text = SOURCE.read_text(encoding="utf-8")
 
     assert "def _kill_orphan_nav2_processes" in text
-    assert "nav2_lifecycle_manager" in text
-    assert "bt_navigator" in text
+    required_patterns = [
+        "navigation_with_depth_avoidance.launch.py",
+        "nav2_map_server/map_server",
+        "nav2_map_server/costmap_filter_info_server",
+        "nav2_controller/controller_server",
+        "nav2_planner/planner_server",
+        "nav2_behaviors/behavior_server",
+        "nav2_bt_navigator/bt_navigator",
+        "nav2_waypoint_follower/waypoint_follower",
+        "nav2_velocity_smoother/velocity_smoother",
+        "nav2_lifecycle_manager/lifecycle_manager",
+        "smoother_server",
+        "depth_nav_avoidance_node",
+        "tof_safety_guard_node",
+        "motion_policy_node",
+        "safety_velocity_arbiter_node",
+    ]
+    for pattern in required_patterns:
+        assert pattern in text
     assert "self._kill_orphan_nav2_processes()" in text
 
 

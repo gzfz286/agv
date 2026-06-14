@@ -9,6 +9,68 @@
 - 现场目标机: `100.102.111.2`
 - 现场结论: 建图、保存地图、启动导航、连续导航到目标点已达到理想状态；最终验证中车辆直线到达目标，未再出现严重 S 形、原地打转或导航启动失败。
 
+## 2026-06-14 追加现场定版说明
+
+- 追加基线名称: `mapping-navigation-stable-20260614-50ms-depth`
+- 计划 Git 标签: `baseline/mapping-navigation-stable-20260614-50ms-depth`
+- 日期: 2026-06-14
+- 时区: Asia/Shanghai
+- 现场目标机: `10.152.155.140`
+- 现场结论: 在 2026-06-13 稳定基线基础上，接入深度相机避障选择功能并修复导航启动/服务发现问题；最终现场确认 ZLAC 轮控加减速斜坡定版为 `50 ms`，导航表现完美。
+
+### 本次必须锁住的新增行为
+
+1. ZLAC 默认轮控斜坡固定为 `accel_time_ms: 50`、`decel_time_ms: 50`。
+2. `slow`、`standard`、`fast` 三个导航速度档也必须写入 `50/50`，避免 UI 或 `/set_navigation_speed` 再把轮控斜坡覆盖回 `600/600`、`1200/1200` 或更慢值。
+3. 深度相机避障模式保留三档: `off`、`simple`、`costmap`；切换模式后提示重启整套程序，避免运行中半切换导致 Nav2 代价地图状态不一致。
+4. 当前现场默认使用简单深度速度避障；深度点云接入 Nav2 local costmap 仅作为可选模式，未标定确认前不作为默认。
+5. Nav2 costmap 只保留 `keepout_filter`，不启用 `SpeedFilter`。本现场地图的 speed mask 曾被 map_server 读出 unknown cell，导致 SpeedFilter 阻断导航速度。
+6. Nav2 `transform_tolerance` 调整为 `0.3`，用于容忍现场 TF 轻微抖动，避免 controller 因短暂 extrapolation 报错中止。
+7. 完整重启脚本必须清理旧 `nav_diagnostics_node`、Nav2 子进程、SLAM 子进程和 FastDDS SHM 文件，避免同名残留节点污染 DDS 服务发现。
+8. 桌面快捷方式统一调用完整重启脚本，启动后自动加载当前 active map。
+
+### 新增关键参数
+
+- `src/agv_wheel_zlac8015/config/zlac_wheel.yaml`
+  - `accel_time_ms: 50`
+  - `decel_time_ms: 50`
+  - `max_rpm: 44`
+  - `max_v_mps: 0.33`
+
+- `src/agv_nav/agv_nav/nav_speed_tuner_node.py`
+  - `slow`: wheel ramp `50/50`
+  - `standard`: wheel ramp `50/50`
+  - `fast`: wheel ramp `50/50`
+
+- `src/agv_nav/config/nav2_params.yaml`
+  - `local_costmap.local_costmap.ros__parameters.filters: ["keepout_filter"]`
+  - `global_costmap.global_costmap.ros__parameters.filters: ["keepout_filter"]`
+  - `velocity_smoother.feedback: "OPEN_LOOP"`
+  - `FollowPath.use_rotate_to_heading: false`
+  - `FollowPath.transform_tolerance: 0.3`
+
+### 追加现场验证
+
+- 本地回归测试:
+
+```bash
+python -m pytest src/agv_nav/test/test_nav_speed_tuner_source.py src/agv_nav/test/test_depth_nav_launch_source.py src/agv_nav/test/test_nav2_params_source.py src/agv_wheel_zlac8015/test/test_wheel_calibration_config.py
+```
+
+当前结果: `29 passed`
+
+- 目标机已构建并重启:
+  - `colcon build --symlink-install --packages-select agv_nav agv_wheel_zlac8015 --cmake-args -DCMAKE_BUILD_TYPE=Release`
+  - 完整程序已重启。
+- 目标机运行时确认:
+  - `/zlac_wheel accel_time_ms = 50`
+  - `/zlac_wheel decel_time_ms = 50`
+  - `/zlac_wheel max_rpm = 44`
+  - `/zlac_wheel max_v_mps = 0.33`
+- 轮控日志确认:
+  - `motion limits updated: accel=50ms decel=50ms max_rpm=44 max_v=0.330`
+- 调用 `standard` 速度档后，轮控仍保持 `50/50`。
+
 ## 这版要锁住的行为
 
 1. 建图保存后，导航能够正常启动，不再因为地图保存文件不完整导致失败。

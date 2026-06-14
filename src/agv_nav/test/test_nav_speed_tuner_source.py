@@ -63,20 +63,21 @@ def test_standard_profile_matches_safe_default_navigation_speed():
     assert 0.32 <= wheel_max_v <= 0.34
 
 
-def test_speed_profiles_keep_loaded_turning_conservative():
+def test_speed_profiles_keep_final_field_wheel_ramp_for_heavy_chassis():
     for profile in ("slow", "standard", "fast"):
         (
             _desired_linear_vel,
             _smoother_max_v,
             _wheel_max_v,
-            _wheel_accel_ms,
+            wheel_accel_ms,
             wheel_decel_ms,
             max_angular_velocity,
             max_angular_accel,
             max_angular_decel,
         ) = _profile_numbers(profile)
 
-        assert wheel_decel_ms >= 1200
+        assert wheel_accel_ms == 50
+        assert wheel_decel_ms == 50
         assert max_angular_velocity <= 0.50
         assert max_angular_accel <= 0.50
         assert max_angular_decel >= -0.50

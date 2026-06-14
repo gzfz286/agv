@@ -26,6 +26,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_srvs.srv import Trigger
+from tf2_ros import Buffer, TransformException, TransformListener
 
 from agv_msgs.msg import TaskStatus
 from agv_msgs.srv import LoadMap, SaveMap
@@ -112,6 +113,8 @@ class SlamOrchestratorNode(Node):
         self._stopping_pids: set[int] = set()
         self._lock = threading.Lock()
         self._task_state = TaskStatus.STATE_IDLE
+        self._tf_buffer = Buffer()
+        self._tf_listener = TransformListener(self._tf_buffer, self)
 
         self.create_service(Trigger, "start_mapping", self._on_start_mapping)
         self.create_service(Trigger, "stop_mapping", self._on_stop_mapping)
@@ -322,7 +325,15 @@ class SlamOrchestratorNode(Node):
             self._is_running()
             and self._mode == "localization"
             and self._loaded_map_base == path
+            and self._localization_tf_available()
         )
+
+    def _localization_tf_available(self) -> bool:
+        try:
+            self._tf_buffer.lookup_transform("map", "base_link", rclpy.time.Time())
+        except TransformException:
+            return False
+        return True
 
     def _static_map_files_exist(self, base_path: Path) -> bool:
         return self._companion_file_exists(base_path.with_suffix(".yaml")) and (

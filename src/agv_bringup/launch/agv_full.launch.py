@@ -33,6 +33,9 @@ def generate_launch_description():
     headless        = LaunchConfiguration('headless')
     realtime_priority = LaunchConfiguration('realtime_priority')
     nav2_params_file = LaunchConfiguration('nav2_params_file')
+    depth_obstacle_mode = LaunchConfiguration('depth_obstacle_mode')
+    nav2_camera_costmap_params_file = LaunchConfiguration(
+        'nav2_camera_costmap_params_file')
     hardware_health_params_file = LaunchConfiguration('hardware_health_params_file')
     depth_avoidance_enabled = LaunchConfiguration('depth_avoidance_enabled')
     tof_safety_enabled = LaunchConfiguration('tof_safety_enabled')
@@ -71,6 +74,19 @@ def generate_launch_description():
             default_value=PathJoinSubstitution([
                 FindPackageShare('agv_nav'), 'config', 'nav2_params.yaml']),
             description='Nav2 parameter file used when /start_navigation spawns Nav2'),
+        DeclareLaunchArgument(
+            'depth_obstacle_mode',
+            default_value='saved',
+            description=(
+                'Depth obstacle mode: saved, simple, or costmap. saved reads '
+                'the persisted settings-page choice and falls back to simple. '
+                'Changing this requires restarting the full program.')),
+        DeclareLaunchArgument(
+            'nav2_camera_costmap_params_file',
+            default_value=PathJoinSubstitution([
+                FindPackageShare('agv_nav'), 'config',
+                'nav2_params_camera_costmap.yaml']),
+            description='Nav2 params used when depth_obstacle_mode:=costmap'),
         DeclareLaunchArgument(
             'hardware_health_params_file',
             default_value=PathJoinSubstitution([
@@ -156,6 +172,8 @@ def generate_launch_description():
                 FindPackageShare('agv_nav'), 'launch', 'nav.launch.py'])),
             launch_arguments={
                 'nav2_params_file': nav2_params_file,
+                'depth_obstacle_mode': depth_obstacle_mode,
+                'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file,
                 'hardware_health_params_file': hardware_health_params_file,
                 'realtime_priority': realtime_priority,
                 'depth_avoidance_enabled': depth_avoidance_enabled,

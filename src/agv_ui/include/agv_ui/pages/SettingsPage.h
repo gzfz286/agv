@@ -28,6 +28,7 @@ private:
     QWidget* buildVisualDockingCard();
     QWidget* buildPhoneRemoteCard();
     QWidget* buildTofCollisionCard();
+    QWidget* buildDepthObstacleModeCard();
     QWidget* buildDiagnosticsModeCard();
     void updateDockAlignmentMode(const QString& mode);
     void setDockAlignmentMode(const QString& mode);
@@ -41,6 +42,9 @@ private:
     void updateTofCollisionEnabled(bool enabled);
     void toggleTofCollision();
     void onTofCollisionSetResult(bool success, const QString& message);
+    void updateDepthObstacleMode(const QString& mode);
+    void setDepthObstacleMode(const QString& mode);
+    void onDepthObstacleModeSetResult(bool success, const QString& message);
     void updateDiagnosticsMode(const QString& mode);
     void toggleDiagnosticsMode();
     void onDiagnosticsModeSetResult(bool success, const QString& message);
@@ -61,12 +65,17 @@ private:
     TouchButton* phone_remote_toggle_btn_{nullptr};
     QLabel* tof_collision_label_{nullptr};
     TouchButton* tof_collision_toggle_btn_{nullptr};
+    QLabel* depth_obstacle_mode_label_{nullptr};
+    TouchButton* depth_obstacle_off_btn_{nullptr};
+    TouchButton* depth_obstacle_simple_btn_{nullptr};
+    TouchButton* depth_obstacle_costmap_btn_{nullptr};
     QLabel* diagnostics_mode_label_{nullptr};
     TouchButton* diagnostics_toggle_btn_{nullptr};
     QString dock_alignment_mode_{"hybrid"};
     bool visual_docking_enabled_{false};
     bool phone_remote_enabled_{false};
     bool tof_collision_enabled_{true};
+    QString depth_obstacle_mode_{"simple"};
     bool diagnostics_debug_enabled_{false};
 };
 

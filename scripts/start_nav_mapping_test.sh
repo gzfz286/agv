@@ -13,9 +13,10 @@ setsid ros2 launch agv_bringup agv_full.launch.py \
   use_real_wheel:=true \
   use_real_lidar:=true \
   use_real_imu:=true \
-  use_real_camera:=false \
+  use_real_camera:=true \
   use_real_mcu:=false \
-  depth_avoidance_enabled:=false \
+  depth_obstacle_mode:=saved \
+  depth_avoidance_enabled:=true \
   tof_safety_enabled:=false \
   tof_fail_closed_on_stale:=false \
   safety_fail_closed_on_safety_stale:=false \

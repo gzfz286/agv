@@ -85,8 +85,9 @@ def test_semantic_zones_generate_keepout_and_absolute_speed_masks(tmp_path):
     assert speed.value_at_grid(3, 0) == 18
     # Slow zone wins over route edge speed.
     assert speed.value_at_grid(7, 0) == 8
-    # No restriction outside lines and speed-limit zones.
-    assert speed.value_at_grid(0, 7) == 0
+    # No restriction outside lines and speed-limit zones: 1.00 m/s is above
+    # the controller cap, so the speed filter does not pin Nav2 to 0 m/s.
+    assert speed.value_at_grid(0, 7) == 100
 
     keepout_yaml = yaml.safe_load(result.keepout_yaml.read_text(encoding="utf-8"))
     speed_yaml = yaml.safe_load(result.speed_yaml.read_text(encoding="utf-8"))
@@ -94,3 +95,37 @@ def test_semantic_zones_generate_keepout_and_absolute_speed_masks(tmp_path):
     assert speed_yaml["mode"] == "raw"
     assert keepout_yaml["origin"] == [0.0, 0.0, 0.0]
     assert speed_yaml["resolution"] == 1.0
+
+
+def test_empty_speed_mask_defaults_to_unrestricted_speed(tmp_path):
+    map_image = tmp_path / "empty.pgm"
+    _write_pgm(map_image, width=4, height=3)
+    map_yaml = tmp_path / "empty.yaml"
+    map_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "image": str(map_image),
+                "resolution": 1.0,
+                "origin": [0.0, 0.0, 0.0],
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    semantic = {
+        "version": 1,
+        "map_id": "empty",
+        "route_nodes": [],
+        "route_edges": [],
+        "zones": [],
+    }
+
+    result = build_semantic_filter_masks(semantic, map_yaml, tmp_path / "generated")
+    speed = load_pgm_pixels(result.speed_pgm)
+
+    assert all(
+        speed.value_at_grid(x, y) == 100
+        for y in range(speed.height)
+        for x in range(speed.width)
+    )

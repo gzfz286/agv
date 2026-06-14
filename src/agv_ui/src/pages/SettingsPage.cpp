@@ -140,6 +140,10 @@ SettingsPage::SettingsPage(RosBridge* bridge, QWidget* parent)
                 this, &SettingsPage::updateVisualDockingEnabled);
         connect(bridge_, &RosBridge::visualDockingSetResult,
                 this, &SettingsPage::onVisualDockingSetResult);
+        connect(bridge_, &RosBridge::depthObstacleModeChanged,
+                this, &SettingsPage::updateDepthObstacleMode);
+        connect(bridge_, &RosBridge::depthObstacleModeSetResult,
+                this, &SettingsPage::onDepthObstacleModeSetResult);
     }
     connect(btnBack, &TouchButton::clicked, this, [this]() { emit backRequested(); });
     connect(btnExitApp, &TouchButton::clicked, this, []() {
@@ -220,6 +224,7 @@ QWidget* SettingsPage::buildSystemTab() {
     rightColumn->addWidget(buildVisualDockingCard());
     rightColumn->addWidget(buildPhoneRemoteCard());
     rightColumn->addWidget(buildTofCollisionCard());
+    rightColumn->addWidget(buildDepthObstacleModeCard());
     rightColumn->addWidget(buildDiagnosticsModeCard());
 
     auto* sysCard = new QFrame;
@@ -417,6 +422,54 @@ QWidget* SettingsPage::buildTofCollisionCard() {
     return card;
 }
 
+QWidget* SettingsPage::buildDepthObstacleModeCard() {
+    auto* card = new QFrame;
+    card->setStyleSheet(qssCard());
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 10, 12, 10);
+    lay->setSpacing(6);
+
+    auto* hd = new QLabel(QString::fromUtf8("深度相机避障"));
+    hd->setFont(fontHeadline());
+    lay->addWidget(hd);
+
+    depth_obstacle_mode_label_ = new QLabel(QString::fromUtf8("速度避障"));
+    depth_obstacle_mode_label_->setStyleSheet(QString("color:%1; background:transparent; font-weight:600;").arg(kText.name()));
+    lay->addWidget(depth_obstacle_mode_label_);
+
+    auto* row = new QHBoxLayout;
+    depth_obstacle_off_btn_ = new TouchButton(QString::fromUtf8("关闭相机避障"), TouchButton::Ghost);
+    depth_obstacle_simple_btn_ = new TouchButton(QString::fromUtf8("速度避障"), TouchButton::Primary);
+    depth_obstacle_costmap_btn_ = new TouchButton(QString::fromUtf8("Local Costmap"), TouchButton::Ghost);
+    depth_obstacle_off_btn_->setIconText(QString::fromUtf8("0"));
+    depth_obstacle_simple_btn_->setIconText(QString::fromUtf8("S"));
+    depth_obstacle_costmap_btn_->setIconText(QString::fromUtf8("C"));
+    for (auto* btn : {depth_obstacle_off_btn_, depth_obstacle_simple_btn_, depth_obstacle_costmap_btn_}) {
+        btn->setMinimumHeight(kButtonHBig);
+    }
+    row->addWidget(depth_obstacle_off_btn_, 1);
+    row->addWidget(depth_obstacle_simple_btn_, 1);
+    row->addWidget(depth_obstacle_costmap_btn_, 1);
+    lay->addLayout(row);
+
+    auto* hint = new QLabel(QString::fromUtf8("关闭相机避障：相机不参与导航避障；速度避障：只做近距离减速/停车；Local Costmap：点云接入 Nav2 局部代价地图。保存后需重启整个程序。"));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+    lay->addWidget(hint);
+
+    connect(depth_obstacle_off_btn_, &TouchButton::clicked, this, [this]() {
+        setDepthObstacleMode("off");
+    });
+    connect(depth_obstacle_simple_btn_, &TouchButton::clicked, this, [this]() {
+        setDepthObstacleMode("simple");
+    });
+    connect(depth_obstacle_costmap_btn_, &TouchButton::clicked, this, [this]() {
+        setDepthObstacleMode("costmap");
+    });
+    updateDepthObstacleMode("simple");
+    return card;
+}
+
 void SettingsPage::updateDockAlignmentMode(const QString& mode) {
     const QString normalized = mode.trimmed().toLower();
     dock_alignment_mode_ = (normalized == "laser_range" || normalized == "reflector" || normalized == "hybrid")
@@ -584,6 +637,63 @@ void SettingsPage::toggleTofCollision() {
 void SettingsPage::onTofCollisionSetResult(bool success, const QString& /*message*/) {
     if (tof_collision_toggle_btn_) tof_collision_toggle_btn_->setEnabled(true);
     if (!success) updateTofCollisionEnabled(tof_collision_enabled_);
+}
+
+void SettingsPage::updateDepthObstacleMode(const QString& mode) {
+    const QString normalized = mode.trimmed().toLower();
+    depth_obstacle_mode_ = (normalized == "off" || normalized == "costmap")
+        ? normalized
+        : QString::fromUtf8("simple");
+    const bool off = depth_obstacle_mode_ == "off";
+    const bool simple = depth_obstacle_mode_ == "simple";
+    const bool costmap = depth_obstacle_mode_ == "costmap";
+    if (depth_obstacle_mode_label_) {
+        QString label = QString::fromUtf8("速度避障");
+        if (off) label = QString::fromUtf8("关闭相机避障");
+        if (costmap) label = QString::fromUtf8("Local Costmap");
+        depth_obstacle_mode_label_->setText(label);
+    }
+    if (depth_obstacle_off_btn_) {
+        depth_obstacle_off_btn_->setVariant(off ? TouchButton::Primary : TouchButton::Ghost);
+        depth_obstacle_off_btn_->setEnabled(true);
+    }
+    if (depth_obstacle_simple_btn_) {
+        depth_obstacle_simple_btn_->setVariant(simple ? TouchButton::Primary : TouchButton::Ghost);
+        depth_obstacle_simple_btn_->setEnabled(true);
+    }
+    if (depth_obstacle_costmap_btn_) {
+        depth_obstacle_costmap_btn_->setVariant(costmap ? TouchButton::Primary : TouchButton::Ghost);
+        depth_obstacle_costmap_btn_->setEnabled(true);
+    }
+}
+
+void SettingsPage::setDepthObstacleMode(const QString& mode) {
+    const QString normalized = mode.trimmed().toLower();
+    const QString selected = (normalized == "off" || normalized == "costmap")
+        ? normalized
+        : QString::fromUtf8("simple");
+    QString target = QString::fromUtf8("速度避障");
+    if (selected == "off") target = QString::fromUtf8("关闭相机避障");
+    if (selected == "costmap") target = QString::fromUtf8("Local Costmap");
+    if (!ConfirmDialog::ask(this, QString::fromUtf8("切换避障模式"),
+                            QString::fromUtf8("将下次启动模式保存为：%1。\n切换后需要重启整个程序才会生效。").arg(target))) {
+        return;
+    }
+    if (depth_obstacle_off_btn_) depth_obstacle_off_btn_->setEnabled(false);
+    if (depth_obstacle_simple_btn_) depth_obstacle_simple_btn_->setEnabled(false);
+    if (depth_obstacle_costmap_btn_) depth_obstacle_costmap_btn_->setEnabled(false);
+    if (bridge_) {
+        bridge_->setDepthObstacleMode(selected);
+    } else {
+        updateDepthObstacleMode(depth_obstacle_mode_);
+    }
+}
+
+void SettingsPage::onDepthObstacleModeSetResult(bool success, const QString& /*message*/) {
+    if (depth_obstacle_off_btn_) depth_obstacle_off_btn_->setEnabled(true);
+    if (depth_obstacle_simple_btn_) depth_obstacle_simple_btn_->setEnabled(true);
+    if (depth_obstacle_costmap_btn_) depth_obstacle_costmap_btn_->setEnabled(true);
+    if (!success) updateDepthObstacleMode(depth_obstacle_mode_);
 }
 
 void SettingsPage::updateDiagnosticsMode(const QString& mode) {

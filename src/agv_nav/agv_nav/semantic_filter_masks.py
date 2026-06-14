@@ -25,6 +25,7 @@ class StaticMapInfo:
 class MaskBuildConfig:
     speed_resolution_mps: float = 0.01
     route_corridor_width_m: float = 0.60
+    unrestricted_speed_mps: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,11 @@ def build_semantic_filter_masks(
     output.mkdir(parents=True, exist_ok=True)
 
     keepout_rows = [[0 for _ in range(static_map.width)] for _ in range(static_map.height)]
-    speed_rows = [[0 for _ in range(static_map.width)] for _ in range(static_map.height)]
+    unrestricted_speed = _encode_speed(cfg.unrestricted_speed_mps, cfg)
+    speed_rows = [
+        [unrestricted_speed for _ in range(static_map.width)]
+        for _ in range(static_map.height)
+    ]
 
     for zone in semantic_map.zones.values():
         if len(zone.polygon) < 3:

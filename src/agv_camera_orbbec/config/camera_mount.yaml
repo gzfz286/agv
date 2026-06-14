@@ -5,7 +5,7 @@ camera_mount:
   x: 0.10
   y: 0.00
   z: 0.25
-  # Roll/pitch/yaw, in radians
+  # Roll/pitch/yaw, in radians. The physical camera points upward 45 degrees.
   roll: 0.0
-  pitch: 0.0
+  pitch: -0.785398
   yaw: 0.0

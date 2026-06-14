@@ -5,6 +5,7 @@ PKG = Path(__file__).resolve().parents[1]
 LAUNCH = PKG / "launch" / "navigation_with_depth_avoidance.launch.py"
 SETUP = PKG / "setup.py"
 PARAMS = PKG / "config" / "nav2_params.yaml"
+CAMERA_COSTMAP_PARAMS = PKG / "config" / "nav2_params_camera_costmap.yaml"
 ORCH = PKG / "agv_nav" / "nav_orchestrator_node.py"
 NAV_LAUNCH = PKG / "launch" / "nav.launch.py"
 SPEED_TUNER = PKG / "agv_nav" / "nav_speed_tuner_node.py"
@@ -111,8 +112,26 @@ def test_velocity_smoother_consumes_safety_arbiter_output():
     assert "('cmd_vel_smoothed', 'cmd_vel')" in text
 
 
-def test_depth_points_feed_local_costmap_only():
+def test_depth_points_are_staged_but_not_enabled_in_local_costmap():
     params = PARAMS.read_text(encoding="utf-8")
+    local_costmap = params[
+        params.index("local_costmap:") : params.index("global_costmap:")
+    ]
+    global_costmap = params[
+        params.index("global_costmap:") : params.index("planner_server:")
+    ]
+
+    assert "observation_sources: scan\n" in local_costmap
+    assert "observation_sources: scan camera_points" not in local_costmap
+    assert "camera_points:" in local_costmap
+    assert "topic: /camera/depth/points" in local_costmap
+    assert 'data_type: "PointCloud2"' in local_costmap
+    assert "camera_points:" not in global_costmap
+    assert "/camera/depth/points" not in global_costmap
+
+
+def test_camera_costmap_params_enable_depth_points_only_in_local_costmap():
+    params = CAMERA_COSTMAP_PARAMS.read_text(encoding="utf-8")
     local_costmap = params[
         params.index("local_costmap:") : params.index("global_costmap:")
     ]
@@ -124,8 +143,24 @@ def test_depth_points_feed_local_costmap_only():
     assert "camera_points:" in local_costmap
     assert "topic: /camera/depth/points" in local_costmap
     assert 'data_type: "PointCloud2"' in local_costmap
+    assert "observation_sources: scan\n" in global_costmap
     assert "camera_points:" not in global_costmap
     assert "/camera/depth/points" not in global_costmap
+
+
+def test_depth_obstacle_mode_selects_simple_or_local_costmap_params():
+    launch = NAV_LAUNCH.read_text(encoding="utf-8")
+    orch = ORCH.read_text(encoding="utf-8")
+
+    assert "DeclareLaunchArgument('depth_obstacle_mode', default_value='saved'" in launch
+    assert "'nav2_camera_costmap_params_file'" in launch
+    assert "'depth_obstacle_mode': depth_obstacle_mode" in launch
+    assert "'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file" in launch
+    assert 'self.declare_parameter("depth_obstacle_mode", "saved")' in orch
+    assert '"nav2_camera_costmap_params_file"' in orch
+    assert "def _select_nav2_params_file" in orch
+    assert 'mode == "costmap"' in orch
+    assert "requires full program restart" in orch
 
 
 def test_orchestrator_uses_agv_nav_depth_launch():

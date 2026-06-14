@@ -39,6 +39,8 @@ def test_nav_launch_exposes_chassis_test_parameter_files_and_flags():
     text = (AGV_NAV / "launch" / "nav.launch.py").read_text(encoding="utf-8")
 
     assert "DeclareLaunchArgument('nav2_params_file'" in text
+    assert "DeclareLaunchArgument('depth_obstacle_mode', default_value='saved'" in text
+    assert "'nav2_camera_costmap_params_file'" in text
     assert "DeclareLaunchArgument('realtime_priority'" in text
     assert "'hardware_health_params_file'" in text
     assert "depth_avoidance_enabled" in text
@@ -46,6 +48,8 @@ def test_nav_launch_exposes_chassis_test_parameter_files_and_flags():
     assert "safety_fail_closed_on_safety_stale" in text
     assert "safety_fail_closed_on_health_stale" in text
     assert "'nav2_params_file': nav2_params_file" in text
+    assert "'depth_obstacle_mode': depth_obstacle_mode" in text
+    assert "'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file" in text
     assert "'realtime_priority': ParameterValue(" in text
     assert "parameters=[hardware_health_params]" in text
 
@@ -59,6 +63,8 @@ def test_agv_full_forwards_realtime_priority_to_nav_launch():
         1
     ]
     assert "'realtime_priority': realtime_priority" in nav_include
+    assert "'depth_obstacle_mode': depth_obstacle_mode" in nav_include
+    assert "'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file" in nav_include
 
 
 def test_agv_full_forwards_tof_safety_switch_to_mcu_bridge():
@@ -102,6 +108,8 @@ def test_nav_orchestrator_forwards_chassis_test_nav2_flags():
     )
 
     assert 'self.declare_parameter("realtime_priority", True)' in text
+    assert 'self.declare_parameter("depth_obstacle_mode", "saved")' in text
+    assert '"nav2_camera_costmap_params_file"' in text
     assert 'self.declare_parameter("depth_avoidance_enabled", True)' in text
     assert 'self.declare_parameter("tof_safety_enabled", True)' in text
     assert 'self.declare_parameter("tof_fail_closed_on_stale", True)' in text
