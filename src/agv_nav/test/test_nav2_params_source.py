@@ -3,6 +3,9 @@ import re
 
 
 PARAMS = Path(__file__).resolve().parents[1] / "config" / "nav2_params.yaml"
+CAMERA_PARAMS = (
+    Path(__file__).resolve().parents[1] / "config" / "nav2_params_camera_costmap.yaml"
+)
 SCAN_MERGER = (
     Path(__file__).resolve().parents[2]
     / "agv_lidar_s3"
@@ -82,6 +85,16 @@ def test_click_navigation_is_position_first_with_gentle_rotation():
     assert max_decel[2] >= -0.50
 
 
+def test_navigation_uses_stable_fixed_lookahead_from_baseline():
+    text = PARAMS.read_text(encoding="utf-8")
+
+    assert _bool_param(text, "use_velocity_scaled_lookahead_dist") is False
+    assert _numeric_param(text, "lookahead_dist") == 0.6
+    assert _numeric_param(text, "min_lookahead_dist") == 0.3
+    assert _numeric_param(text, "max_lookahead_dist") == 0.9
+    assert _numeric_param(text, "lookahead_time") == 1.5
+
+
 def test_navigation_tf_tolerance_absorbs_localization_jitter():
     text = PARAMS.read_text(encoding="utf-8")
 
@@ -91,19 +104,29 @@ def test_navigation_tf_tolerance_absorbs_localization_jitter():
     assert max(tolerances) <= 0.50
 
 
-def test_default_navigation_speed_matches_wheel_stable_limit():
-    text = PARAMS.read_text(encoding="utf-8")
+def test_default_navigation_speed_uses_fast_profile_limits():
+    for path in (PARAMS, CAMERA_PARAMS):
+        text = path.read_text(encoding="utf-8")
 
-    max_velocity = _numeric_array_param(text, "max_velocity")
-    min_velocity = _numeric_array_param(text, "min_velocity")
-    max_accel = _numeric_array_param(text, "max_accel")
-    max_decel = _numeric_array_param(text, "max_decel")
+        max_velocity = _numeric_array_param(text, "max_velocity")
+        min_velocity = _numeric_array_param(text, "min_velocity")
+        max_accel = _numeric_array_param(text, "max_accel")
+        max_decel = _numeric_array_param(text, "max_decel")
 
-    assert 0.30 <= _numeric_param(text, "desired_linear_vel") <= 0.32
-    assert 0.32 <= max_velocity[0] <= 0.34
-    assert -0.34 <= min_velocity[0] <= -0.32
-    assert 0.25 <= max_accel[0] <= 0.35
-    assert -0.45 <= max_decel[0] <= -0.35
+        assert _numeric_param(text, "desired_linear_vel") == 0.648
+        assert max_velocity[0] == 0.666
+        assert min_velocity[0] == -0.666
+        assert 0.25 <= max_accel[0] <= 0.35
+        assert -0.45 <= max_decel[0] <= -0.35
+        assert _numeric_param(text, "max_linear_mps") == 0.666
+
+
+def test_navigation_slows_earlier_before_goal_to_avoid_hard_braking():
+    for path in (PARAMS, CAMERA_PARAMS):
+        text = path.read_text(encoding="utf-8")
+
+        assert _numeric_param(text, "approach_velocity_scaling_dist") >= 1.0
+        assert 0.07 <= _numeric_param(text, "min_approach_linear_velocity") <= 0.10
 
 
 def test_costmap_obstacle_ranges_match_merged_scan_range():

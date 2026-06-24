@@ -67,7 +67,19 @@ def test_agv_full_forwards_realtime_priority_to_nav_launch():
     assert "'nav2_camera_costmap_params_file': nav2_camera_costmap_params_file" in nav_include
 
 
-def test_agv_full_forwards_tof_safety_switch_to_mcu_bridge():
+def test_agv_full_disables_stub_mcu_battery_when_real_wheel_is_active():
+    text = (AGV_BRINGUP / "launch" / "agv_full.launch.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "stub_mcu_publish_battery" in text
+    assert "ParameterValue" in text
+    assert "False if '" in text
+    assert "real_wheel_eff" in text
+    assert "'publish_battery_state': stub_mcu_publish_battery" in text
+
+
+def test_agv_full_keeps_mcu_bridge_out_of_tof_safety_chain():
     text = (AGV_BRINGUP / "launch" / "agv_full.launch.py").read_text(
         encoding="utf-8"
     )
@@ -77,7 +89,13 @@ def test_agv_full_forwards_tof_safety_switch_to_mcu_bridge():
     )[1]
     mcu_include = mcu_include.split("condition=IfCondition(real_mcu_eff)", 1)[0]
 
-    assert "'tof_collision_enabled': tof_safety_enabled" in mcu_include
+    tof_include = text.split(
+        "FindPackageShare('agv_tof_hllas'), 'launch', 'hllas_tof.launch.py'"
+    )[1]
+    tof_include = tof_include.split("condition=IfCondition(real_tof_eff)", 1)[0]
+
+    assert "'tof_collision_enabled': tof_safety_enabled" not in mcu_include
+    assert "'tof_collision_enabled': tof_safety_enabled" in tof_include
 
 
 def test_nav2_launch_can_override_safety_nodes_from_launch_arguments():

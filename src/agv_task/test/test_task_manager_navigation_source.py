@@ -57,6 +57,30 @@ def test_task_manager_starts_and_waits_for_nav_stack_before_goal():
     )
 
 
+def test_task_manager_publishes_terminal_failure_detail():
+    source = SOURCE.read_text(encoding="utf-8")
+    start_body = re.search(
+        r"void onStart\(.*?\) \{(.*?)\n    void onCancel",
+        source,
+        re.S,
+    ).group(1)
+    status_body = re.search(
+        r"void publishStatus\(\) \{(.*?)\n    static double normalizeAngle",
+        source,
+        re.S,
+    ).group(1)
+    finish_body = re.search(
+        r"void finishTask\(.*?\) \{(.*?)\n    void publishZeroVelocity",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "terminal_detail_" in source
+    assert "terminal_detail_.clear();" in start_body
+    assert 'terminal_detail_ = reason ? reason : "";' in finish_body
+    assert "m.detail = terminal_detail_;" in status_body
+
+
 def test_task_manager_aligns_absolute_yaw_before_arrival_actions():
     source = SOURCE.read_text(encoding="utf-8")
 

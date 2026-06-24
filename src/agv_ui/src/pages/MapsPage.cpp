@@ -20,6 +20,15 @@ namespace agv::ui {
 
 using namespace theme;
 
+namespace {
+QString navSpeedProfileLabel(const QString& profile) {
+    const QString normalized = profile.trimmed().toLower();
+    if (normalized == "slow") return QString::fromUtf8("低速");
+    if (normalized == "fast") return QString::fromUtf8("高速");
+    return QString::fromUtf8("标准");
+}
+} // namespace
+
 MapsPage::MapsPage(RosBridge* bridge, QWidget* parent)
     : QWidget(parent), bridge_(bridge) {
 
@@ -58,6 +67,11 @@ MapsPage::MapsPage(RosBridge* bridge, QWidget* parent)
     status_label_->setFont(fontCaption());
     status_label_->setStyleSheet(QString("color:%1;").arg(kTextDim.name()));
     rightLay->addWidget(status_label_);
+
+    profile_label_ = new QLabel(QString::fromUtf8("当前挡位: 高速"));
+    profile_label_->setFont(fontCaption());
+    profile_label_->setStyleSheet(QString("color:%1;").arg(kText.name()));
+    rightLay->addWidget(profile_label_);
 
     auto* lblTip = new QLabel(
         "建图: ▶ 开始建图 → 推车走完场地 → 💾 保存地图 → ■ 停止建图\n"
@@ -113,6 +127,8 @@ MapsPage::MapsPage(RosBridge* bridge, QWidget* parent)
     connect(btnStopNav_,  &TouchButton::clicked, this, &MapsPage::onStopNav);
     connect(bridge_, &RosBridge::navigationStartResult,
             this, &MapsPage::onNavigationStartResult);
+    connect(bridge_, &RosBridge::navigationSpeedProfileChanged,
+            this, &MapsPage::onNavigationSpeedProfileChanged);
     connect(chkScanOverlay, &QCheckBox::toggled, this, [this](bool enabled) {
         if (canvas_) canvas_->setScanOverlayEnabled(enabled);
     });
@@ -133,6 +149,12 @@ void MapsPage::setStatus(const QString& text, const QString& color_hex) {
     if (!status_label_) return;
     status_label_->setText(text);
     status_label_->setStyleSheet(QString("color:%1;").arg(color_hex));
+}
+
+void MapsPage::onNavigationSpeedProfileChanged(const QString& profile) {
+    if (!profile_label_) return;
+    profile_label_->setText(
+        QString::fromUtf8("当前挡位: %1").arg(navSpeedProfileLabel(profile)));
 }
 
 void MapsPage::onStartMapping() {

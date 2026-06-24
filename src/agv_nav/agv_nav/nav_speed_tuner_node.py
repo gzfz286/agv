@@ -10,6 +10,8 @@ from rcl_interfaces.srv import SetParameters
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ PROFILES = {
         "standard", 0.31, 0.33, 0.30, -0.40, 44, 0.33, 50, 50, 0.45, 0.45, -0.45
     ),
     "fast": SpeedProfile(
-        "fast", 0.36, 0.37, 0.30, -0.40, 50, 0.37, 50, 50, 0.45, 0.45, -0.45
+        "fast", 0.648, 0.666, 0.30, -0.40, 90, 0.666, 50, 50, 0.45, 0.45, -0.45
     ),
 }
 
@@ -84,12 +86,24 @@ class NavSpeedTunerNode(Node):
         self._wheel_params = self.create_client(
             SetParameters, "/zlac_wheel/set_parameters", callback_group=callback_group
         )
+        self._current_profile_name = "fast"
+        self._pending_profile_name: str | None = None
+        profile_qos = QoSProfile(
+            depth=1,
+            durability=DurabilityPolicy.TRANSIENT_LOCAL,
+            reliability=ReliabilityPolicy.RELIABLE,
+        )
+        self._profile_pub = self.create_publisher(
+            String, "navigation_speed_profile", profile_qos
+        )
         self.create_service(
             SetNavSpeed,
             "set_navigation_speed",
             self._on_set_navigation_speed,
             callback_group=callback_group,
         )
+        self.create_timer(1.0, self._retry_pending_profile, callback_group=callback_group)
+        self._publish_current_profile()
         self.get_logger().info(
             "Nav speed tuner ready. profiles=" + ",".join(PROFILES.keys())
         )
@@ -105,7 +119,50 @@ class NavSpeedTunerNode(Node):
             )
             return response
 
-        steps = [
+        self._current_profile_name = profile.name
+        self._pending_profile_name = profile.name
+        self._publish_current_profile()
+
+        steps = self._apply_profile(profile)
+        ok = all(step_ok for step_ok, _ in steps)
+        if ok:
+            self._pending_profile_name = None
+        detail = "; ".join(message for _, message in steps)
+        response.success = True
+        response.detail = (
+            f"profile={profile.name} applied: {detail}"
+            if ok
+            else f"profile={profile.name} pending apply: {detail}"
+        )
+        response.desired_linear_vel = profile.desired_linear_vel
+        response.max_velocity = profile.max_velocity
+        response.max_accel = profile.max_accel
+        response.wheel_max_rpm = profile.wheel_max_rpm
+        self.get_logger().info(response.detail)
+        return response
+
+    def _publish_current_profile(self) -> None:
+        msg = String()
+        msg.data = self._current_profile_name
+        self._profile_pub.publish(msg)
+
+    def _retry_pending_profile(self) -> None:
+        if self._pending_profile_name is None:
+            return
+        profile = PROFILES.get(self._pending_profile_name)
+        if profile is None:
+            self._pending_profile_name = None
+            return
+        steps = self._apply_nav2_profile(profile)
+        if all(step_ok for step_ok, _ in steps):
+            self._pending_profile_name = None
+            self.get_logger().info(f"profile={profile.name} pending apply complete")
+
+    def _apply_profile(self, profile: SpeedProfile) -> list[tuple[bool, str]]:
+        return self._apply_nav2_profile(profile) + self._apply_wheel_profile(profile)
+
+    def _apply_nav2_profile(self, profile: SpeedProfile) -> list[tuple[bool, str]]:
+        return [
             self._apply_remote_parameters(
                 "controller_server",
                 self._controller_params,
@@ -124,6 +181,10 @@ class NavSpeedTunerNode(Node):
                     _double_array_param("max_decel", [profile.max_decel, 0.0, profile.max_angular_decel]),
                 ],
             ),
+        ]
+
+    def _apply_wheel_profile(self, profile: SpeedProfile) -> list[tuple[bool, str]]:
+        return [
             self._apply_remote_parameters(
                 "zlac_wheel",
                 self._wheel_params,
@@ -135,21 +196,6 @@ class NavSpeedTunerNode(Node):
                 ],
             ),
         ]
-
-        ok = all(step_ok for step_ok, _ in steps)
-        detail = "; ".join(message for _, message in steps)
-        response.success = ok
-        response.detail = (
-            f"profile={profile.name} applied: {detail}"
-            if ok
-            else f"profile={profile.name} partially failed: {detail}"
-        )
-        response.desired_linear_vel = profile.desired_linear_vel
-        response.max_velocity = profile.max_velocity
-        response.max_accel = profile.max_accel
-        response.wheel_max_rpm = profile.wheel_max_rpm
-        self.get_logger().info(response.detail)
-        return response
 
     def _apply_remote_parameters(
         self,

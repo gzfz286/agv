@@ -14,6 +14,8 @@ uint8 active_door
 uint8 position
 bool door_open
 uint8 roller_mask
+uint8 roller_dir_mask
+uint8 platform_dir
 bool roller_running
 uint8 queue_depth
 uint32 active_task_id

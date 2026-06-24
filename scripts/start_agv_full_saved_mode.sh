@@ -22,7 +22,7 @@ autoload_active_map() {
         map_path="$(tr -d '\r\n' < "$marker")"
         if [ -n "$map_path" ]; then
           echo "[$(date '+%F %T')] loading active map: $map_path"
-          if timeout 120s ros2 service call /load_map agv_msgs/srv/LoadMap "{path: '$map_path'}"; then
+          if timeout 120s ros2 service call /load_map agv_msgs/srv/LoadMap "{path: '$map_path', force_reload: false}"; then
             echo "[$(date '+%F %T')] active map load request finished"
             for _ in $(seq 1 12); do
               if timeout 8s ros2 run tf2_ros tf2_echo map base_link -r 1 2>&1 |
@@ -48,13 +48,18 @@ autoload_active_map() {
 autoload_active_map &
 
 exec ros2 launch agv_bringup agv_full.launch.py \
-  use_real_hw:=true \
-  use_real_camera:=true \
+  use_real_hw:=false \
+  use_real_wheel:=true \
+  use_real_lidar:=true \
+  use_real_tof:=true \
+  use_real_imu:=true \
+  use_real_mcu:=false \
+  use_real_camera:=false \
   headless:=false \
   realtime_priority:=false \
   depth_obstacle_mode:=saved \
   depth_avoidance_enabled:=true \
-  tof_safety_enabled:=false \
-  tof_fail_closed_on_stale:=false \
+  tof_safety_enabled:=true \
+  tof_fail_closed_on_stale:=true \
   safety_fail_closed_on_safety_stale:=false \
   safety_fail_closed_on_health_stale:=false

@@ -22,6 +22,7 @@ public:
 signals:
     void backRequested();
     void startAccepted(const agv_msgs::msg::Task& task, const QString& target_name);
+    void relocalizeAtStartRequested();
 
 private slots:
     void refreshPose();

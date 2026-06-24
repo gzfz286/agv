@@ -49,11 +49,20 @@ StartCheckPage::StartCheckPage(RosBridge* bridge, QWidget* parent)
     detail_->setStyleSheet(QString("color:%1;").arg(kTextDim.name()));
     root->addWidget(detail_);
 
+    auto* relocalize = new TouchButton(QString::fromUtf8("已在起点，重置定位"), TouchButton::Warning);
+    relocalize->setMinimumHeight(kButtonHBig);
+    root->addWidget(relocalize);
+
     auto* ok = new TouchButton(QString::fromUtf8("确定并启动"), TouchButton::Primary);
     ok->setMinimumHeight(kButtonHBig);
     root->addWidget(ok);
 
     connect(back, &TouchButton::clicked, this, [this]() { emit backRequested(); });
+    connect(relocalize, &TouchButton::clicked, this, [this]() {
+        status_->setText(QString::fromUtf8("正在重置定位..."));
+        status_->setStyleSheet(QString("color:%1;").arg(kWarning.name()));
+        emit relocalizeAtStartRequested();
+    });
     connect(ok, &TouchButton::clicked, this, &StartCheckPage::verifyStart);
     connect(&AppState::instance(), &AppState::changed, this, &StartCheckPage::refreshPose);
     refreshPose();

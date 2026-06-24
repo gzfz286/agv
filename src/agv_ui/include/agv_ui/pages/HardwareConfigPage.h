@@ -32,15 +32,24 @@ private:
         QSpinBox* tof_cabin_end_addr{nullptr};
         QSpinBox* bldc_speed_mv{nullptr};
         QSpinBox* tof_present_mm{nullptr};
+        QSpinBox* tof_present_left_tol_mm{nullptr};
+        QSpinBox* tof_present_right_tol_mm{nullptr};
         QSpinBox* tof_full_mm{nullptr};
         QSpinBox* tof_clear_mm{nullptr};
         QSpinBox* stable_samples{nullptr};
         std::array<QSpinBox*, 7> laser_addr{};
         std::array<QSpinBox*, 7> laser_present_mm{};
+        std::array<QSpinBox*, 7> laser_present_left_tol_mm{};
+        std::array<QSpinBox*, 7> laser_present_right_tol_mm{};
         std::array<QSpinBox*, 7> laser_clear_mm{};
+        std::array<QSpinBox*, 6> slot_to_platform_present_mm{};
+        std::array<QSpinBox*, 6> slot_to_platform_present_left_tol_mm{};
+        std::array<QSpinBox*, 6> slot_to_platform_present_right_tol_mm{};
         std::array<std::array<QSpinBox*, 4>, 2> door_positions{};
+        std::array<QSpinBox*, 2> door_open_positions{};
         std::array<std::array<QSpinBox*, 4>, 6> slot_positions{};
         struct DoorMotionEditors {
+            QSpinBox* open_position{nullptr};
             QSpinBox* open_turns{nullptr};
             QSpinBox* open_pulses{nullptr};
             QSpinBox* close_turns{nullptr};
@@ -65,6 +74,7 @@ private:
         QSpinBox* platform_to_slot_timeout_ticks{nullptr};
         QSpinBox* slot_to_platform_timeout_ticks{nullptr};
         QSpinBox* platform_to_conveyor_timeout_ticks{nullptr};
+        QSpinBox* electric_latch_action_ticks{nullptr};
         std::array<QCheckBox*, 4> home_polarity{};
         std::array<QCheckBox*, 4> roller_dir_invert{};
     };
@@ -80,6 +90,8 @@ private:
     void sendHardwareMcuRpc(const QJsonObject& root);
     void sendNextHardwareSaveChunk();
     void notifyHardwareConfigSaving();
+    static int doorOpenPositionFromEditors(const DensoCabinEditors::DoorMotionEditors& editors);
+    static void setDoorOpenPositionEditors(DensoCabinEditors::DoorMotionEditors& editors, int position);
     void setHardwareConfigStatus(const QString& text, bool warning = false);
     void updateTofDistanceLabels(const QJsonObject& obj);
     void setTofDistanceLabel(int index, int distance_mm, bool stale);
@@ -88,7 +100,7 @@ private:
 
     RosBridge* bridge_;
     DensoCabinEditors denso_;
-    std::array<int, 7> laser_addr_cache_{{1, 2, 3, 4, 5, 6, 7}};
+    std::array<int, 7> laser_addr_cache_{{7, 1, 2, 3, 4, 5, 6}};
     QLabel* mcu_rpc_status_label_{nullptr};
     std::array<QLabel*, 7> tof_distance_labels_{};
     QList<QJsonObject> pending_save_chunks_;

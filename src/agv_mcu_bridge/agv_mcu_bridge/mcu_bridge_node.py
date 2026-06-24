@@ -9,7 +9,6 @@ Outbound:
     /mcu_response   agv_msgs/McuResponse  (ack per inbound command)
     /battery_state  agv_msgs/BatteryState (1 Hz, soc from STM32 status)
     /safety_state   agv_msgs/SafetyState  (1 Hz, mirrors local e-stop flag)
-    /tof_safety_state agv_msgs/TofSafetyState (async TOFSense-M guard state)
 
 Mirrors the topic surface of stub_drivers/stub_mcu so the UI doesn't need
 to change when switching from stub to real driver.
@@ -25,9 +24,7 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.exceptions import ParameterUninitializedException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from std_msgs.msg import Bool
-from std_srvs.srv import SetBool, Trigger
+from std_srvs.srv import Trigger
 
 from agv_msgs.msg import (
     BatteryState,
@@ -35,7 +32,6 @@ from agv_msgs.msg import (
     McuCommand,
     McuResponse,
     SafetyState,
-    TofSafetyState,
 )
 from agv_msgs.srv import McuRpc
 
@@ -103,13 +99,6 @@ class McuBridgeNode(Node):
         self._estop = False
         self._software_estop = False
         self._hardware_estop = False
-        self._tof_front_stop = False
-        self._tof_rear_stop = False
-        self._tof_stale = True
-        self._tof_stale_mask = 0
-        self._tof_collision_enabled = bool(
-            self.declare_parameter("tof_collision_enabled", True).value
-        )
         self._denso_origin_switch_ok = False
         self._denso_homed = False
         self._denso_mode = 0
@@ -121,6 +110,8 @@ class McuBridgeNode(Node):
         self._denso_position = 0
         self._denso_door_open = False
         self._denso_roller_mask = 0
+        self._denso_roller_dir_mask = 0
+        self._denso_platform_dir = 0
         self._denso_roller_running = False
         self._denso_queue_depth = 0
         self._denso_active_task_id = 0
@@ -143,24 +134,17 @@ class McuBridgeNode(Node):
         self._pub_response = self.create_publisher(McuResponse, "mcu_response", 10)
         self._pub_battery = self.create_publisher(BatteryState, "battery_state", 10)
         self._pub_safety = self.create_publisher(SafetyState, "safety_state", 10)
-        self._pub_tof = self.create_publisher(TofSafetyState, "tof_safety_state", 10)
         self._pub_denso = self.create_publisher(DensoCabinState, "denso_cabin_state", 10)
-        latched_qos = QoSProfile(depth=1)
-        latched_qos.reliability = ReliabilityPolicy.RELIABLE
-        latched_qos.durability = DurabilityPolicy.TRANSIENT_LOCAL
-        self._pub_tof_collision_enabled = self.create_publisher(Bool, "tof_collision_enabled", latched_qos)
 
         self._srv_estop = self.create_service(
             Trigger, "emergency_stop", self._on_estop)
         self._srv_clear = self.create_service(
             Trigger, "clear_emergency_stop", self._on_clear_estop)
         self._srv_rpc = self.create_service(McuRpc, "mcu_rpc", self._on_mcu_rpc)
-        self._srv_tof_collision = self.create_service(SetBool, "set_tof_collision_enabled", self._on_set_tof_collision_enabled)
 
         self._timer = self.create_timer(1.0 / status_rate, self._publish_status)
         self._thread = threading.Thread(target=self._read_loop, daemon=True)
         self._thread.start()
-        self._publish_tof_collision_enabled()
         self.get_logger().info(
             f"MCU bridge starting (port={self.port}, baud={self.baudrate})"
         )
@@ -270,7 +254,9 @@ class McuBridgeNode(Node):
             return
         tof_event = try_parse_tof_event(payload)
         if tof_event is not None:
-            self._publish_tof_event(tof_event)
+            self.get_logger().debug(
+                "ignoring MCU TOF event; host-side TOF is authoritative"
+            )
             return
         estop_event = try_parse_estop_event(payload)
         if estop_event is not None:
@@ -285,29 +271,6 @@ class McuBridgeNode(Node):
         with self._rpc_condition:
             self._rpc_responses.append(payload)
             self._rpc_condition.notify_all()
-
-    def _publish_tof_event(self, event) -> None:
-        self._tof_front_stop = bool(event.front_stop)
-        self._tof_rear_stop = bool(event.rear_stop)
-        self._tof_stale = bool(event.stale)
-        self._tof_stale_mask = int(event.stale_mask)
-
-        msg = TofSafetyState()
-        msg.stamp = self.get_clock().now().to_msg()
-        msg.enabled = self._tof_collision_enabled
-        msg.front_stop = self._tof_front_stop
-        msg.rear_stop = self._tof_rear_stop
-        msg.stale = self._tof_stale
-        msg.stale_mask = self._tof_stale_mask
-        msg.front_min_m = self._msg_distance(event.front_min_m)
-        msg.rear_min_m = self._msg_distance(event.rear_min_m)
-        msg.front_left_m = self._msg_distance(event.front_left_m)
-        msg.front_right_m = self._msg_distance(event.front_right_m)
-        msg.rear_left_m = self._msg_distance(event.rear_left_m)
-        msg.rear_right_m = self._msg_distance(event.rear_right_m)
-        msg.level = event.level
-        msg.blocked_direction = event.blocked_direction
-        self._pub_tof.publish(msg)
 
     def _publish_estop_event(self, event) -> None:
         was_hardware_estop = self._hardware_estop
@@ -331,6 +294,8 @@ class McuBridgeNode(Node):
         self._denso_position = max(0, min(255, int(getattr(event, "position", 0))))
         self._denso_door_open = bool(getattr(event, "door_open", False))
         self._denso_roller_mask = max(0, min(255, int(getattr(event, "roller_mask", 0))))
+        self._denso_roller_dir_mask = max(0, min(255, int(getattr(event, "roller_dir_mask", 0))))
+        self._denso_platform_dir = max(0, min(1, int(getattr(event, "platform_dir", 0))))
         self._denso_roller_running = bool(event.roller_running)
         self._denso_queue_depth = max(0, min(255, int(getattr(event, "queue_depth", 0))))
         self._denso_active_task_id = max(0, min(4294967295, int(getattr(event, "active_task_id", 0))))
@@ -382,6 +347,8 @@ class McuBridgeNode(Node):
         msg.position = self._denso_position
         msg.door_open = self._denso_door_open
         msg.roller_mask = self._denso_roller_mask
+        msg.roller_dir_mask = self._denso_roller_dir_mask
+        msg.platform_dir = self._denso_platform_dir
         msg.roller_running = self._denso_roller_running
         msg.queue_depth = self._denso_queue_depth
         msg.active_task_id = self._denso_active_task_id
@@ -392,9 +359,6 @@ class McuBridgeNode(Node):
         msg.laser_present = self._denso_laser_present
         msg.fault = self._denso_fault
         self._pub_denso.publish(msg)
-
-    def _msg_distance(self, value) -> float:
-        return 0.0 if value is None else float(value)
 
     def _send_bytes(self, frame: bytes) -> bool:
         with self._serial_lock:
@@ -414,7 +378,46 @@ class McuBridgeNode(Node):
                 self._online = False
                 return False
 
-    def _send_rpc_request(self, frame: bytes, timeout_sec: float) -> dict | None:
+    @staticmethod
+    def _rpc_response_matches_request(request_payload: dict | None, response: dict) -> bool:
+        if request_payload is None:
+            return True
+
+        payload_type = str(response.get("type", ""))
+        if payload_type == "cfg":
+            return (
+                request_payload.get("device") == "config"
+                and request_payload.get("op") == "get"
+            )
+
+        if payload_type == "rpc":
+            return (
+                response.get("device") == request_payload.get("device")
+                and response.get("op") == request_payload.get("op")
+            )
+
+        if "device" in response or "op" in response:
+            return (
+                response.get("device") == request_payload.get("device")
+                and response.get("op") == request_payload.get("op")
+            )
+
+        return False
+
+    @staticmethod
+    def _rpc_response_has_laser_distances(request_payload: dict, response: dict) -> bool:
+        return (
+            request_payload.get("device") == "sensor"
+            and request_payload.get("op") in {"read_all", "laser_read_all"}
+            and isinstance(response.get("laser_mm"), list)
+        )
+
+    def _send_rpc_request(
+        self,
+        frame: bytes,
+        timeout_sec: float,
+        request_payload: dict | None = None,
+    ) -> dict | None:
         with self._serial_lock:
             serial_port = self._serial
             if serial_port is None:
@@ -440,7 +443,13 @@ class McuBridgeNode(Node):
                 while self._running:
                     with self._rpc_condition:
                         if self._rpc_responses:
-                            return self._rpc_responses.pop(0)
+                            candidate = self._rpc_responses.pop(0)
+                            if self._rpc_response_matches_request(request_payload, candidate):
+                                return candidate
+                            self.get_logger().debug(
+                                "ignoring unmatched MCU RPC response: "
+                                + json.dumps(candidate, separators=(",", ":"), ensure_ascii=True)
+                            )
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         return None
@@ -482,10 +491,13 @@ class McuBridgeNode(Node):
                 serial_available = self._serial is not None
             if not serial_available:
                 return False, None, "serial offline"
-            response = self._send_rpc_request(line, timeout_sec)
+            response = self._send_rpc_request(line, timeout_sec, payload)
             if response is not None:
-                ok = bool(response.get("ok", False))
+                has_laser_distances = self._rpc_response_has_laser_distances(payload, response)
+                ok = bool(response.get("ok", False)) or has_laser_distances
                 detail = str(response.get("detail", "ok" if ok else "failed"))
+                if has_laser_distances and not bool(response.get("ok", False)):
+                    detail = "partial laser read"
                 return ok, response, detail
         return False, None, "timeout waiting for MCU response"
 
@@ -494,6 +506,7 @@ class McuBridgeNode(Node):
         if not isinstance(bays, list):
             return False, None, "bays must be an array"
 
+        timeout_sec = 20.0
         door_delay_ms = int(request_payload.get("door_delay_ms", 300))
         tof_stop_mm = int(request_payload.get("tof_stop_mm", 450))
         ok, response, detail = self._send_rpc_json({
@@ -501,7 +514,7 @@ class McuBridgeNode(Node):
             "device": "config",
             "op": "set_delay",
             "door_delay_ms": door_delay_ms,
-        })
+        }, timeout_sec=timeout_sec)
         if not ok:
             return ok, response, f"set_delay failed: {detail}"
 
@@ -510,7 +523,7 @@ class McuBridgeNode(Node):
             "device": "config",
             "op": "set_tof",
             "tof_stop_mm": tof_stop_mm,
-        })
+        }, timeout_sec=timeout_sec)
         if not ok:
             return ok, response, f"set_tof failed: {detail}"
 
@@ -534,7 +547,7 @@ class McuBridgeNode(Node):
                 right_close_angle=int(bay.get("right_close_angle", 180)),
                 servo_speed=int(bay.get("servo_speed", 800)),
             ).decode("ascii"))
-            ok, response, detail = self._send_rpc_json(line)
+            ok, response, detail = self._send_rpc_json(line, timeout_sec=timeout_sec)
             if not ok:
                 return ok, response, f"set_bay {bay_id} failed: {detail}"
 
@@ -542,7 +555,7 @@ class McuBridgeNode(Node):
             "cmd": "rpc",
             "device": "config",
             "op": "save",
-        }, timeout_sec=2.0)
+        }, timeout_sec=timeout_sec)
         return ok, response, detail
 
     def _timeout_for_rpc_payload(self, request_payload: dict) -> float:
@@ -550,8 +563,19 @@ class McuBridgeNode(Node):
             op = request_payload.get("op")
             if op == "get":
                 return 3.0
-            if op in {"set", "save", "defaults", "calibrate_slot"}:
-                return 5.0
+            if op in {
+                "set",
+                "save",
+                "defaults",
+                "calibrate_slot",
+                "calibrate_y_mid",
+                "calibrate_door",
+                "set_delay",
+                "set_tof",
+                "set_bay",
+                "set_denso_hw",
+            }:
+                return 20.0
         return 1.0
 
     def _on_mcu_rpc(self, request, response):
@@ -592,18 +616,6 @@ class McuBridgeNode(Node):
         response.detail = detail
         self.get_logger().info(
             f"mcu_rpc response success={ok} detail={detail}")
-        return response
-
-    def _on_set_tof_collision_enabled(self, request, response):
-        self._tof_collision_enabled = bool(request.data)
-        self._publish_tof_collision_enabled()
-        self._publish_status()
-        response.success = True
-        response.message = (
-            "tof collision enabled"
-            if self._tof_collision_enabled
-            else "tof collision disabled"
-        )
         return response
 
     def _read_hardware_config(self):
@@ -722,31 +734,16 @@ class McuBridgeNode(Node):
         battery.charging = False
         self._pub_battery.publish(battery)
 
-    def _publish_tof_collision_enabled(self) -> None:
-        msg = Bool()
-        msg.data = bool(self._tof_collision_enabled)
-        self._pub_tof_collision_enabled.publish(msg)
-
     def _publish_status(self) -> None:
         self._publish_battery_now()
-        tof_blocked = self._tof_collision_enabled and (
-            self._tof_front_stop or self._tof_rear_stop
-        )
         safety = SafetyState()
         safety.stamp = self.get_clock().now().to_msg()
         safety.emergency_stop = self._estop
-        safety.bumper = tof_blocked
+        safety.bumper = False
         safety.charge_dock_detected = False
         safety.io_bitmap = 0
         if self._online:
             safety.io_bitmap |= 0x01
-        if self._tof_collision_enabled:
-            if self._tof_front_stop:
-                safety.io_bitmap |= 0x10
-            if self._tof_rear_stop:
-                safety.io_bitmap |= 0x20
-            if self._tof_stale:
-                safety.io_bitmap |= 0x40
         self._pub_safety.publish(safety)
 
 

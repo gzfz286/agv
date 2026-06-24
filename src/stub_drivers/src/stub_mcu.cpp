@@ -12,7 +12,11 @@
 class StubMcu : public rclcpp::Node {
 public:
     StubMcu() : Node("stub_mcu") {
-        pub_bat_  = create_publisher<agv_msgs::msg::BatteryState>("battery_state", 10);
+        publish_battery_state_ =
+            declare_parameter<bool>("publish_battery_state", true);
+        if (publish_battery_state_) {
+            pub_bat_ = create_publisher<agv_msgs::msg::BatteryState>("battery_state", 10);
+        }
         pub_safe_ = create_publisher<agv_msgs::msg::SafetyState>("safety_state", 10);
         pub_resp_ = create_publisher<agv_msgs::msg::McuResponse>("mcu_response", 10);
 
@@ -39,20 +43,23 @@ public:
         timer_ = create_wall_timer(std::chrono::milliseconds(200),
             std::bind(&StubMcu::tick, this));
         RCLCPP_INFO(get_logger(),
-            "stub_mcu: publishing battery + safety, accepting /mcu_command");
+            "stub_mcu: publishing safety%s, accepting /mcu_command",
+            publish_battery_state_ ? " + battery" : "");
     }
 
 private:
     void tick() {
-        agv_msgs::msg::BatteryState b;
-        b.stamp = now();
-        b.voltage = 24.5f;
-        b.current = 1.2f;
-        b.soc = soc_;
-        b.temperature = 32.0f;
-        b.charging = false;
-        pub_bat_->publish(b);
-        if (soc_ > 20.0f) soc_ -= 0.05f;
+        if (publish_battery_state_) {
+            agv_msgs::msg::BatteryState b;
+            b.stamp = now();
+            b.voltage = 24.5f;
+            b.current = 1.2f;
+            b.soc = soc_;
+            b.temperature = 32.0f;
+            b.charging = false;
+            pub_bat_->publish(b);
+            if (soc_ > 20.0f) soc_ -= 0.05f;
+        }
 
         agv_msgs::msg::SafetyState s;
         s.stamp = now();
@@ -106,6 +113,7 @@ private:
 
     float soc_{85.0f};
     bool  estop_{false};
+    bool  publish_battery_state_{true};
 };
 
 int main(int argc, char** argv) {

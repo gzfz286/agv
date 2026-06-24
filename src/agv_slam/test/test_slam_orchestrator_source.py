@@ -50,6 +50,23 @@ def test_load_map_is_idempotent_for_current_localization_map():
     assert "lookup_transform(\"map\", \"base_link\", rclpy.time.Time())" in text
 
 
+def test_load_map_force_reload_skips_current_map_short_circuit():
+    srv = (SOURCE.parents[2] / "agv_msgs" / "srv" / "LoadMap.srv").read_text(
+        encoding="utf-8"
+    )
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "bool force_reload" in srv
+    load_map_body = text.split("def _on_load_map", 1)[1].split(
+        "\n    # ---------- Process management", 1
+    )[0]
+    assert "force_reload = bool(getattr(request, \"force_reload\", False))" in load_map_body
+    assert "if not force_reload and self._is_current_localization_map(path):" in load_map_body
+    assert load_map_body.index("if not force_reload") < load_map_body.index(
+        "self._kill_running"
+    )
+
+
 def test_save_map_success_requires_static_and_posegraph_files():
     text = SOURCE.read_text(encoding="utf-8")
 

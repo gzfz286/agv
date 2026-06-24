@@ -1,0 +1,15 @@
+hllas_tof_modbus_node:
+  ros__parameters:
+    port: /dev/agv_tof
+    baudrate: 9600
+    serial_timeout_s: 0.05
+    inter_request_delay_s: 0.01
+    poll_period_s: 0.10
+    stop_distance_m: 0.45
+    warning_distance_m: 0.80
+    max_distance_m: 4.0
+    baseline_m: 0.29
+    front_left_id: 1
+    front_right_id: 2
+    rear_left_id: 3
+    rear_right_id: 4

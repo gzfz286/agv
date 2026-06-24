@@ -63,6 +63,44 @@ def test_standard_profile_matches_safe_default_navigation_speed():
     assert 0.32 <= wheel_max_v <= 0.34
 
 
+def test_fast_profile_is_twenty_percent_above_previous_fast_default():
+    text = SOURCE.read_text(encoding="utf-8")
+    match = re.search(
+        r'"fast":\s*SpeedProfile\(\s*"fast",\s*'
+        r"([0-9.]+),\s*([0-9.]+),\s*([0-9.]+),\s*(-[0-9.]+),\s*"
+        r"([0-9]+),\s*([0-9.]+),\s*([0-9]+),\s*([0-9]+),\s*"
+        r"([0-9.]+),\s*([0-9.]+),\s*(-[0-9.]+)\s*,?",
+        text,
+    )
+    assert match is not None, "fast profile missing or layout changed"
+
+    (
+        desired_linear_vel,
+        smoother_max_v,
+        max_accel,
+        max_decel,
+        wheel_max_rpm,
+        wheel_max_v,
+        wheel_accel_ms,
+        wheel_decel_ms,
+        max_angular_velocity,
+        max_angular_accel,
+        max_angular_decel,
+    ) = match.groups()
+
+    assert float(desired_linear_vel) == 0.648
+    assert float(smoother_max_v) == 0.666
+    assert int(wheel_max_rpm) == 90
+    assert float(wheel_max_v) == 0.666
+    assert float(max_accel) == 0.30
+    assert float(max_decel) == -0.40
+    assert int(wheel_accel_ms) == 50
+    assert int(wheel_decel_ms) == 50
+    assert float(max_angular_velocity) == 0.45
+    assert float(max_angular_accel) == 0.45
+    assert float(max_angular_decel) == -0.45
+
+
 def test_speed_profiles_keep_final_field_wheel_ramp_for_heavy_chassis():
     for profile in ("slow", "standard", "fast"):
         (
@@ -89,3 +127,32 @@ def test_speed_tuner_applies_profile_angular_limits_to_smoother():
     assert "profile.max_angular_velocity" in text
     assert "profile.max_angular_accel" in text
     assert "profile.max_angular_decel" in text
+
+
+def test_speed_tuner_publishes_and_retries_selected_profile_for_late_nav_stack():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "from std_msgs.msg import String" in text
+    assert "from rclpy.qos import DurabilityPolicy" in text
+    assert "DurabilityPolicy.TRANSIENT_LOCAL" in text
+    assert '"navigation_speed_profile"' in text
+    assert "self._current_profile_name = \"fast\"" in text
+    assert "self._pending_profile_name: str | None = None" in text
+    assert "self._pending_profile_name = profile.name" in text
+    assert "self.create_timer(1.0, self._retry_pending_profile" in text
+    assert "def _publish_current_profile" in text
+    assert "def _retry_pending_profile" in text
+    assert "response.success = True" in text
+    assert "pending apply" in text
+
+
+def test_pending_profile_retry_does_not_repeatedly_touch_wheel_driver():
+    text = SOURCE.read_text(encoding="utf-8")
+    body = re.search(
+        r"def _retry_pending_profile\(self\) -> None:(.*?)\n    def ",
+        text,
+        re.S,
+    ).group(1)
+
+    assert "_apply_nav2_profile(profile)" in body
+    assert "_wheel_params" not in body

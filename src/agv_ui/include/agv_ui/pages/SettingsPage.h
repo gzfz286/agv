@@ -45,6 +45,8 @@ private:
     void updateDepthObstacleMode(const QString& mode);
     void setDepthObstacleMode(const QString& mode);
     void onDepthObstacleModeSetResult(bool success, const QString& message);
+    void showDepthObstacleRestartDialog();
+    void restartFullProgram();
     void updateDiagnosticsMode(const QString& mode);
     void toggleDiagnosticsMode();
     void onDiagnosticsModeSetResult(bool success, const QString& message);

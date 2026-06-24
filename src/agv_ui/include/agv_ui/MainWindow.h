@@ -39,6 +39,7 @@ private slots:
 
 private:
     bool loadLatestNavigationMap();
+    void reloadLocalizationForStartCheck();
     QString mapsDir() const;
     QString timestampId() const;
 

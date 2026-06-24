@@ -1,4 +1,5 @@
 string path
+bool force_reload
 ---
 bool success
 string detail

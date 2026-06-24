@@ -188,3 +188,48 @@ def test_settings_page_exposes_navigation_speed_profiles():
     assert 'requestNavigationSpeedProfile("slow")' in settings_source
     assert 'requestNavigationSpeedProfile("standard")' in settings_source
     assert 'requestNavigationSpeedProfile("fast")' in settings_source
+
+
+def test_maps_page_shows_current_navigation_speed_profile():
+    bridge_header = (ROOT / "src/agv_ui/include/agv_ui/RosBridge.h").read_text(
+        encoding="utf-8"
+    )
+    bridge_source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(
+        encoding="utf-8"
+    )
+    maps_header = (ROOT / "src/agv_ui/include/agv_ui/pages/MapsPage.h").read_text(
+        encoding="utf-8"
+    )
+    maps_source = (ROOT / "src/agv_ui/src/pages/MapsPage.cpp").read_text(
+        encoding="utf-8"
+    )
+
+    assert "void navigationSpeedProfileChanged(const QString& profile);" in bridge_header
+    assert "emit navigationSpeedProfileChanged(profile)" in bridge_source
+    assert 'create_subscription<std_msgs::msg::String>("navigation_speed_profile"' not in bridge_source
+    assert 'create_subscription<std_msgs::msg::String>(\n        "navigation_speed_profile",\n        rclcpp::QoS(1).reliable().transient_local()' in bridge_source
+    assert "currentSpeedChanged" not in bridge_header
+    assert "currentSpeedChanged" not in maps_source
+    assert "QLabel*       profile_label_" in maps_header
+    assert "void onNavigationSpeedProfileChanged(const QString& profile);" in maps_header
+    assert "profile_label_ = new QLabel" in maps_source
+
+    assert "connect(bridge_, &RosBridge::navigationSpeedProfileChanged" in maps_source
+    assert "void MapsPage::onNavigationSpeedProfileChanged(const QString& profile)" in maps_source
+    assert "profile_label_->setText" in maps_source
+    assert "当前挡位: 高速" in maps_source
+    assert "当前挡位" in maps_source
+    assert "当前速度" not in maps_source
+
+
+def test_navigation_speed_profile_request_keeps_ui_state_when_tuner_is_missing():
+    bridge_source = (ROOT / "src/agv_ui/src/RosBridge.cpp").read_text(
+        encoding="utf-8"
+    )
+    body = _function_body(bridge_source, "requestNavigationSpeedProfile")
+
+    assert "emit navigationSpeedProfileChanged(profile);" in body
+    assert body.index("emit navigationSpeedProfileChanged(profile);") < body.index(
+        "service_is_ready()"
+    )
+    assert "profile stored locally" in body

@@ -7,7 +7,6 @@
 #include <QMetaObject>
 #include <QStringList>
 #include <chrono>
-#include <cmath>
 #include <exception>
 #include <memory>
 #include <thread>
@@ -117,7 +116,7 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
         "denso_cabin_state", 10,
         [this, on_gui](const agv_msgs::msg::DensoCabinState::SharedPtr msg) {
             const QString summary = QString(
-                "mode=%1 step=%2 slot=%3 door=%4 pos=%5 roller=%6 fault=%7 task=%8 queue=%9")
+                "mode=%1 step=%2 slot=%3 door=%4 pos=%5 roller=%6 fault=%7 task=%8 queue=%9 pdir=%10 rdir=%11")
                 .arg(int(msg->mode))
                 .arg(int(msg->step))
                 .arg(int(msg->active_slot))
@@ -126,8 +125,18 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
                 .arg(int(msg->roller_mask))
                 .arg(int(msg->fault_code))
                 .arg(msg->active_task_id)
-                .arg(int(msg->queue_depth));
+                .arg(int(msg->queue_depth))
+                .arg(int(msg->platform_dir))
+                .arg(int(msg->roller_dir_mask));
             on_gui([this, summary]() { emit densoCabinStateChanged(summary); });
+        });
+
+    sub_nav_speed_profile_ = node_->create_subscription<std_msgs::msg::String>(
+        "navigation_speed_profile",
+        rclcpp::QoS(1).reliable().transient_local(),
+        [this, on_gui](const std_msgs::msg::String::SharedPtr m) {
+            const QString profile = QString::fromStdString(m->data);
+            on_gui([this, profile]() { emit navigationSpeedProfileChanged(profile); });
         });
 
     sub_diagnostics_mode_ = node_->create_subscription<std_msgs::msg::String>(
@@ -186,7 +195,6 @@ void RosBridge::rosThreadLoop(int argc, char** argv) {
     // making the UI icon flash between two positions.
 
     // Publishers -------------------------------------------------------------
-    pub_cmdvel_   = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
     pub_mode_req_ = node_->create_publisher<agv_msgs::msg::RobotMode>("mode_request", 10);
     pub_mcu_cmd_  = node_->create_publisher<agv_msgs::msg::McuCommand>("mcu_command", 10);
     pub_goal_     = node_->create_publisher<geometry_msgs::msg::PoseStamped>(
@@ -329,9 +337,8 @@ void RosBridge::requestEStop() {
         cli_wheel_estop_->async_send_request(
             std::make_shared<std_srvs::srv::Trigger::Request>());
     }
-    // Also publish zero twist immediately
-    geometry_msgs::msg::Twist t;
-    if (pub_cmdvel_) pub_cmdvel_->publish(t);
+    // Also publish zero twist immediately if manual control owns /cmd_vel.
+    releaseManualCmdVel();
     setWheelEnable(false);
     emit notification("warn", "急停已触发");
 }
@@ -350,11 +357,27 @@ void RosBridge::requestReturnHome() {
 }
 
 void RosBridge::publishCmdVel(double v_mps, double omega_rps) {
-    if (!pub_cmdvel_) return;
+    auto pub = manualCmdVelPublisher();
+    if (!pub) return;
     geometry_msgs::msg::Twist t;
     t.linear.x  = v_mps;
     t.angular.z = omega_rps;
-    pub_cmdvel_->publish(t);
+    pub->publish(t);
+}
+
+rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr RosBridge::manualCmdVelPublisher() {
+    if (!node_) return nullptr;
+    if (!pub_cmdvel_) {
+        pub_cmdvel_ = node_->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
+    }
+    return pub_cmdvel_;
+}
+
+void RosBridge::releaseManualCmdVel() {
+    if (!pub_cmdvel_) return;
+    geometry_msgs::msg::Twist stop;
+    pub_cmdvel_->publish(stop);
+    pub_cmdvel_.reset();
 }
 
 void RosBridge::publishMcuCommand(uint8_t command, int param_int) {
@@ -446,7 +469,7 @@ void RosBridge::requestSaveMap(const QString& name) {
         });
 }
 
-void RosBridge::requestLoadMap(const QString& path) {
+void RosBridge::requestLoadMap(const QString& path, bool force_reload) {
     const auto ts = AppState::instance().taskStatus();
     if (AppState::instance().lightRunMode() ||
         ts.state == agv_msgs::msg::TaskStatus::STATE_RUNNING ||
@@ -460,6 +483,7 @@ void RosBridge::requestLoadMap(const QString& path) {
     }
     auto req = std::make_shared<agv_msgs::srv::LoadMap::Request>();
     req->path = path.toStdString();
+    req->force_reload = force_reload;
     cli_load_map_->async_send_request(req,
         [this](rclcpp::Client<agv_msgs::srv::LoadMap>::SharedFuture f) {
             auto r = f.get();
@@ -469,6 +493,7 @@ void RosBridge::requestLoadMap(const QString& path) {
 }
 
 void RosBridge::requestStartNavigation() {
+    releaseManualCmdVel();
     if (!cli_start_nav_ || !cli_start_nav_->service_is_ready()) {
         const QString msg = "navigation service unavailable";
         emit notification("warn", msg);
@@ -507,8 +532,11 @@ void RosBridge::requestStopNavigation() {
 }
 
 void RosBridge::requestNavigationSpeedProfile(const QString& profile) {
+    emit navigationSpeedProfileChanged(profile);
     if (!cli_set_nav_speed_ || !cli_set_nav_speed_->service_is_ready()) {
-        emit notification("warn", "speed tuning service unavailable");
+        emit notification("warn",
+            QString("speed tuning service unavailable; profile stored locally: %1")
+                .arg(profile));
         return;
     }
     auto req = std::make_shared<agv_msgs::srv::SetNavSpeed::Request>();

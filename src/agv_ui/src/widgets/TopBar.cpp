@@ -105,13 +105,25 @@ void TopBar::refresh() {
     lbl_mode_->setStyleSheet(QString("color:%1; background:transparent;").arg(modeColor(m).name()));
 
     auto bat = s.battery();
+    QString battery_text;
+    QString battery_style;
     if (bat.stamp.sec == 0 && bat.stamp.nanosec == 0) {
-        lbl_battery_->setText("电量 —");
-        lbl_battery_->setStyleSheet(QString("color:%1; background:transparent;").arg(kTextDim.name()));
+        battery_text = "电量 —";
+        battery_style = QString("color:%1; background:transparent;").arg(kTextDim.name());
     } else {
         QColor c = bat.soc > 30 ? kBatteryOk : (bat.soc > 15 ? kBatteryLow : kBatteryCrit);
-        lbl_battery_->setText(QString("电量 %1%  %2V").arg(bat.soc, 0, 'f', 0).arg(bat.voltage, 0, 'f', 1));
-        lbl_battery_->setStyleSheet(QString("color:%1; background:transparent;").arg(c.name()));
+        battery_text = QString("电量 %1%  %2V")
+            .arg(bat.soc, 0, 'f', 0)
+            .arg(bat.voltage, 0, 'f', 1);
+        battery_style = QString("color:%1; background:transparent;").arg(c.name());
+    }
+    if (battery_text != last_battery_text_) {
+        lbl_battery_->setText(battery_text);
+        last_battery_text_ = battery_text;
+    }
+    if (battery_style != last_battery_style_) {
+        lbl_battery_->setStyleSheet(battery_style);
+        last_battery_style_ = battery_style;
     }
 }
 

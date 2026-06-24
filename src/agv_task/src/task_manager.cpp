@@ -161,6 +161,7 @@ private:
         retries_ = 0;
         nav_retries_ = 0;
         loops_done_ = 0;
+        terminal_detail_.clear();
         clearRetryTimers();
         clearFinalYawAdjustment();
         state_   = TS::STATE_RUNNING;
@@ -245,6 +246,8 @@ private:
             std::snprintf(buf, sizeof(buf), "aligning yaw, %.1f deg left",
                           std::fabs(final_yaw_error_rad_) * 180.0 / M_PI);
             m.detail = buf;
+        } else if (state_ != TS::STATE_RUNNING && !terminal_detail_.empty()) {
+            m.detail = terminal_detail_;
         }
         pub_status_->publish(m);
     }
@@ -804,6 +807,7 @@ private:
         cancelActiveNavGoal();
         last_nav_distance_remaining_ = 0.0f;
         stopBaseAndReleaseWheels();
+        terminal_detail_ = reason ? reason : "";
         state_ = terminal_state;
         RCLCPP_INFO(get_logger(), "Task terminal state=%u (%s)",
                     terminal_state, reason ? reason : "");
@@ -892,6 +896,7 @@ private:
     bool have_pose_{false};
     std::vector<agv_msgs::msg::Task> tasks_;
     agv_msgs::msg::Task active_;
+    std::string terminal_detail_;
     uint8_t state_{TS::STATE_IDLE};
     int wp_idx_{-1}, ac_idx_{-1}, retries_{0}, loops_done_{0};
 };

@@ -155,6 +155,8 @@ class DensoStatusEvent:
     position: int
     door_open: bool
     roller_mask: int
+    roller_dir_mask: int
+    platform_dir: int
     roller_running: bool
     queue_depth: int
     active_task_id: int
@@ -200,6 +202,8 @@ def try_parse_denso_status_event(payload: dict) -> DensoStatusEvent | None:
         position=_coerce_int(payload.get("position", 0)),
         door_open=_coerce_bool(payload.get("door_open", False)),
         roller_mask=roller_mask,
+        roller_dir_mask=_coerce_int(payload.get("roller_dir_mask", 0)),
+        platform_dir=_coerce_int(payload.get("platform_dir", 0)),
         roller_running=_coerce_bool(payload.get("roller_running", roller_mask)),
         queue_depth=_coerce_int(payload.get("queue_depth", payload.get("queue", 0))),
         active_task_id=_coerce_int(payload.get("active_task_id", payload.get("task_id", 0))),

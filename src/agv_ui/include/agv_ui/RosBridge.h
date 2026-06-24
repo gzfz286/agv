@@ -61,11 +61,12 @@ public slots:
     void requestClearEStop();
     void requestReturnHome();
     void publishCmdVel(double v_mps, double omega_rps);
+    void releaseManualCmdVel();
     void publishMcuCommand(uint8_t command, int param_int);
     void requestStartMapping();
     void requestStopMapping();
     void requestSaveMap(const QString& name);
-    void requestLoadMap(const QString& path);
+    void requestLoadMap(const QString& path, bool force_reload = false);
     void requestStartNavigation();
     void requestStopNavigation();
     void requestNavigationSpeedProfile(const QString& profile);
@@ -108,9 +109,11 @@ signals:
     void mcuRpcResultForRequest(const QString& request_json, bool success,
                                 const QString& response_json, const QString& detail);
     void densoCabinStateChanged(const QString& summary);
+    void navigationSpeedProfileChanged(const QString& profile);
 
 private:
     void rosThreadLoop(int argc, char** argv);
+    rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr manualCmdVelPublisher();
 
     QThread*                      worker_{nullptr};
     std::shared_ptr<rclcpp::Node> node_;
@@ -127,6 +130,7 @@ private:
     rclcpp::Subscription<agv_msgs::msg::DensoCabinState>::SharedPtr  sub_denso_cabin_state_;
     rclcpp::Subscription<geometry_msgs::msg::Pose2D>::SharedPtr      sub_pose_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_diagnostics_mode_;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_nav_speed_profile_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr           sub_dock_alignment_mode_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_tof_collision_enabled_;
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr             sub_phone_remote_enabled_;

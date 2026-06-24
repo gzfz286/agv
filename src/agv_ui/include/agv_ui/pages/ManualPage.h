@@ -43,15 +43,19 @@ private:
                                           int id = 0, const QJsonObject& params = {});
     void handleDensoEnableResult(const QString& request_json, bool success,
                                  const QString& response_json, const QString& detail);
-    void sendDensoDoorJog(int motor_id, const QString& op);
+    bool confirmDensoXyzHome(const QString& target);
+    void sendDensoDoorCommand(int motor_id, const QString& op);
     void sendDensoDoorZero(int motor_id);
     void sendDensoAxisJog(int axis, const QString& op);
+    void sendDensoXyzHome();
     void sendDensoAxisHome(int axis);
     void sendDensoAxisZero(int axis);
     void sendDensoSlotRoll(int slot, const QString& direction);
     void sendDensoSlotStop(int slot);
     void sendDensoPlatformRoll(const QString& direction);
     void sendDensoPlatformStop();
+    void sendDensoElectricLatchJog(const QString& op);
+    void sendDensoElectricLatchStop();
     void sendDensoCalibrateSlot(int slot);
     QString selectedDensoDoor() const;
     int selectedDensoSlot() const;

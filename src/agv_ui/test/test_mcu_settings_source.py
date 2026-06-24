@@ -152,6 +152,27 @@ def test_hardware_config_page_uses_compact_bottom_buttons_for_four_bay_view():
     assert "card->setMaximumHeight(340);" in hardware_source
 
 
+def test_hardware_config_action_times_are_displayed_as_ms_but_saved_as_10ms_ticks():
+    hardware_source = read("src/agv_ui/src/pages/HardwareConfigPage.cpp")
+
+    assert "constexpr int kDensoTickMs = 10;" in hardware_source
+    assert "int ticksFromMs(int ms)" in hardware_source
+    assert "int msFromTicks(int ticks)" in hardware_source
+    assert "spin->setRange(kDensoTickMs, kDensoMaxTicks * kDensoTickMs);" in hardware_source
+    generic_spin_body = hardware_source.split("auto addSpinRow", 1)[1].split("addSpinRow(0, 0", 1)[0]
+    action_time_body = hardware_source.split("auto addActionTimeSpinRow", 1)[1].split(
+        "auto* polarityGrid", 1)[0]
+    assert "configureActionTimeSpin(spin);" not in generic_spin_body
+    assert "configureActionTimeSpin(spin);" in action_time_body
+    assert "ticksFromMs(denso_.conveyor_to_platform_timeout_ticks->value())" in hardware_source
+    assert "ticksFromMs(denso_.platform_to_slot_timeout_ticks->value())" in hardware_source
+    assert "ticksFromMs(denso_.slot_to_platform_timeout_ticks->value())" in hardware_source
+    assert "ticksFromMs(denso_.platform_to_conveyor_timeout_ticks->value())" in hardware_source
+    assert "ticksFromMs(denso_.electric_latch_action_ticks->value())" in hardware_source
+    assert "msFromTicks(cfg.value(\"electric_latch_action_ticks\").toInt(1000))" in hardware_source
+    assert "spin->setSingleStep(1000);" in hardware_source
+
+
 def test_agv_msgs_registers_generic_mcu_rpc_service():
     cmake = read("src/agv_msgs/CMakeLists.txt")
     srv = read("src/agv_msgs/srv/McuRpc.srv")

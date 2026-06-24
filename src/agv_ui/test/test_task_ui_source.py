@@ -101,6 +101,38 @@ def test_main_window_latest_map_load_updates_active_navigation_markers():
     assert '".active_semantic_map"' in source
 
 
+def test_start_check_relocalization_is_operator_confirmed_not_automatic():
+    header = read("src/agv_ui/include/agv_ui/RosBridge.h")
+    bridge = read("src/agv_ui/src/RosBridge.cpp")
+    start_header = read("src/agv_ui/include/agv_ui/pages/StartCheckPage.h")
+    start_source = read("src/agv_ui/src/pages/StartCheckPage.cpp")
+    source = read("src/agv_ui/src/MainWindow.cpp")
+
+    assert "void requestLoadMap(const QString& path, bool force_reload = false);" in header
+    assert "req->force_reload = force_reload;" in bridge
+    assert "void MainWindow::reloadLocalizationForStartCheck()" in source
+    assert "bridge_->requestLoadMap(map_path, true);" in source
+    assert "void relocalizeAtStartRequested();" in start_header
+    assert "emit relocalizeAtStartRequested();" in start_source
+    assert (
+        "connect(pStartCheck_, &StartCheckPage::relocalizeAtStartRequested, "
+        "this, &MainWindow::reloadLocalizationForStartCheck);"
+    ) in source
+
+    delivery_body = re.search(
+        r"void MainWindow::prepareDelivery\(.*?\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+    cruise_body = re.search(
+        r"void MainWindow::prepareCruise\(.*?\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+    assert "reloadLocalizationForStartCheck();" not in delivery_body
+    assert "reloadLocalizationForStartCheck();" not in cruise_body
+
+
 def test_main_window_clears_active_markers_in_maps_dir_when_latest_map_is_incomplete():
     source = read("src/agv_ui/src/MainWindow.cpp")
 
@@ -125,7 +157,7 @@ def test_ros_bridge_does_not_reload_maps_while_navigation_is_active():
     source = read("src/agv_ui/src/RosBridge.cpp")
 
     body = re.search(
-        r"void RosBridge::requestLoadMap\(const QString& path\) \{(.*?)\n\}",
+        r"void RosBridge::requestLoadMap\(const QString& path, bool force_reload\) \{(.*?)\n\}",
         source,
         re.S,
     ).group(1)
@@ -214,12 +246,28 @@ def test_manual_cargo_controls_use_two_column_touch_layout():
     assert "XYZ到仓" in source
     assert "入仓" in source
     assert "出仓" in source
-    assert 'sendDensoDoorJog(1, "jog_forward")' in source
-    assert 'sendDensoDoorJog(1, "jog_reverse")' in source
-    assert 'sendDensoDoorJog(1, "jog_stop")' in source
-    assert 'sendDensoRpc("door", op' in source
+    assert 'sendDensoDoorCommand(1, "open")' in source
+    assert 'sendDensoDoorCommand(1, "close")' in source
+    assert 'sendDensoDoorCommand(1, "stop")' in source
+    assert 'sendDensoRpcAfterHardwareEnabled("door", op, motor_id)' in source
     assert 'sendDensoRpcAfterHardwareEnabled("xyz", "move_slot"' in source
     assert 'sendDensoRpc("slot", "roll"' in source
+
+
+def test_manual_high_speed_linear_is_raised_by_fifty_percent_only():
+    source = read("src/agv_ui/src/pages/ManualPage.cpp")
+    body = re.search(
+        r"QWidget\* ManualPage::buildSpeedSelector\(\) \{(.*?)\n\}",
+        source,
+        re.S,
+    ).group(1)
+
+    assert "0.10, 0.30" in body
+    assert "0.20, 0.60" in body
+    assert "0.72, 1.00" in body
+    assert "0.52, 1.00" not in body
+    assert "0.40, 1.00" not in body
+    assert "case 2: v_step_ = 0.72; w_step_ = 1.00; break;" in source
 
 
 def test_top_bar_hides_ros_connection_text():

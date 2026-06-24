@@ -32,7 +32,8 @@ def test_laser_reads_hl_las1_register_zero_on_uart5():
     assert "denso_cabin_cfg.rs485_laser_uart" in read_laser
     assert "denso_cabin_cfg.laser_addr[laser_index]" in read_laser
     assert "DENSO_LASER_DISTANCE_REG" in read_laser
-    assert "denso_cabin_cfg.laser_present_mm[laser_index]" in read_laser
+    assert "DensoCabin_LaserPresentMinMm(laser_index)" in read_laser
+    assert "DensoCabin_LaserPresentMaxMm(laser_index)" in read_laser
     assert "denso_cabin_cfg.laser_clear_mm[laser_index]" in read_laser
 
 
@@ -55,23 +56,127 @@ def test_denso_defaults_define_platform_and_six_slot_laser_addresses():
         "DENSO_LASER_SLOT6 = 6",
         "INT8U laser_addr[DENSO_LASER_COUNT]",
         "INT16U laser_present_mm[DENSO_LASER_COUNT]",
+        "INT16U laser_present_left_tol_mm[DENSO_LASER_COUNT]",
+        "INT16U laser_present_right_tol_mm[DENSO_LASER_COUNT]",
         "INT16U laser_clear_mm[DENSO_LASER_COUNT]",
+        "INT16U slot_to_platform_present_mm[DENSO_SLOT_COUNT]",
+        "INT16U slot_to_platform_present_left_tol_mm[DENSO_SLOT_COUNT]",
+        "INT16U slot_to_platform_present_right_tol_mm[DENSO_SLOT_COUNT]",
     ]:
         assert token in header
     for token in [
         "denso_cabin_cfg.rs485_laser_uart = 5U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_PLATFORM] = 1U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 0U] = 2U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 1U] = 3U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 2U] = 4U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 3U] = 5U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 4U] = 6U",
-        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 5U] = 7U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_PLATFORM] = 7U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 0U] = 1U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 1U] = 2U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 2U] = 3U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 3U] = 4U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 4U] = 5U",
+        "denso_cabin_cfg.laser_addr[DENSO_LASER_SLOT1 + 5U] = 6U",
         "laser < DENSO_LASER_COUNT",
         "denso_cabin_cfg.laser_present_mm[laser] = 350U",
+        "denso_cabin_cfg.laser_present_left_tol_mm[laser] = 5U",
+        "denso_cabin_cfg.laser_present_right_tol_mm[laser] = 5U",
         "denso_cabin_cfg.laser_clear_mm[laser] = 600U",
+        "slot < DENSO_SLOT_COUNT",
+        "denso_cabin_cfg.slot_to_platform_present_mm[slot] = 350U",
+        "denso_cabin_cfg.slot_to_platform_present_left_tol_mm[slot] = 5U",
+        "denso_cabin_cfg.slot_to_platform_present_right_tol_mm[slot] = 5U",
     ]:
         assert token in source
+
+
+def test_laser_present_uses_target_window_with_left_and_right_tolerance():
+    text = read("source/denso_cabin.c")
+    read_laser = named_block(text, "DensoCabin_ReadLaserMm")
+
+    for token in [
+        "DensoCabin_LaserPresentMinMm(laser_index)",
+        "DensoCabin_LaserPresentMaxMm(laser_index)",
+        "mm >= present_min",
+        "mm <= present_max",
+        "denso_cabin_cfg.laser_present_left_tol_mm[laser_index]",
+        "denso_cabin_cfg.laser_present_right_tol_mm[laser_index]",
+    ]:
+        assert token in read_laser or token in text
+
+
+def test_laser_tolerance_config_is_parsed_reported_and_saved():
+    header = read("source/protocol.h")
+    protocol = read("source/protocol.c")
+
+    for token in [
+        "INT32S laser_present_left_tol_mm[DENSO_LASER_COUNT]",
+        "INT32S laser_present_right_tol_mm[DENSO_LASER_COUNT]",
+        "INT32S slot_to_platform_present_mm[DENSO_SLOT_COUNT]",
+        "INT32S slot_to_platform_present_left_tol_mm[DENSO_SLOT_COUNT]",
+        "INT32S slot_to_platform_present_right_tol_mm[DENSO_SLOT_COUNT]",
+    ]:
+        assert token in header
+    for token in [
+        "cmd->laser_present_left_tol_mm[i] = -1",
+        "cmd->laser_present_right_tol_mm[i] = -1",
+        "cmd->slot_to_platform_present_mm[i] = -1",
+        "cmd->slot_to_platform_present_left_tol_mm[i] = -1",
+        "cmd->slot_to_platform_present_right_tol_mm[i] = -1",
+        'Json_GetIntArrayDefault(json, "laser_present_left_tol_mm"',
+        'Json_GetIntArrayDefault(json, "laser_present_right_tol_mm"',
+        'Json_GetIntArrayDefault(json, "slot_to_platform_present_mm"',
+        'Json_GetIntArrayDefault(json, "slot_to_platform_present_left_tol_mm"',
+        'Json_GetIntArrayDefault(json, "slot_to_platform_present_right_tol_mm"',
+        'Protocol_SendU16Array(",\\"laser_present_left_tol_mm\\":["',
+        'Protocol_SendU16Array(",\\"laser_present_right_tol_mm\\":["',
+        'Protocol_SendU16Array(",\\"slot_to_platform_present_mm\\":["',
+        'Protocol_SendU16Array(",\\"slot_to_platform_present_left_tol_mm\\":["',
+        'Protocol_SendU16Array(",\\"slot_to_platform_present_right_tol_mm\\":["',
+        "denso_cabin_cfg.laser_present_left_tol_mm[i]",
+        "denso_cabin_cfg.laser_present_right_tol_mm[i]",
+        "denso_cabin_cfg.slot_to_platform_present_mm[i]",
+        "denso_cabin_cfg.slot_to_platform_present_left_tol_mm[i]",
+        "denso_cabin_cfg.slot_to_platform_present_right_tol_mm[i]",
+    ]:
+        assert token in protocol
+
+
+def test_retrieve_transfer_stops_immediately_on_slot_laser_platform_arrival():
+    text = read("source/denso_cabin.c")
+    header = read("source/denso_cabin.h")
+    retrieve = text.rsplit("static void DensoCabin_ProcessRetrieveTask", 1)[1].split(
+        "static void DensoCabin_ProcessDebugPickupTask", 1)[0]
+
+    for token in [
+        "DensoCabin_SlotToPlatformPresentNow",
+        "DensoCabin_SlotToPlatformPresentMinMm",
+        "DensoCabin_SlotToPlatformPresentMaxMm",
+        "denso_cabin_cfg.slot_to_platform_present_mm[slot_index]",
+        "denso_cabin_cfg.slot_to_platform_present_left_tol_mm[slot_index]",
+        "denso_cabin_cfg.slot_to_platform_present_right_tol_mm[slot_index]",
+    ]:
+        assert token in text or token in header
+    wait_body = retrieve.split("case DENSO_STEP_RETRIEVE_WAIT_PLATFORM_PRESENT:", 1)[1].split(
+        "case DENSO_STEP_RETRIEVE_ELECTRIC_LATCH_UP:", 1)[0]
+    sensor_check = wait_body.index("DensoCabin_SlotToPlatformPresentNow(denso_active_task.slot)")
+    stop_index = wait_body.index("DensoCabin_StopAllRollers();")
+    next_index = wait_body.index("DensoCabin_SetTaskStep(DENSO_STEP_RETRIEVE_ELECTRIC_LATCH_UP);")
+    timeout_index = wait_body.index("DensoCabin_TaskRollerActionElapsed()")
+    assert sensor_check < stop_index < next_index < timeout_index
+    assert "DensoCabin_FailLaserNotArrived();" in wait_body
+    assert "DensoCabin_LaserPresentNow(DENSO_LASER_PLATFORM)" not in wait_body
+
+
+def test_debug_unload_transfer_stops_immediately_on_slot_laser_platform_arrival():
+    text = read("source/denso_cabin.c")
+    debug_unload = text.rsplit("static void DensoCabin_ProcessDebugUnloadTask", 1)[1].split(
+        "static void DensoCabin_ProcessTaskMode", 1)[0]
+
+    wait_body = debug_unload.split("case DENSO_STEP_DEBUG_UNLOAD_WAIT_SLOT_ROLL:", 1)[1].split(
+        "case DENSO_STEP_DEBUG_UNLOAD_ELECTRIC_LATCH_UP:", 1)[0]
+    sensor_check = wait_body.index("DensoCabin_SlotToPlatformPresentNow(denso_active_task.slot)")
+    stop_index = wait_body.index("DensoCabin_StopAllRollers();")
+    next_index = wait_body.index("DensoCabin_SetTaskStep(DENSO_STEP_DEBUG_UNLOAD_ELECTRIC_LATCH_UP);")
+    timeout_index = wait_body.index("denso_step_timeout_ticks == 0UL")
+    assert sensor_check < stop_index < next_index < timeout_index
+    assert "DensoCabin_StopAllRollers();" in wait_body
 
 
 def test_drive_bus_uses_configured_uart_and_addresses():
@@ -152,18 +257,30 @@ def test_protocol_denso_rpc_uses_real_basic_functions():
 
 
 def test_sensor_rpc_reads_all_seven_lasers_and_reports_failures():
-    sensor = named_block(read("source/protocol.c"), "Protocol_HandleSensorRpc")
+    text = read("source/protocol.c")
+    sensor = named_block(text, "Protocol_HandleSensorRpc")
 
     for token in [
         'strcmp(cmd->op, "read_all")',
         'strcmp(cmd->op, "laser_read_all")',
         "DENSO_LASER_COUNT",
         "DensoCabin_ReadLaserMm(i, &mm)",
+        "Protocol_SendSensorLaserAllAck",
+        "Protocol_EnableDensoHardwareRuntime();",
         'event\\":\\"laser_all',
-        'ok ? "laser read all" : "failed"',
         'ok ? "laser read" : "failed"',
     ]:
         assert token in sensor
+    for token in [
+        "static void Protocol_SendSensorLaserAllAck",
+        '\\"laser_mm\\":[',
+        'ok ? "laser read all" : "failed"',
+    ]:
+        assert token in text
+
+    read_all_body = sensor.split('strcmp(cmd->op, "read_all")', 1)[1].split(
+        'else if (strcmp(cmd->op, "tof_read")', 1)[0]
+    assert '"hardware disabled"' not in read_all_body
 
 
 def test_denso_rpc_reports_failed_detail_on_command_failure():

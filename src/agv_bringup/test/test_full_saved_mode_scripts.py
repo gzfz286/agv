@@ -12,6 +12,7 @@ def test_full_saved_mode_autoloads_active_static_map():
     assert "autoload_active_map" in text
     assert "/home/ok/agv_ws/maps/.active_static_map" in text
     assert "ros2 service call /load_map agv_msgs/srv/LoadMap" in text
+    assert "force_reload: false" in text
     assert "ros2 service type /load_map" not in text
     assert "ros2 run tf2_ros tf2_echo map base_link" in text
     assert "active map TF ready" in text
@@ -19,6 +20,12 @@ def test_full_saved_mode_autoloads_active_static_map():
     assert "load_attempts" not in text
     assert "autoload_active_map &" in text
     assert text.index("autoload_active_map &") < text.index("exec ros2 launch")
+    assert "use_real_tof:=true" in text
+    assert "use_real_imu:=true" in text
+    assert "use_real_mcu:=false" in text
+    assert "use_real_camera:=false" in text
+    assert "tof_safety_enabled:=true" in text
+    assert "tof_safety_enabled:=false" not in text
 
 
 def test_restart_cleans_up_all_full_stack_and_nav2_nodes():
@@ -40,8 +47,13 @@ def test_restart_cleans_up_all_full_stack_and_nav2_nodes():
         "slam_toolbox",
         "depth_nav_avoidance_node",
         "tof_safety_guard_node",
+        "tof_modbus_node",
         "motion_policy_node",
         "safety_velocity_arbiter_node",
+        "stub_imu",
+        "stub_mcu",
+        "stub_wheel",
+        "stub_lidar",
     ]
 
     for pattern in required_patterns:

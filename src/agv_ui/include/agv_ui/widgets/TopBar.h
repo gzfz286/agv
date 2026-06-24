@@ -1,8 +1,8 @@
 #pragma once
 
 #include <QFrame>
+#include <QString>
 class QLabel;
-class QString;
 class QTimer;
 
 namespace agv::ui {
@@ -28,6 +28,8 @@ private:
     QLabel* lbl_clock_{nullptr};
     QTimer* clock_timer_{nullptr};
     QTimer* notice_timer_{nullptr};
+    QString last_battery_text_;
+    QString last_battery_style_;
 };
 
 } // namespace agv::ui

@@ -151,6 +151,7 @@ MainWindow::MainWindow(RosBridge* bridge, QWidget* parent)
     connect(pCruise_, &CruisePage::routeSelected, this, &MainWindow::prepareCruise);
     connect(pStartCheck_, &StartCheckPage::backRequested, this, &MainWindow::showHome);
     connect(pStartCheck_, &StartCheckPage::startAccepted, this, &MainWindow::startCheckedTask);
+    connect(pStartCheck_, &StartCheckPage::relocalizeAtStartRequested, this, &MainWindow::reloadLocalizationForStartCheck);
     connect(pHistory_, &HistoryPage::backRequested, this, &MainWindow::showHome);
     connect(pRun_, &RunPage::finished, this, &MainWindow::showHome);
     connect(pSettings_, &SettingsPage::backRequested, this, &MainWindow::showHome);
@@ -207,6 +208,13 @@ bool MainWindow::loadLatestNavigationMap() {
         : current_map_.yaml_path;
     if (!map_path.isEmpty()) bridge_->requestLoadMap(map_path);
     return true;
+}
+
+void MainWindow::reloadLocalizationForStartCheck() {
+    const QString map_path = !current_map_.posegraph_path.isEmpty()
+        ? current_map_.posegraph_path
+        : current_map_.yaml_path;
+    if (!map_path.isEmpty() && bridge_) bridge_->requestLoadMap(map_path, true);
 }
 
 void MainWindow::showHome() {

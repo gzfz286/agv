@@ -69,6 +69,17 @@ def test_denso_roller_start_and_direction_outputs_fit_do1_to_do16():
     assert "DO16_ID" not in dir_table
 
 
+def test_denso_platform_and_slot3_roller_outputs_match_field_wiring():
+    text = read("source/denso_cabin.c")
+    start_table = text.split("DensoRollerStartDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
+    dir_table = text.split("DensoRollerDirDo[DENSO_ROLLER_COUNT]", 1)[1].split("};", 1)[0]
+
+    assert "#define DENSO_PLATFORM_ROLLER_INDEX 6U" in text
+    assert "#define DENSO_SLOT_TO_ROLLER(slot) ((INT8U)((slot) - 1U))" in text
+    assert "DO1_ID, DO2_ID, DO7_ID, DO4_ID, DO5_ID, DO6_ID, DO3_ID" in start_table
+    assert "DO9_ID, DO10_ID, DO11_ID, DO12_ID, DO13_ID, DO14_ID, DO15_ID" in dir_table
+
+
 def test_denso_roller_start_outputs_are_low_active_and_power_up_stopped():
     source = read("source/denso_cabin.c")
     io_config = read("targets/AMKN8638/config/AMKN8638_IOConfig.h")
@@ -121,6 +132,42 @@ def test_denso_common_speed_clamps_saved_runtime_config():
     assert "mv = 10000U" in body
     assert body.index("mv = 10000U") < body.index("denso_cabin_cfg.bldc_speed_mv = mv")
     assert body.index("denso_cabin_cfg.bldc_speed_mv = mv") < body.index("DensoCabin_WriteSpeedDac(mv)")
+
+
+def test_platform_roll_rpc_uses_same_in_out_direction_parser_as_slot_roll():
+    protocol = read("source/protocol.c")
+
+    helper = protocol.split("static INT8U Protocol_DensoRollForward", 1)[1].split(
+        "static void Protocol_HandleSlotRpc", 1
+    )[0]
+    assert 'strcmp(cmd->direction, "reverse") == 0' in helper
+    assert 'strcmp(cmd->direction, "out") == 0' in helper
+
+    slot_handler = protocol.split("static void Protocol_HandleSlotRpc", 1)[1].split(
+        "static void Protocol_HandleElectricLatchRpc", 1
+    )[0]
+    assert "INT8U forward = Protocol_DensoRollForward(cmd);" in slot_handler
+    assert "DensoCabin_RunPlatformRoller(forward)" in slot_handler
+
+
+def test_io_rpc_can_diagnose_direction_do_outputs_without_start_outputs():
+    protocol = read("source/protocol.c")
+
+    helper = protocol.split("static INT8U Protocol_DensoDirectionDoId", 1)[1].split(
+        "static void Protocol_HandleIoRpc", 1
+    )[0]
+    assert "(cmd->id_value < 9) || (cmd->id_value > 16)" in helper
+
+    handler = protocol.split("static void Protocol_HandleIoRpc", 1)[1].split(
+        "static void Protocol_HandleElectricLatchRpc", 1
+    )[0]
+    assert 'strcmp(cmd->op, "set_do") == 0' in handler
+    assert 'strcmp(cmd->op, "read_do") == 0' in handler
+    assert "Protocol_DensoDirectionDoId(cmd)" in handler
+    assert "DO_Write((INT8U)(do_id - 1), cmd->value != 0 ? 1U : 0U);" in handler
+    assert "DO_MulRead(DO_GROUP1_ID)" in handler
+    assert 'Protocol_SendAck(0, "io", cmd->op, "only direction DO9-DO16 writable");' in handler
+    assert 'strcmp(cmd->device, "io") == 0' in protocol
 
 
 def test_denso_headers_do_not_create_uservars_include_cycle():

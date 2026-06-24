@@ -36,13 +36,13 @@ def test_manual_push_calibration_matches_latest_field_measurement():
     assert _param(text, "odom_yaw_scale") == pytest_approx(expected_yaw_scale)
 
 
-def test_navigation_wheel_speed_limit_is_slightly_above_legacy_cap():
+def test_navigation_wheel_speed_limit_defaults_to_fast_profile():
     text = (_repo_root() / "src/agv_wheel_zlac8015/config/zlac_wheel.yaml").read_text(
         encoding="utf-8"
     )
 
-    assert _param(text, "max_rpm") == 44
-    assert _param(text, "max_v_mps") == pytest_approx(0.33)
+    assert _param(text, "max_rpm") == 90
+    assert _param(text, "max_v_mps") == pytest_approx(0.666)
 
 
 def test_navigation_wheel_motion_ramp_matches_final_field_tuning():

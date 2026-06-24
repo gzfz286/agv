@@ -34,7 +34,7 @@ def test_mcu_bridge_exposes_generic_mcu_rpc_service():
 def test_mcu_rpc_logs_request_and_response_for_field_debugging():
     text = SOURCE.read_text(encoding="utf-8")
     handler = text.split("def _on_mcu_rpc(self, request, response):", 1)[1].split(
-        "def _on_set_tof_collision_enabled", 1
+        "def _read_hardware_config", 1
     )[0]
 
     assert "mcu_rpc request" in handler
@@ -45,13 +45,14 @@ def test_mcu_rpc_logs_request_and_response_for_field_debugging():
     assert "detail={detail}" in handler
 
 
-def test_mcu_bridge_routes_tof_events_outside_rpc_response_queue():
+def test_mcu_bridge_ignores_mcu_tof_events_outside_rpc_response_queue():
     text = SOURCE.read_text(encoding="utf-8")
 
-    assert "TofSafetyState" in text
     assert "try_parse_tof_event(payload)" in text
-    assert "self._publish_tof_event(tof_event)" in text
-    assert "return" in text.split("self._publish_tof_event(tof_event)", 1)[1].split(
+    assert "TofSafetyState" not in text
+    assert "_publish_tof_event" not in text
+    assert "ignoring MCU TOF event" in text
+    assert "return" in text.split("try_parse_tof_event(payload)", 1)[1].split(
         "with self._rpc_condition:", 1
     )[0]
 
@@ -71,7 +72,7 @@ def test_mcu_bridge_routes_hardware_estop_events_outside_rpc_response_queue():
 def test_mcu_bridge_ignores_unrecognized_events_before_rpc_response_queue():
     text = SOURCE.read_text(encoding="utf-8")
     handle_start = text.index("    def _handle_serial_line")
-    handle_end = text.index("    def _publish_tof_event", handle_start)
+    handle_end = text.index("    def _publish_estop_event", handle_start)
     body = text[handle_start:handle_end]
 
     assert 'payload.get("type") == "event"' in body
@@ -95,7 +96,7 @@ def test_mcu_bridge_handles_settings_page_hardware_save_bundle():
 def test_mcu_rpc_gives_config_get_extra_time_for_long_json_response():
     text = SOURCE.read_text(encoding="utf-8")
     handler = text.split("def _on_mcu_rpc(self, request, response):", 1)[1].split(
-        "def _on_set_tof_collision_enabled", 1
+        "def _read_hardware_config", 1
     )[0]
 
     assert 'request_payload.get("device") == "config"' in handler
@@ -103,7 +104,53 @@ def test_mcu_rpc_gives_config_get_extra_time_for_long_json_response():
     assert "timeout_sec=3.0" in handler
 
 
-def test_mcu_rpc_gives_config_flash_writes_extra_time():
+def test_mcu_rpc_ignores_unmatched_ack_before_current_response():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "def _rpc_response_matches_request" in text
+    matcher = text.split("def _rpc_response_matches_request", 1)[1].split(
+        "def _send_rpc_request", 1
+    )[0]
+    assert 'payload_type == "cfg"' in matcher
+    assert 'request_payload.get("device") == "config"' in matcher
+    assert 'request_payload.get("op") == "get"' in matcher
+    assert 'response.get("device") == request_payload.get("device")' in matcher
+    assert 'response.get("op") == request_payload.get("op")' in matcher
+
+    send_request = text.split("def _send_rpc_request", 1)[1].split(
+        "def _send_steps", 1
+    )[0]
+    assert "request_payload: dict | None = None" in send_request
+    assert "candidate = self._rpc_responses.pop(0)" in send_request
+    assert "self._rpc_response_matches_request(request_payload, candidate)" in send_request
+    assert "ignoring unmatched MCU RPC response" in send_request
+
+    send_json = text.split("def _send_rpc_json", 1)[1].split(
+        "def _send_hardware_config_bundle", 1
+    )[0]
+    assert "self._send_rpc_request(line, timeout_sec, payload)" in send_json
+
+
+def test_mcu_rpc_treats_laser_read_all_with_distances_as_usable_response():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "def _rpc_response_has_laser_distances" in text
+    helper = text.split("def _rpc_response_has_laser_distances", 1)[1].split(
+        "def _send_rpc_request", 1
+    )[0]
+    assert 'request_payload.get("device") == "sensor"' in helper
+    assert 'request_payload.get("op") in {"read_all", "laser_read_all"}' in helper
+    assert 'isinstance(response.get("laser_mm"), list)' in helper
+
+    send_json = text.split("def _send_rpc_json", 1)[1].split(
+        "def _send_hardware_config_bundle", 1
+    )[0]
+    assert "has_laser_distances = self._rpc_response_has_laser_distances(payload, response)" in send_json
+    assert "ok = bool(response.get(\"ok\", False)) or has_laser_distances" in send_json
+    assert 'detail = "partial laser read"' in send_json
+
+
+def test_mcu_rpc_gives_config_writes_enough_time_for_busy_lower_board():
     text = SOURCE.read_text(encoding="utf-8")
 
     assert "def _timeout_for_rpc_payload(self, request_payload: dict) -> float:" in text
@@ -116,10 +163,10 @@ def test_mcu_rpc_gives_config_flash_writes_extra_time():
     assert 'request_payload.get("device") == "config"' in helper
     assert '"set"' in helper
     assert '"save"' in helper
-    assert "return 5.0" in helper
+    assert "return 20.0" in helper
 
     handler = text.split("def _on_mcu_rpc(self, request, response):", 1)[1].split(
-        "def _on_set_tof_collision_enabled", 1
+        "def _read_hardware_config", 1
     )[0]
     assert "timeout_sec=self._timeout_for_rpc_payload(request_payload)" in handler
 
@@ -131,9 +178,9 @@ def test_mcu_rpc_pauses_background_reader_before_sync_ack_read():
     assert "self._serial_reader_busy = False" in text
     assert "self._serial_condition = threading.Condition(self._serial_lock)" in text
 
-    assert "def _send_rpc_request(self, frame: bytes, timeout_sec: float)" in text
+    assert "def _send_rpc_request" in text
     rpc_send = text.split(
-        "def _send_rpc_request(self, frame: bytes, timeout_sec: float)", 1
+        "def _send_rpc_request", 1
     )[1].split(
         "def _send_steps", 1
     )[0]
@@ -149,7 +196,8 @@ def test_mcu_rpc_pauses_background_reader_before_sync_ack_read():
     assert "serial_port.flush()" in rpc_send
     assert "data = serial_port.read(64)" in rpc_send
     assert "self._handle_serial_text(data)" in rpc_send
-    assert "return self._rpc_responses.pop(0)" in rpc_send
+    assert "candidate = self._rpc_responses.pop(0)" in rpc_send
+    assert "self._rpc_response_matches_request(request_payload, candidate)" in rpc_send
     assert "self._rpc_active = False" in rpc_send
     assert "self._serial_condition.notify_all()" in rpc_send
 
@@ -178,5 +226,5 @@ def test_mcu_rpc_pauses_background_reader_before_sync_ack_read():
         "def _send_rpc_request", 1
     )[0]
     assert "for _attempt in range(3):" in send_rpc
-    assert "self._send_rpc_request(line, timeout_sec)" in send_rpc
+    assert "self._send_rpc_request(line, timeout_sec, payload)" in send_rpc
     assert "_wait_for_rpc_response" not in send_rpc

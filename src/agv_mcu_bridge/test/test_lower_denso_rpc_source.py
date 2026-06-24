@@ -22,6 +22,7 @@ def test_protocol_dispatches_new_denso_devices():
         'strcmp(cmd->device, "door")',
         'strcmp(cmd->device, "xyz")',
         'strcmp(cmd->device, "slot")',
+        'strcmp(cmd->device, "io")',
         'strcmp(cmd->device, "sensor")',
         'strcmp(cmd->device, "sequence")',
     ]:
@@ -46,6 +47,19 @@ def test_denso_rpc_handlers_stop_all_on_fault_paths():
     assert "DensoCabin_StopAllRollers()" in text
     assert "Protocol_HandleSequenceRpc" in text
     assert "Protocol_HandleSlotRpc" in text
+
+
+def test_io_rpc_can_diagnose_direction_do_outputs_without_start_outputs():
+    source = read("source/protocol.c")
+    body = function_body(source, "Protocol_HandleIoRpc")
+
+    assert 'strcmp(cmd->op, "set_do") == 0' in body
+    assert 'strcmp(cmd->op, "read_do") == 0' in body
+    assert "Protocol_DensoDirectionDoId" in body
+    assert "DO_Write((INT8U)(do_id - 1), cmd->value != 0 ? 1U : 0U);" in body
+    assert "DO_MulRead(DO_GROUP1_ID)" in body
+    assert 'Protocol_SendAck(0, "io", cmd->op, "only direction DO9-DO16 writable");' in body
+    assert 'strcmp(cmd->device, "io") == 0' in source
 
 
 def test_denso_slot_and_config_fields_stay_wide_until_validation():

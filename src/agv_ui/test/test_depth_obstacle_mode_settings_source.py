@@ -37,6 +37,25 @@ def test_settings_page_has_depth_obstacle_mode_card_with_restart_prompt():
     assert "Local Costmap" in source
 
 
+def test_depth_obstacle_mode_success_dialog_can_restart_full_program():
+    header = read("src/agv_ui/include/agv_ui/pages/SettingsPage.h")
+    source = read("src/agv_ui/src/pages/SettingsPage.cpp")
+    body = source[
+        source.index("void SettingsPage::onDepthObstacleModeSetResult") :
+        source.index("void SettingsPage::updateDiagnosticsMode")
+    ]
+
+    assert "void showDepthObstacleRestartDialog();" in header
+    assert "void restartFullProgram();" in header
+    assert "#include <QMessageBox>" in source
+    assert "#include <QProcess>" in source
+    assert "重启系统" in source
+    assert "restart_agv_full_saved_mode.sh" in source
+    assert "QProcess::startDetached" in source
+    assert "showDepthObstacleRestartDialog();" in body
+    assert "if (!success)" in body
+
+
 def test_ros_bridge_wires_depth_obstacle_mode_topic_and_service():
     header = read("src/agv_ui/include/agv_ui/RosBridge.h")
     source = read("src/agv_ui/src/RosBridge.cpp")

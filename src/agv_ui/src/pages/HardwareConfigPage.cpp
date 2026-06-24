@@ -24,9 +24,21 @@ using namespace theme;
 namespace {
 constexpr int kMd2865SpeedMax = 240000;
 constexpr int kLaserCount = 7;
+constexpr int kDensoTickMs = 10;
+constexpr int kDensoMaxTicks = 60000;
 const std::array<const char*, kLaserCount> kLaserLabels = {
     "平台", "1仓", "2仓", "3仓", "4仓", "5仓", "6仓"
 };
+
+int ticksFromMs(int ms) {
+    if (ms <= 0) return 1;
+    return (ms + kDensoTickMs - 1) / kDensoTickMs;
+}
+
+int msFromTicks(int ticks) {
+    if (ticks <= 0) return kDensoTickMs;
+    return ticks * kDensoTickMs;
+}
 
 QSpinBox* makeSpin(int min, int max, int value) {
     auto* spin = new QSpinBox;
@@ -39,6 +51,13 @@ QSpinBox* makeSpin(int min, int max, int value) {
         " border-radius:6px; padding:4px; }")
         .arg(kBorder.name()));
     return spin;
+}
+
+void configureActionTimeSpin(QSpinBox* spin) {
+    if (!spin) return;
+    spin->setRange(kDensoTickMs, kDensoMaxTicks * kDensoTickMs);
+    spin->setSuffix(" ms");
+    spin->setSingleStep(1000);
 }
 
 QCheckBox* makeCheck(const QString& text, bool checked = false) {
@@ -93,6 +112,25 @@ void setSpinArray4(const QJsonArray& arr, const std::array<QSpinBox*, 4>& spins)
     }
 }
 
+int firstNonZeroAxisValue(const QJsonArray& arr, const int axis_index) {
+    if (axis_index < 0) return 0;
+    for (int row = 0; row < arr.size(); ++row) {
+        const auto values = arr[row].toArray();
+        if (values.isEmpty()) {
+            if (row == 0 && axis_index < arr.size()) {
+                const int value = arr[axis_index].toInt(0);
+                if (value != 0) return value;
+            }
+            continue;
+        }
+        if (axis_index < values.size()) {
+            const int value = values[axis_index].toInt(0);
+            if (value != 0) return value;
+        }
+    }
+    return 0;
+}
+
 void setXyzJogSpeedArray(const QJsonArray& arr, const std::array<QSpinBox*, 3>& spins) {
     const int defaults[3] = {kMd2865SpeedMax, kMd2865SpeedMax, kMd2865SpeedMax};
     for (int i = 0; i < static_cast<int>(spins.size()); ++i) {
@@ -108,6 +146,18 @@ void setDoorSpinArray(const QJsonObject& cfg, const char* key,
     if (upper) upper->setValue(arr.size() > 0 ? arr[0].toInt(fallback) : fallback);
     if (lower) lower->setValue(arr.size() > 1 ? arr[1].toInt(fallback) : fallback);
 }
+
+int doorOpenPositionFromConfig(const QJsonObject& cfg, const char* scalar_key,
+                               int door_index, int fallback) {
+    if (cfg.contains(scalar_key)) return cfg.value(scalar_key).toInt(fallback);
+    const auto positions = cfg.value("door_open_position").toArray();
+    if (positions.size() > door_index) return positions[door_index].toInt(fallback);
+    const auto turns = cfg.value("door_open_turns").toArray();
+    const auto pulses = cfg.value("door_open_pulses").toArray();
+    const int turn = turns.size() > door_index ? turns[door_index].toInt(0) : 0;
+    const int pulse = pulses.size() > door_index ? pulses[door_index].toInt(0) : 0;
+    return (turn << 16) | (pulse & 0xFFFF);
+}
 } // namespace
 
 HardwareConfigPage::HardwareConfigPage(RosBridge* bridge, QWidget* parent)
@@ -122,6 +172,22 @@ HardwareConfigPage::HardwareConfigPage(RosBridge* bridge, QWidget* parent)
                 this, &HardwareConfigPage::onMcuRpcResult);
     }
     loadHardwareDefaults();
+}
+
+int HardwareConfigPage::doorOpenPositionFromEditors(
+    const DensoCabinEditors::DoorMotionEditors& editors) {
+    if (editors.open_position) return editors.open_position->value();
+    const int turns = editors.open_turns ? editors.open_turns->value() : 0;
+    const int pulses = editors.open_pulses ? editors.open_pulses->value() : 0;
+    return (turns << 16) | (pulses & 0xFFFF);
+}
+
+void HardwareConfigPage::setDoorOpenPositionEditors(
+    DensoCabinEditors::DoorMotionEditors& editors, int position) {
+    if (position < 0) position = 0;
+    if (editors.open_position) editors.open_position->setValue(position);
+    if (editors.open_turns) editors.open_turns->setValue((position >> 16) & 0xFFFF);
+    if (editors.open_pulses) editors.open_pulses->setValue(position & 0xFFFF);
 }
 
 QFrame* HardwareConfigPage::makeHardwareConfigCard() {
@@ -168,17 +234,21 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     addSpinRow(2, 1, QString::fromUtf8("Y 地址"), denso_.xyz_y_addr, 1, 247, 2);
     addSpinRow(3, 0, QString::fromUtf8("Z1 地址"), denso_.xyz_z1_addr, 1, 247, 3);
     addSpinRow(3, 1, QString::fromUtf8("Z2 地址"), denso_.xyz_z2_addr, 1, 247, 4);
-    addSpinRow(4, 0, QString::fromUtf8("平台激光地址"), denso_.tof_cabin_end_addr, 1, 247, 1);
+    addSpinRow(4, 0, QString::fromUtf8("平台激光地址"), denso_.tof_cabin_end_addr, 1, 247, 7);
     addSpinRow(4, 1, QString::fromUtf8("公共无刷速度"), denso_.bldc_speed_mv, 0, 60000, 2500);
     addSpinRow(5, 0, QString::fromUtf8("TOF有料 mm"), denso_.tof_present_mm, 0, 5000, 350);
     addSpinRow(5, 1, QString::fromUtf8("TOF完全到位 mm"), denso_.tof_full_mm, 0, 5000, 80);
-    addSpinRow(6, 0, QString::fromUtf8("TOF清空 mm"), denso_.tof_clear_mm, 0, 5000, 600);
-    addSpinRow(6, 1, QString::fromUtf8("稳定采样"), denso_.stable_samples, 1, 100, 3);
+    addSpinRow(6, 0, QString::fromUtf8("TOF左误差 mm"), denso_.tof_present_left_tol_mm, 0, 1000, 5);
+    addSpinRow(6, 1, QString::fromUtf8("TOF右误差 mm"), denso_.tof_present_right_tol_mm, 0, 1000, 5);
+    addSpinRow(7, 0, QString::fromUtf8("TOF清空 mm"), denso_.tof_clear_mm, 0, 5000, 600);
+    addSpinRow(7, 1, QString::fromUtf8("稳定采样"), denso_.stable_samples, 1, 100, 3);
 
-    addSpinRow(7, 0, QString::fromUtf8("A1/B1 仓门485"), denso_.rs485_door_uart, 1, 5, 2);
+    addSpinRow(8, 0, QString::fromUtf8("A1/B1 仓门485"), denso_.rs485_door_uart, 1, 5, 2);
 
     denso_.laser_addr[0] = denso_.tof_cabin_end_addr;
     denso_.laser_present_mm[0] = denso_.tof_present_mm;
+    denso_.laser_present_left_tol_mm[0] = denso_.tof_present_left_tol_mm;
+    denso_.laser_present_right_tol_mm[0] = denso_.tof_present_right_tol_mm;
     denso_.laser_clear_mm[0] = denso_.tof_clear_mm;
 
     outer->addWidget(makeSectionLabel(QString::fromUtf8("仓内激光传感器")));
@@ -188,16 +258,31 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     outer->addLayout(laserGrid);
     laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("位置")), 0, 0);
     laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("地址")), 0, 1);
-    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("到位 mm")), 0, 2);
-    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("清空 mm")), 0, 3);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("入仓到位 mm")), 0, 2);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("左误差")), 0, 3);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("右误差")), 0, 4);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("工件到位平台位置")), 0, 5);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("左误差")), 0, 6);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("右误差")), 0, 7);
+    laserGrid->addWidget(makeFieldLabel(QString::fromUtf8("清空 mm")), 0, 8);
     for (int i = 1; i < kLaserCount; ++i) {
         laserGrid->addWidget(makeFieldLabel(QString::fromUtf8(kLaserLabels[i])), i, 0);
-        denso_.laser_addr[i] = makeSpin(1, 247, i + 1);
+        denso_.laser_addr[i] = makeSpin(1, 247, i);
         denso_.laser_present_mm[i] = makeSpin(0, 5000, 350);
+        denso_.laser_present_left_tol_mm[i] = makeSpin(0, 1000, 5);
+        denso_.laser_present_right_tol_mm[i] = makeSpin(0, 1000, 5);
+        denso_.slot_to_platform_present_mm[i - 1] = makeSpin(0, 5000, 350);
+        denso_.slot_to_platform_present_left_tol_mm[i - 1] = makeSpin(0, 1000, 5);
+        denso_.slot_to_platform_present_right_tol_mm[i - 1] = makeSpin(0, 1000, 5);
         denso_.laser_clear_mm[i] = makeSpin(0, 5000, 600);
         laserGrid->addWidget(denso_.laser_addr[i], i, 1);
         laserGrid->addWidget(denso_.laser_present_mm[i], i, 2);
-        laserGrid->addWidget(denso_.laser_clear_mm[i], i, 3);
+        laserGrid->addWidget(denso_.laser_present_left_tol_mm[i], i, 3);
+        laserGrid->addWidget(denso_.laser_present_right_tol_mm[i], i, 4);
+        laserGrid->addWidget(denso_.slot_to_platform_present_mm[i - 1], i, 5);
+        laserGrid->addWidget(denso_.slot_to_platform_present_left_tol_mm[i - 1], i, 6);
+        laserGrid->addWidget(denso_.slot_to_platform_present_right_tol_mm[i - 1], i, 7);
+        laserGrid->addWidget(denso_.laser_clear_mm[i], i, 8);
     }
 
     outer->addWidget(makeSectionLabel(QString::fromUtf8("目标位置脉冲")));
@@ -231,6 +316,19 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     }
 
     outer->addWidget(makeSectionLabel(QString::fromUtf8("门电机动作参数")));
+    auto addDoorOpenPositionRow = [positionGrid](int row, const QString& label,
+                                                 DensoCabinEditors::DoorMotionEditors& editors,
+                                                 QSpinBox*& alias) {
+        positionGrid->addWidget(makeFieldLabel(label), row, 0);
+        editors.open_position = makeSpin(0, 2000000000, 0);
+        alias = editors.open_position;
+        positionGrid->addWidget(editors.open_position, row, 1, 1, 2);
+    };
+    addDoorOpenPositionRow(9, QString::fromUtf8("上门开门位置"), denso_.door_motion[0],
+                           denso_.door_open_positions[0]);
+    addDoorOpenPositionRow(10, QString::fromUtf8("下门开门位置"), denso_.door_motion[1],
+                           denso_.door_open_positions[1]);
+
     auto* doorMotionGrid = new QGridLayout;
     doorMotionGrid->setHorizontalSpacing(10);
     doorMotionGrid->setVerticalSpacing(6);
@@ -247,8 +345,6 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
             int maxv;
             int value;
         } fields[] = {
-            {"开圈", &editors.open_turns, 0, 65535, 0},
-            {"开余脉冲", &editors.open_pulses, 0, 65535, 0},
             {"关圈", &editors.close_turns, 0, 65535, 0},
             {"关余脉冲", &editors.close_pulses, 0, 65535, 0},
             {"速度", &editors.speed, 0, kMd2865SpeedMax, 300},
@@ -256,7 +352,7 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
             {"减速", &editors.decel, 0, kMd2865SpeedMax, 100},
             {"超时", &editors.timeout_ticks, 1, 60000, 1000},
         };
-        for (int i = 0; i < 8; ++i) {
+        for (int i = 0; i < 6; ++i) {
             *fields[i].target = makeSpin(fields[i].minv, fields[i].maxv, fields[i].value);
             doorMotionGrid->addWidget(makeFieldLabel(QString::fromUtf8(fields[i].label)),
                                       row + 1, i * 2);
@@ -295,12 +391,25 @@ QFrame* HardwareConfigPage::makeHardwareConfigCard() {
     addXyzSpinRow(3, 1, QString::fromUtf8("Y中位"), denso_.y_mid_position, -2000000000, 2000000000, 0);
     addXyzSpinRow(4, 0, QString::fromUtf8("Y+仓位"), denso_.y_plus_position, -2000000000, 2000000000, 0);
     addXyzSpinRow(4, 1, QString::fromUtf8("Y-样柜"), denso_.y_minus_position, -2000000000, 2000000000, 0);
-    addXyzSpinRow(5, 0, QString::fromUtf8("样柜到平台超时"), denso_.conveyor_to_platform_timeout_ticks, 1, 60000, 3000);
-    addXyzSpinRow(5, 1, QString::fromUtf8("平台到仓超时"), denso_.platform_to_slot_timeout_ticks, 1, 60000, 3000);
-    addXyzSpinRow(6, 0, QString::fromUtf8("仓到平台超时"), denso_.slot_to_platform_timeout_ticks, 1, 60000, 3000);
-    addXyzSpinRow(6, 1, QString::fromUtf8("平台到样柜超时"), denso_.platform_to_conveyor_timeout_ticks, 1, 60000, 3000);
+    addXyzSpinRow(5, 0, QString::fromUtf8("ZZ抬升脉冲"), denso_.z_lift_pulses, 0, 2000000, 180000);
 
-    addXyzSpinRow(7, 0, QString::fromUtf8("ZZ抬升脉冲"), denso_.z_lift_pulses, 0, 2000000, 180000);
+    outer->addWidget(makeSectionLabel(QString::fromUtf8("取放样动作时间")));
+    auto* actionTimeGrid = new QGridLayout;
+    actionTimeGrid->setHorizontalSpacing(12);
+    actionTimeGrid->setVerticalSpacing(8);
+    outer->addLayout(actionTimeGrid);
+    auto addActionTimeSpinRow = [actionTimeGrid](int row, int col, const QString& label,
+                                        QSpinBox*& spin, int min, int max, int value) {
+        spin = makeSpin(min, max, value);
+        configureActionTimeSpin(spin);
+        actionTimeGrid->addWidget(makeFieldLabel(label), row, col * 2);
+        actionTimeGrid->addWidget(spin, row, col * 2 + 1);
+    };
+    addActionTimeSpinRow(0, 0, QString::fromUtf8("样柜到平台滚轮时间"), denso_.conveyor_to_platform_timeout_ticks, 1, 60000, 3000);
+    addActionTimeSpinRow(0, 1, QString::fromUtf8("平台到仓滚轮时间"), denso_.platform_to_slot_timeout_ticks, 1, 60000, 3000);
+    addActionTimeSpinRow(1, 0, QString::fromUtf8("仓到平台滚轮时间"), denso_.slot_to_platform_timeout_ticks, 1, 60000, 3000);
+    addActionTimeSpinRow(1, 1, QString::fromUtf8("平台到样柜滚轮时间"), denso_.platform_to_conveyor_timeout_ticks, 1, 60000, 3000);
+    addActionTimeSpinRow(2, 0, QString::fromUtf8("电动卡扣动作时间"), denso_.electric_latch_action_ticks, 1, 60000, 1000);
 
     auto* polarityGrid = new QGridLayout;
     polarityGrid->setHorizontalSpacing(12);
@@ -383,7 +492,7 @@ void HardwareConfigPage::loadHardwareDefaults() {
     if (denso_.xyz_y_addr) denso_.xyz_y_addr->setValue(2);
     if (denso_.xyz_z1_addr) denso_.xyz_z1_addr->setValue(3);
     if (denso_.xyz_z2_addr) denso_.xyz_z2_addr->setValue(4);
-    laser_addr_cache_ = {{1, 2, 3, 4, 5, 6, 7}};
+    laser_addr_cache_ = {{7, 1, 2, 3, 4, 5, 6}};
     for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
         if (denso_.laser_addr[i]) denso_.laser_addr[i]->setValue(laser_addr_cache_[i]);
     }
@@ -391,7 +500,14 @@ void HardwareConfigPage::loadHardwareDefaults() {
     if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(80);
     for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
         if (denso_.laser_present_mm[i]) denso_.laser_present_mm[i]->setValue(350);
+        if (denso_.laser_present_left_tol_mm[i]) denso_.laser_present_left_tol_mm[i]->setValue(5);
+        if (denso_.laser_present_right_tol_mm[i]) denso_.laser_present_right_tol_mm[i]->setValue(5);
         if (denso_.laser_clear_mm[i]) denso_.laser_clear_mm[i]->setValue(600);
+    }
+    for (int i = 0; i < static_cast<int>(denso_.slot_to_platform_present_mm.size()); ++i) {
+        if (denso_.slot_to_platform_present_mm[i]) denso_.slot_to_platform_present_mm[i]->setValue(350);
+        if (denso_.slot_to_platform_present_left_tol_mm[i]) denso_.slot_to_platform_present_left_tol_mm[i]->setValue(5);
+        if (denso_.slot_to_platform_present_right_tol_mm[i]) denso_.slot_to_platform_present_right_tol_mm[i]->setValue(5);
     }
     if (denso_.stable_samples) denso_.stable_samples->setValue(3);
     if (denso_.rs485_door_uart) denso_.rs485_door_uart->setValue(2);
@@ -406,6 +522,7 @@ void HardwareConfigPage::loadHardwareDefaults() {
         }
     }
     for (auto& door : denso_.door_motion) {
+        if (door.open_position) door.open_position->setValue(0);
         if (door.open_turns) door.open_turns->setValue(0);
         if (door.open_pulses) door.open_pulses->setValue(0);
         if (door.close_turns) door.close_turns->setValue(0);
@@ -427,10 +544,11 @@ void HardwareConfigPage::loadHardwareDefaults() {
     if (denso_.y_mid_position) denso_.y_mid_position->setValue(0);
     if (denso_.y_plus_position) denso_.y_plus_position->setValue(0);
     if (denso_.y_minus_position) denso_.y_minus_position->setValue(0);
-    if (denso_.conveyor_to_platform_timeout_ticks) denso_.conveyor_to_platform_timeout_ticks->setValue(3000);
-    if (denso_.platform_to_slot_timeout_ticks) denso_.platform_to_slot_timeout_ticks->setValue(3000);
-    if (denso_.slot_to_platform_timeout_ticks) denso_.slot_to_platform_timeout_ticks->setValue(3000);
-    if (denso_.platform_to_conveyor_timeout_ticks) denso_.platform_to_conveyor_timeout_ticks->setValue(3000);
+    if (denso_.conveyor_to_platform_timeout_ticks) denso_.conveyor_to_platform_timeout_ticks->setValue(10000);
+    if (denso_.platform_to_slot_timeout_ticks) denso_.platform_to_slot_timeout_ticks->setValue(10000);
+    if (denso_.slot_to_platform_timeout_ticks) denso_.slot_to_platform_timeout_ticks->setValue(10000);
+    if (denso_.platform_to_conveyor_timeout_ticks) denso_.platform_to_conveyor_timeout_ticks->setValue(10000);
+    if (denso_.electric_latch_action_ticks) denso_.electric_latch_action_ticks->setValue(10000);
     setChecksFromMask(denso_.home_polarity, 0x0F);
     setChecksFromMask(denso_.roller_dir_invert, 0);
     for (auto* label : tof_distance_labels_) {
@@ -472,6 +590,8 @@ void HardwareConfigPage::saveHardwareConfig() {
 
     QJsonArray laserAddr;
     QJsonArray laserPresent;
+    QJsonArray laserPresentLeftTol;
+    QJsonArray laserPresentRightTol;
     QJsonArray laserClear;
     for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
         if (denso_.laser_addr[i]) {
@@ -479,7 +599,20 @@ void HardwareConfigPage::saveHardwareConfig() {
         }
         laserAddr.append(laser_addr_cache_[i]);
         laserPresent.append(denso_.laser_present_mm[i] ? denso_.laser_present_mm[i]->value() : 350);
+        laserPresentLeftTol.append(denso_.laser_present_left_tol_mm[i] ? denso_.laser_present_left_tol_mm[i]->value() : 5);
+        laserPresentRightTol.append(denso_.laser_present_right_tol_mm[i] ? denso_.laser_present_right_tol_mm[i]->value() : 5);
         laserClear.append(denso_.laser_clear_mm[i] ? denso_.laser_clear_mm[i]->value() : 600);
+    }
+    QJsonArray slotToPlatformPresent;
+    QJsonArray slotToPlatformPresentLeftTol;
+    QJsonArray slotToPlatformPresentRightTol;
+    for (int i = 0; i < static_cast<int>(denso_.slot_to_platform_present_mm.size()); ++i) {
+        slotToPlatformPresent.append(
+            denso_.slot_to_platform_present_mm[i] ? denso_.slot_to_platform_present_mm[i]->value() : 350);
+        slotToPlatformPresentLeftTol.append(
+            denso_.slot_to_platform_present_left_tol_mm[i] ? denso_.slot_to_platform_present_left_tol_mm[i]->value() : 5);
+        slotToPlatformPresentRightTol.append(
+            denso_.slot_to_platform_present_right_tol_mm[i] ? denso_.slot_to_platform_present_right_tol_mm[i]->value() : 5);
     }
 
     auto makeSetChunk = []() {
@@ -505,24 +638,45 @@ void HardwareConfigPage::saveHardwareConfig() {
 
     chunk = makeSetChunk();
     chunk["laser_present_mm"] = laserPresent;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
+    chunk["laser_present_left_tol_mm"] = laserPresentLeftTol;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
+    chunk["laser_present_right_tol_mm"] = laserPresentRightTol;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
     chunk["laser_clear_mm"] = laserClear;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
     chunk["bldc_speed_mv"] = denso_.bldc_speed_mv->value();
     chunk["stable_samples"] = denso_.stable_samples->value();
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
-    chunk["door_upper_open_turns"] = denso_.door_motion[0].open_turns->value();
-    chunk["door_upper_open_pulses"] = denso_.door_motion[0].open_pulses->value();
+    chunk["slot_to_platform_present_mm"] = slotToPlatformPresent;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
+    chunk["slot_to_platform_present_left_tol_mm"] = slotToPlatformPresentLeftTol;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
+    chunk["slot_to_platform_present_right_tol_mm"] = slotToPlatformPresentRightTol;
+    pending_save_chunks_.append(chunk);
+
+    chunk = makeSetChunk();
+    chunk["door_upper_open_position"] = doorOpenPositionFromEditors(denso_.door_motion[0]);
+    chunk["door_lower_open_position"] = doorOpenPositionFromEditors(denso_.door_motion[1]);
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
     chunk["door_upper_close_turns"] = denso_.door_motion[0].close_turns->value();
     chunk["door_upper_close_pulses"] = denso_.door_motion[0].close_pulses->value();
-    pending_save_chunks_.append(chunk);
-
-    chunk = makeSetChunk();
-    chunk["door_lower_open_turns"] = denso_.door_motion[1].open_turns->value();
-    chunk["door_lower_open_pulses"] = denso_.door_motion[1].open_pulses->value();
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
@@ -567,18 +721,17 @@ void HardwareConfigPage::saveHardwareConfig() {
 
     chunk = makeSetChunk();
     chunk["y_mid_position"] = denso_.y_mid_position->value();
-    chunk["y_plus_position"] = denso_.y_plus_position->value();
-    chunk["y_minus_position"] = denso_.y_minus_position->value();
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
-    chunk["conveyor_to_platform_timeout_ticks"] = denso_.conveyor_to_platform_timeout_ticks->value();
-    chunk["platform_to_slot_timeout_ticks"] = denso_.platform_to_slot_timeout_ticks->value();
+    chunk["conveyor_to_platform_timeout_ticks"] = ticksFromMs(denso_.conveyor_to_platform_timeout_ticks->value());
+    chunk["platform_to_slot_timeout_ticks"] = ticksFromMs(denso_.platform_to_slot_timeout_ticks->value());
     pending_save_chunks_.append(chunk);
 
     chunk = makeSetChunk();
-    chunk["slot_to_platform_timeout_ticks"] = denso_.slot_to_platform_timeout_ticks->value();
-    chunk["platform_to_conveyor_timeout_ticks"] = denso_.platform_to_conveyor_timeout_ticks->value();
+    chunk["slot_to_platform_timeout_ticks"] = ticksFromMs(denso_.slot_to_platform_timeout_ticks->value());
+    chunk["platform_to_conveyor_timeout_ticks"] = ticksFromMs(denso_.platform_to_conveyor_timeout_ticks->value());
+    chunk["electric_latch_action_ticks"] = ticksFromMs(denso_.electric_latch_action_ticks->value());
     pending_save_chunks_.append(chunk);
 
     chunk = QJsonObject();
@@ -809,7 +962,7 @@ void HardwareConfigPage::onMcuRpcResult(
     const auto laser_addr = cfg.value("laser_addr").toArray();
     if (laser_addr.size() >= static_cast<int>(laser_addr_cache_.size())) {
         for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
-            laser_addr_cache_[i] = laser_addr[i].toInt(i + 1);
+            laser_addr_cache_[i] = laser_addr[i].toInt((i == 0) ? 7 : i);
         }
     } else if (cfg.contains("tof_cabin_end_addr")) {
         laser_addr_cache_[0] = cfg.value("tof_cabin_end_addr").toInt(laser_addr_cache_[0]);
@@ -825,23 +978,56 @@ void HardwareConfigPage::onMcuRpcResult(
     }
     if (denso_.bldc_speed_mv) denso_.bldc_speed_mv->setValue(cfg.value("bldc_speed_mv").toInt(2500));
     const auto laser_present = cfg.value("laser_present_mm").toArray();
+    const auto laser_present_left_tol = cfg.value("laser_present_left_tol_mm").toArray();
+    const auto laser_present_right_tol = cfg.value("laser_present_right_tol_mm").toArray();
     const auto laser_clear = cfg.value("laser_clear_mm").toArray();
+    const auto slot_to_platform_present = cfg.value("slot_to_platform_present_mm").toArray();
+    const auto slot_to_platform_present_left_tol = cfg.value("slot_to_platform_present_left_tol_mm").toArray();
+    const auto slot_to_platform_present_right_tol = cfg.value("slot_to_platform_present_right_tol_mm").toArray();
     if (denso_.tof_full_mm) denso_.tof_full_mm->setValue(cfg.value("tof_full_mm").toInt(80));
     for (int i = 0; i < static_cast<int>(laser_addr_cache_.size()); ++i) {
         const int present_mm = i < laser_present.size()
             ? laser_present[i].toInt(350)
             : cfg.value("tof_present_mm").toInt(350);
+        const int present_left_tol_mm = i < laser_present_left_tol.size()
+            ? laser_present_left_tol[i].toInt(5)
+            : 5;
+        const int present_right_tol_mm = i < laser_present_right_tol.size()
+            ? laser_present_right_tol[i].toInt(5)
+            : 5;
         const int clear_mm = i < laser_clear.size()
             ? laser_clear[i].toInt(600)
             : cfg.value("tof_clear_mm").toInt(600);
         if (denso_.laser_present_mm[i]) denso_.laser_present_mm[i]->setValue(present_mm);
+        if (denso_.laser_present_left_tol_mm[i]) denso_.laser_present_left_tol_mm[i]->setValue(present_left_tol_mm);
+        if (denso_.laser_present_right_tol_mm[i]) denso_.laser_present_right_tol_mm[i]->setValue(present_right_tol_mm);
         if (denso_.laser_clear_mm[i]) denso_.laser_clear_mm[i]->setValue(clear_mm);
+    }
+    for (int i = 0; i < static_cast<int>(denso_.slot_to_platform_present_mm.size()); ++i) {
+        const int present_mm = i < slot_to_platform_present.size()
+            ? slot_to_platform_present[i].toInt(350)
+            : 350;
+        const int left_tol_mm = i < slot_to_platform_present_left_tol.size()
+            ? slot_to_platform_present_left_tol[i].toInt(5)
+            : 5;
+        const int right_tol_mm = i < slot_to_platform_present_right_tol.size()
+            ? slot_to_platform_present_right_tol[i].toInt(5)
+            : 5;
+        if (denso_.slot_to_platform_present_mm[i]) denso_.slot_to_platform_present_mm[i]->setValue(present_mm);
+        if (denso_.slot_to_platform_present_left_tol_mm[i]) denso_.slot_to_platform_present_left_tol_mm[i]->setValue(left_tol_mm);
+        if (denso_.slot_to_platform_present_right_tol_mm[i]) denso_.slot_to_platform_present_right_tol_mm[i]->setValue(right_tol_mm);
     }
     if (denso_.stable_samples) denso_.stable_samples->setValue(cfg.value("stable_samples").toInt(3));
     setChecksFromMask(denso_.home_polarity, cfg.value("home_polarity_mask").toInt(0x0F));
     setChecksFromMask(denso_.roller_dir_invert, cfg.value("roller_dir_invert_mask").toInt(0));
     setDoorSpinArray(cfg, "door_open_turns", denso_.door_motion[0].open_turns, denso_.door_motion[1].open_turns, 0);
     setDoorSpinArray(cfg, "door_open_pulses", denso_.door_motion[0].open_pulses, denso_.door_motion[1].open_pulses, 0);
+    const int upperDoorOpenPosition = cfg.value("door_upper_open_position").toInt(
+        doorOpenPositionFromConfig(cfg, "door_upper_open_position", 0, 0));
+    const int lowerDoorOpenPosition = cfg.value("door_lower_open_position").toInt(
+        doorOpenPositionFromConfig(cfg, "door_lower_open_position", 1, 0));
+    setDoorOpenPositionEditors(denso_.door_motion[0], upperDoorOpenPosition);
+    setDoorOpenPositionEditors(denso_.door_motion[1], lowerDoorOpenPosition);
     setDoorSpinArray(cfg, "door_close_turns", denso_.door_motion[0].close_turns, denso_.door_motion[1].close_turns, 0);
     setDoorSpinArray(cfg, "door_close_pulses", denso_.door_motion[0].close_pulses, denso_.door_motion[1].close_pulses, 0);
     setDoorSpinArray(cfg, "door_speed", denso_.door_motion[0].speed, denso_.door_motion[1].speed, 300);
@@ -855,13 +1041,18 @@ void HardwareConfigPage::onMcuRpcResult(
     if (denso_.xyz_position_tolerance) denso_.xyz_position_tolerance->setValue(cfg.value("xyz_position_tolerance").toInt(20));
     if (denso_.xyz_speed_zero_threshold) denso_.xyz_speed_zero_threshold->setValue(cfg.value("xyz_speed_zero_threshold").toInt(5));
     if (denso_.z_lift_pulses) denso_.z_lift_pulses->setValue(cfg.value("z_lift_pulses").toInt(180000));
+    int y_plus_position = cfg.value("y_plus_position").toInt(0);
+    if (y_plus_position == 0) y_plus_position = firstNonZeroAxisValue(slotArray, 1);
+    int y_minus_position = cfg.value("y_minus_position").toInt(0);
+    if (y_minus_position == 0) y_minus_position = firstNonZeroAxisValue(cfg.value("lower_door_position").toArray(), 1);
     if (denso_.y_mid_position) denso_.y_mid_position->setValue(cfg.value("y_mid_position").toInt(0));
-    if (denso_.y_plus_position) denso_.y_plus_position->setValue(cfg.value("y_plus_position").toInt(0));
-    if (denso_.y_minus_position) denso_.y_minus_position->setValue(cfg.value("y_minus_position").toInt(0));
-    if (denso_.conveyor_to_platform_timeout_ticks) denso_.conveyor_to_platform_timeout_ticks->setValue(cfg.value("conveyor_to_platform_timeout_ticks").toInt(3000));
-    if (denso_.platform_to_slot_timeout_ticks) denso_.platform_to_slot_timeout_ticks->setValue(cfg.value("platform_to_slot_timeout_ticks").toInt(3000));
-    if (denso_.slot_to_platform_timeout_ticks) denso_.slot_to_platform_timeout_ticks->setValue(cfg.value("slot_to_platform_timeout_ticks").toInt(3000));
-    if (denso_.platform_to_conveyor_timeout_ticks) denso_.platform_to_conveyor_timeout_ticks->setValue(cfg.value("platform_to_conveyor_timeout_ticks").toInt(3000));
+    if (denso_.y_plus_position) denso_.y_plus_position->setValue(y_plus_position);
+    if (denso_.y_minus_position) denso_.y_minus_position->setValue(y_minus_position);
+    if (denso_.conveyor_to_platform_timeout_ticks) denso_.conveyor_to_platform_timeout_ticks->setValue(msFromTicks(cfg.value("conveyor_to_platform_timeout_ticks").toInt(1000)));
+    if (denso_.platform_to_slot_timeout_ticks) denso_.platform_to_slot_timeout_ticks->setValue(msFromTicks(cfg.value("platform_to_slot_timeout_ticks").toInt(1000)));
+    if (denso_.slot_to_platform_timeout_ticks) denso_.slot_to_platform_timeout_ticks->setValue(msFromTicks(cfg.value("slot_to_platform_timeout_ticks").toInt(1000)));
+    if (denso_.platform_to_conveyor_timeout_ticks) denso_.platform_to_conveyor_timeout_ticks->setValue(msFromTicks(cfg.value("platform_to_conveyor_timeout_ticks").toInt(1000)));
+    if (denso_.electric_latch_action_ticks) denso_.electric_latch_action_ticks->setValue(msFromTicks(cfg.value("electric_latch_action_ticks").toInt(1000)));
     setHardwareConfigStatus(QString::fromUtf8("下位机配置读取完成"));
 }
 

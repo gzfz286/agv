@@ -18,13 +18,15 @@ def test_mcu_bridge_imports_and_parses_denso_status_event():
     assert "_denso_step = 0" in text
     assert "_denso_xyz_target = [0, 0, 0, 0]" in text
     assert "_denso_roller_running = False" in text
+    assert "_denso_roller_dir_mask = 0" in text
+    assert "_denso_platform_dir = 0" in text
     assert "_denso_fault = False" in text
 
 
 def test_mcu_bridge_handles_denso_event_before_generic_rpc_response():
     text = SOURCE.read_text(encoding="utf-8")
     handle_start = text.index("    def _handle_serial_line")
-    handle_end = text.index("    def _publish_tof_event", handle_start)
+    handle_end = text.index("    def _publish_estop_event", handle_start)
     body = text[handle_start:handle_end]
     event_idx = body.index("try_parse_denso_status_event")
     rpc_idx = body.index("self._rpc_responses.append")
@@ -38,7 +40,7 @@ def test_mcu_bridge_handles_denso_event_before_generic_rpc_response():
 def test_mcu_bridge_ignores_non_object_json_before_event_parsers():
     text = SOURCE.read_text(encoding="utf-8")
     handle_start = text.index("    def _handle_serial_line")
-    handle_end = text.index("    def _publish_tof_event", handle_start)
+    handle_end = text.index("    def _publish_estop_event", handle_start)
     body = text[handle_start:handle_end]
     json_idx = body.index("json.loads(text)")
     guard_idx = body.index("isinstance(payload, dict)")
@@ -50,7 +52,7 @@ def test_mcu_bridge_ignores_non_object_json_before_event_parsers():
 def test_mcu_bridge_clamps_and_publishes_denso_status_fields():
     text = SOURCE.read_text(encoding="utf-8")
     publish_start = text.index("    def _publish_denso_status_event")
-    publish_end = text.index("    def _msg_distance", publish_start)
+    publish_end = text.index("    def _send_bytes", publish_start)
     body = text[publish_start:publish_end]
     assert "max(0" in body
     assert "min(65535" in body
@@ -63,6 +65,8 @@ def test_mcu_bridge_clamps_and_publishes_denso_status_fields():
     assert "msg.step = self._denso_step" in body
     assert "msg.queue_depth = self._denso_queue_depth" in body
     assert "msg.active_task_id = self._denso_active_task_id" in body
+    assert "msg.roller_dir_mask = self._denso_roller_dir_mask" in body
+    assert "msg.platform_dir = self._denso_platform_dir" in body
     assert "msg.xyz_target = self._denso_xyz_target" in body
     assert "msg.xyz_actual = self._denso_xyz_actual" in body
     assert "msg.xyz_speed = self._denso_xyz_speed" in body
@@ -78,6 +82,8 @@ def test_denso_cabin_state_message_is_declared():
     assert "bool x_home" in text
     assert "uint16 tof_mm" in text
     assert "bool roller_running" in text
+    assert "uint8 roller_dir_mask" in text
+    assert "uint8 platform_dir" in text
     assert "uint8 mode" in text
     assert "uint8 step" in text
     assert "uint8 active_door" in text

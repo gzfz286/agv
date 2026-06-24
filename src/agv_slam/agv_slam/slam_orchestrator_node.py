@@ -253,6 +253,7 @@ class SlamOrchestratorNode(Node):
 
     def _on_load_map(self, request, response):
         path = Path(request.path).expanduser() if request.path else None
+        force_reload = bool(getattr(request, "force_reload", False))
         if path is None:
             response.success = False
             response.detail = "empty path"
@@ -273,7 +274,7 @@ class SlamOrchestratorNode(Node):
             return response
 
         with self._lock:
-            if self._is_current_localization_map(path):
+            if not force_reload and self._is_current_localization_map(path):
                 response.success = True
                 response.detail = f"already loaded {path}"
                 self.get_logger().info(response.detail)

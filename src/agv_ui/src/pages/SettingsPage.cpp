@@ -11,14 +11,18 @@
 #include "agv_ui/widgets/TouchButton.h"
 
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHostInfo>
 #include <QLabel>
+#include <QMessageBox>
 #include <QNetworkInterface>
+#include <QProcess>
 #include <QScrollArea>
+#include <QStringList>
 #include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -693,7 +697,33 @@ void SettingsPage::onDepthObstacleModeSetResult(bool success, const QString& /*m
     if (depth_obstacle_off_btn_) depth_obstacle_off_btn_->setEnabled(true);
     if (depth_obstacle_simple_btn_) depth_obstacle_simple_btn_->setEnabled(true);
     if (depth_obstacle_costmap_btn_) depth_obstacle_costmap_btn_->setEnabled(true);
-    if (!success) updateDepthObstacleMode(depth_obstacle_mode_);
+    if (!success) {
+        updateDepthObstacleMode(depth_obstacle_mode_);
+        return;
+    }
+    showDepthObstacleRestartDialog();
+}
+
+void SettingsPage::showDepthObstacleRestartDialog() {
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Information);
+    box.setWindowTitle(QString::fromUtf8("需要重启"));
+    box.setText(QString::fromUtf8("相机避障模式已保存，重启整个程序后生效。"));
+    auto* restartButton = box.addButton(QString::fromUtf8("重启系统"), QMessageBox::AcceptRole);
+    box.addButton(QString::fromUtf8("稍后重启"), QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() == restartButton) {
+        restartFullProgram();
+    }
+}
+
+void SettingsPage::restartFullProgram() {
+    const QString script = QDir::home().filePath("agv_ws/scripts/restart_agv_full_saved_mode.sh");
+    if (!QProcess::startDetached(QString::fromUtf8("/bin/bash"), QStringList{script})) {
+        QMessageBox::warning(this,
+                             QString::fromUtf8("重启失败"),
+                             QString::fromUtf8("无法启动重启脚本：%1").arg(script));
+    }
 }
 
 void SettingsPage::updateDiagnosticsMode(const QString& mode) {

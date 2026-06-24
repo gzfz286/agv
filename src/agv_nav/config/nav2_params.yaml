@@ -95,7 +95,7 @@ controller_server:
     # entering rotate-in-place alignment loops near the goal.
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.31
+      desired_linear_vel: 0.648
       lookahead_dist: 0.6
       min_lookahead_dist: 0.3
       max_lookahead_dist: 0.9
@@ -103,8 +103,8 @@ controller_server:
       rotate_to_heading_angular_vel: 0.40
       transform_tolerance: 0.3
       use_velocity_scaled_lookahead_dist: false
-      min_approach_linear_velocity: 0.05
-      approach_velocity_scaling_dist: 0.6
+      min_approach_linear_velocity: 0.08
+      approach_velocity_scaling_dist: 1.2
       use_collision_detection: true
       max_allowed_time_to_collision_up_to_carrot: 1.0
       use_regulated_linear_velocity_scaling: true
@@ -282,8 +282,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: "OPEN_LOOP"
-    max_velocity: [0.33, 0.0, 0.45]
-    min_velocity: [-0.33, 0.0, -0.45]
+    max_velocity: [0.666, 0.0, 0.45]
+    min_velocity: [-0.666, 0.0, -0.45]
     max_accel: [0.30, 0.0, 0.45]
     max_decel: [-0.40, 0.0, -0.45]
     odom_topic: "odom"
@@ -344,5 +344,5 @@ safety_velocity_arbiter_node:
     hardware_health_timeout_s: 1.50
     fail_closed_on_safety_stale: true
     fail_closed_on_health_stale: true
-    max_linear_mps: 0.33
+    max_linear_mps: 0.666
     max_angular_rps: 0.45

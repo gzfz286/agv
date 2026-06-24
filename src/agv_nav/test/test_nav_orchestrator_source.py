@@ -58,6 +58,16 @@ def test_start_navigation_uses_long_cold_start_timeout():
     assert "timeout_sec=20.0" not in text
 
 
+def test_start_navigation_does_not_force_reset_start_pose_before_nav2_starts():
+    text = SOURCE.read_text(encoding="utf-8")
+
+    assert "def _reset_navigation_start_pose" not in text
+    assert '"wheel_reset_odom"' not in text
+    assert '"/set_pose"' not in text
+    assert "PoseWithCovarianceStamped" not in text
+    assert "_zero_pose_payload" not in text
+
+
 def test_stop_navigation_cleans_up_orphaned_nav2_processes():
     text = SOURCE.read_text(encoding="utf-8")
 

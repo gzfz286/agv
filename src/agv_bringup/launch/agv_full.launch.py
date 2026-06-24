@@ -8,7 +8,7 @@ or per-component:
     ros2 launch agv_bringup agv_full.launch.py \\
         use_real_wheel:=true use_real_lidar:=true \\
         use_real_imu:=true   use_real_mcu:=true \\
-        use_real_camera:=true
+        use_real_tof:=true   use_real_camera:=true
 
 Each per-component flag accepts true|false|auto. 'auto' means follow
 use_real_hw. Mix-and-match is supported (e.g. real wheels but stub lidar).
@@ -20,6 +20,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (LaunchConfiguration, PathJoinSubstitution,
                                   PythonExpression)
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -29,6 +30,7 @@ def generate_launch_description():
     use_real_lidar  = LaunchConfiguration('use_real_lidar')
     use_real_imu    = LaunchConfiguration('use_real_imu')
     use_real_mcu    = LaunchConfiguration('use_real_mcu')
+    use_real_tof    = LaunchConfiguration('use_real_tof')
     use_real_camera = LaunchConfiguration('use_real_camera')
     headless        = LaunchConfiguration('headless')
     realtime_priority = LaunchConfiguration('realtime_priority')
@@ -53,7 +55,12 @@ def generate_launch_description():
     real_lidar_eff  = _eff('use_real_lidar')
     real_imu_eff    = _eff('use_real_imu')
     real_mcu_eff    = _eff('use_real_mcu')
+    real_tof_eff    = _eff('use_real_tof')
     real_camera_eff = _eff('use_real_camera')
+    stub_mcu_publish_battery = ParameterValue(
+        PythonExpression(["False if '", real_wheel_eff, "' == 'true' else True"]),
+        value_type=bool,
+    )
 
     return LaunchDescription([
         # Top-level switches
@@ -64,6 +71,8 @@ def generate_launch_description():
         DeclareLaunchArgument('use_real_lidar',  default_value='auto'),
         DeclareLaunchArgument('use_real_imu',    default_value='auto'),
         DeclareLaunchArgument('use_real_mcu',    default_value='auto'),
+        DeclareLaunchArgument('use_real_tof',    default_value='false',
+            description='Enable host-side HL-LAS1-4M Modbus TOF safety sensors'),
         DeclareLaunchArgument('use_real_camera', default_value='auto'),
         DeclareLaunchArgument('headless',        default_value='false',
             description='Skip the UI node'),
@@ -116,7 +125,8 @@ def generate_launch_description():
         Node(condition=UnlessCondition(real_imu_eff),
              package='stub_drivers', executable='stub_imu',   name='stub_imu',   output='screen'),
         Node(condition=UnlessCondition(real_mcu_eff),
-             package='stub_drivers', executable='stub_mcu',   name='stub_mcu',   output='screen'),
+             package='stub_drivers', executable='stub_mcu',   name='stub_mcu',   output='screen',
+             parameters=[{'publish_battery_state': stub_mcu_publish_battery}]),
 
         # ---------- Real wheel: ZLAC8015D ----------
         IncludeLaunchDescription(
@@ -146,9 +156,18 @@ def generate_launch_description():
                 FindPackageShare('agv_mcu_bridge'), 'launch', 'mcu_bridge.launch.py'])),
             launch_arguments={
                 'realtime_priority': realtime_priority,
-                'tof_collision_enabled': tof_safety_enabled,
             }.items(),
             condition=IfCondition(real_mcu_eff),
+        ),
+
+        # ---------- Real TOF: HL-LAS1-4M x4 on one USB-RS485 adapter ----------
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('agv_tof_hllas'), 'launch', 'hllas_tof.launch.py'])),
+            launch_arguments={
+                'tof_collision_enabled': tof_safety_enabled,
+            }.items(),
+            condition=IfCondition(real_tof_eff),
         ),
 
         # ---------- Real camera: Orbbec ----------
